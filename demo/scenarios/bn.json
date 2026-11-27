@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "steps": [
+    {
+      "id": "visit_main",
+      "transcript": "আজ সোনারপুরে বারোটা বাড়ি গেলাম। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, পি এইচ সি-তে পাঠিয়েছি। দুটো বাচ্চার measles-এর টিকা বাকি, না, শুধু একটার।",
+      "audio": "visit_main.mp3"
+    },
+    {
+      "id": "answer_age",
+      "transcript": "সাত বছর।",
+      "audio": "answer_age.mp3"
+    },
+    {
+      "id": "answer_dont_know",
+      "transcript": "জানি না।",
+      "audio": "answer_dont_know.mp3"
+    },
+    {
+      "id": "correct_households",
+      "transcript": "না, বাড়ি তেরোটা ছিল।",
+      "audio": "correct_households.mp3"
+    },
+    {
+      "id": "yes_but",
+      "transcript": "হ্যাঁ, কিন্তু বয়স আট বছর।",
+      "audio": "yes_but.mp3"
+    },
+    {
+      "id": "confirm_yes",
+      "transcript": "হ্যাঁ, ঠিক আছে।",
+      "audio": "confirm_yes.mp3"
+    },
+    {
+      "id": "unclear",
+      "transcript": "হুম…",
+      "audio": "unclear.mp3"
+    }
+  ],
+  "replies": {
+    "start": [
+      "visit_main"
+    ],
+    "ask": [
+      "answer_age",
+      "answer_dont_know",
+      "unclear"
+    ],
+    "repeat": [
+      "answer_age",
+      "confirm_yes",
+      "unclear"
+    ],
+    "readback": [
+      "correct_households",
+      "yes_but",
+      "confirm_yes",
+      "unclear"
+    ],
+    "ask_correction": [
+      "correct_households",
+      "yes_but"
+    ]
+  }
+}

@@ -12,3 +12,8 @@ def settings(tmp_path):
 @pytest.fixture
 def hi():
     return load_pack("hi")
+
+
+@pytest.fixture
+def bn():
+    return load_pack("bn")

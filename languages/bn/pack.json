@@ -1,0 +1,17 @@
+{
+  "code": "bn",
+  "verified": false,
+  "dir": "ltr",
+  "stt": {
+    "sarvam": "bn-IN"
+  },
+  "tts": {
+    "sarvam": {
+      "code": "bn-IN"
+    }
+  },
+  "fonts": [
+    "Anek Bangla",
+    "Noto Sans Bengali"
+  ]
+}

@@ -52,6 +52,8 @@ class Lexicon(BaseModel):
     correction_markers: list[str] = []
     dont_know: list[str] = []
     number_words: dict[str, int] = {}
+    number_suffixes: list[str] = []   # classifiers glued to numbers, e.g. bn "বারোটা" → 12
+    case_suffixes: list[str] = []     # case endings glued to names, e.g. bn "ভাইয়ের"
     term_variants: dict[str, str] = {}
     field_keywords: dict[str, str] = {}
     relations: dict[str, str] = {}

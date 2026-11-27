@@ -15,7 +15,7 @@ def test_rtl_languages_marked():
 
 
 def test_only_demo_langs_have_packs():
-    assert list_demo_languages() == ["hi"]
+    assert list_demo_languages() == ["bn", "hi"]
 
 
 def test_planned_never_supported():

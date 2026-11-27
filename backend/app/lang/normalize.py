@@ -10,7 +10,7 @@ from functools import lru_cache
 
 _SPACE = re.compile(r"\s+")
 _INT = re.compile(r"(?<!\S)(\d+)(?!\S)")
-_KEEP_INSIDE = {"-", "'", "’"}
+_KEEP_INSIDE = {"'", "’"}  # hyphens split tokens: "সি-তে" → "সি তে", "उप-केंद्र" → "उप केंद्र"
 
 
 def _strip_punct(text: str) -> str:
@@ -61,9 +61,29 @@ def _pack_table(pack) -> tuple[dict[tuple[str, ...], str], int]:
     return _phrases(pack.code, items)
 
 
+@lru_cache(maxsize=32)
+def _suffix_data(pack_code: str, words: tuple[tuple[str, int], ...], suffixes: tuple[str, ...]):
+    return {_base(k): v for k, v in words}, sorted({_base(s) for s in suffixes if _base(s)}, key=len, reverse=True)
+
+
+def _strip_number_suffix(token: str, pack) -> str:
+    lex = pack.lexicon
+    if not lex.number_suffixes:
+        return token
+    words, suffixes = _suffix_data(pack.code, tuple(sorted(lex.number_words.items())), tuple(lex.number_suffixes))
+    if token in words:
+        return token
+    for suffix in suffixes:
+        base = token[: -len(suffix)]
+        if token.endswith(suffix) and base and (base.isdigit() or base in words):
+            return str(words.get(base, base))
+    return token
+
+
 def normalize(text: str, pack) -> str:
     table, longest = _pack_table(pack)
-    return " ".join(_replace_phrases(_base(text).split(), table, longest))
+    tokens = [_strip_number_suffix(t, pack) for t in _base(text).split()]
+    return " ".join(_replace_phrases(tokens, table, longest))
 
 
 def parse_int(text: str, pack) -> int | None:
@@ -72,5 +92,13 @@ def parse_int(text: str, pack) -> int | None:
 
 
 def contains(haystack: str, needle: str, pack) -> bool:
-    n = normalize(needle, pack)
-    return bool(n) and f" {n} " in f" {normalize(haystack, pack)} "
+    """Token-aware containment. In languages with case endings (pack.lexicon.case_suffixes), the last
+    needle token may carry one configured ending: "রহিম ভাই" is found in "রহিম ভাইয়ের"."""
+    n, h = normalize(needle, pack).split(), normalize(haystack, pack).split()
+    if not n:
+        return False
+    endings = [""] + [_base(s) for s in pack.lexicon.case_suffixes if _base(s)]
+    for i in range(len(h) - len(n) + 1):
+        if h[i : i + len(n) - 1] == n[:-1] and any(h[i + len(n) - 1] == n[-1] + e for e in endings):
+            return True
+    return False

@@ -8,7 +8,8 @@ import { IncentiveLedger } from "./IncentiveLedger";
 import { LanguageSelect } from "./LanguageSelect";
 import { VisitFlow } from "./VisitFlow";
 
-const WORKER_ID = "demo-asha-1";
+// synthetic demo workers (seeded server-side); the Bengali demo belongs to Mitali in Sonarpur
+const WORKER_FOR_LANG: Record<string, string> = { hi: "demo-asha-1", bn: "demo-asha-3", en: "demo-asha-1" };
 
 export function AshaApp() {
   const [caps, setCaps] = useState<Capabilities | null>(null);
@@ -20,6 +21,7 @@ export function AshaApp() {
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => { getCapabilities().then(setCaps).catch(() => setLoadError(true)); }, []);
+  const WORKER_ID = WORKER_FOR_LANG[lang ?? ""] ?? "demo-asha-1";
   useEffect(() => {
     if (!lang) return;
     getLanguage(lang).then(setPack).catch(() => { clearLanguage(); setLang(null); });

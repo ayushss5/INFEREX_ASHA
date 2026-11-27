@@ -5,6 +5,7 @@ general language-understanding system and is labelled as rule-based in the UI.
 """
 
 import re
+import unicodedata
 
 from app.lang.normalize import normalize
 from app.schemas import NUMERIC_FIELDS, Entry, Field, Visit
@@ -55,21 +56,26 @@ def _clauses(transcript: str, pack) -> list[tuple[str, str]]:
     return out
 
 
+def _nfc(pattern: str) -> str:
+    """Patterns are matched against NFC text; nukta letters (ড়, য়, ड़) must be in the same form."""
+    return unicodedata.normalize("NFC", pattern)
+
+
 def _first(patterns: list[str], clauses, group: str):
     for raw, norm in clauses:
         for pattern in patterns:
-            if match := re.search(pattern, norm):
+            if match := re.search(_nfc(pattern), norm):
                 return match.group(group), raw
     return None, None
 
 
 def _entry(rule, raw: str, norm: str, pack) -> Entry | None:
-    match = re.search(rule.pattern, norm)
+    match = re.search(_nfc(rule.pattern), norm)
     if not match:
         return None
     values = {k: v for k, v in match.groupdict().items() if v is not None}
     for name, pattern in rule.optional.items():
-        if opt := re.search(pattern, norm):
+        if opt := re.search(_nfc(pattern), norm):
             values[name] = opt.group(name)
     if "relation" in values:
         relations = {normalize(k, pack): v for k, v in pack.lexicon.relations.items()}
