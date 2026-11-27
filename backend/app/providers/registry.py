@@ -50,4 +50,8 @@ def resolve(settings: Settings) -> Providers:
         from app.providers.extract_ollama import OllamaExtractor
 
         providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model)
+    if settings.asr_url:
+        from app.providers.stt_indicconformer import IndicConformerSTT
+
+        providers.stt_live = IndicConformerSTT(settings.asr_url, settings.asr_timeout_s)
     return providers
