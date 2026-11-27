@@ -78,9 +78,11 @@ Rules:
 - person_name is the named person only, without relation words. If the patient is a relative of a named
   person ("Ramesh ji's son", "रेखा की माँ"), person_name is that person ("Ramesh ji", "रेखा") and relation
   is the patient's relation to them (son, mother).
-- "evidence" must be an exact quote from the report that supports the value.
+- "evidence" is the SHORTEST exact quote from the report that contains the value, usually 1-4 words
+  (e.g. "आठ घर", "दस्त", "সি এইচ সি"). Never quote a whole sentence.
 - If the worker corrects herself ("two... no, only one"), use the LAST value she said.
 - Anything she did not say: value null, evidence "" (never "N/A" or "unknown"). Do not guess ages, counts or places.
+- Zero is a value: "शून्य घर", "শূন্য বাড়ি", "zero houses" means 0, not null. Quote the original words, not the digits.
 - If she explicitly says she does not know a value ("पता नहीं", "জানি না", "I don't know"): value null, unknown true,
   evidence = her exact words. Otherwise unknown is false.
 - If she gives two different numbers for one thing without correcting herself ("दस-बारह", "seven or eight"), do not
@@ -144,6 +146,26 @@ def _valid_paths(visit: Visit) -> list[str]:
     return ["village", "households_visited"] + [f"entries/{e.id}/{f}" for e in visit.entries for f in ENTRY_FIELDS]
 
 
+# Fields each entry type can carry. Listing only these (instead of all eight on every entry) cut real Gemma output by
+# 15–29 % with no accuracy loss. Every listed field stays a required, non-nullable object: when fields could be null,
+# Gemma returned null for everything.
+TYPE_FIELDS = {
+    "sick_referral": ["person_name", "relation", "age_years", "symptoms", "duration_days", "referred_to"],
+    "vaccine_due": ["vaccine", "count", "person_name", "age_years"],
+    "vaccine_given": ["vaccine", "count", "person_name", "age_years"],
+    "home_visit": ["person_name", "relation"],
+}
+
+
+def _extraction_schema() -> dict:
+    schema = ExtractionDraft.model_json_schema(mode="serialization")
+    field = {"$ref": "#/$defs/DraftField"}
+    schema["properties"]["entries"]["items"] = {"anyOf": [
+        {"type": "object", "properties": {"type": {"const": t}, **{f: field for f in fs}}, "required": ["type", *fs]}
+        for t, fs in TYPE_FIELDS.items()]}
+    return schema
+
+
 def _turn_schema(visit: Visit) -> dict:
     """The turn schema, with op paths limited to this visit's real fields (Gemma once copied display brackets)."""
     schema = TurnDraft.model_json_schema(mode="serialization")
@@ -154,18 +176,33 @@ def _turn_schema(visit: Visit) -> dict:
 CANONICAL_FIELDS = {"referred_to", "vaccine", "symptoms"}
 
 
+def _candidates(value: str, pack) -> list[str]:
+    """The normalised value, and the same with a case ending removed ("হামের" → "হাম" → measles, "সি এইচ সি-তে" → CHC)."""
+    n = normalize(value, pack)
+    out, tokens = [n], n.split()
+    endings = sorted({normalize(e, pack) for e in pack.lexicon.case_suffixes if normalize(e, pack)}, key=len, reverse=True)
+    if len(tokens) > 1 and tokens[-1] in endings:
+        out.append(" ".join(tokens[:-1]))
+    for ending in endings:
+        if tokens and tokens[-1].endswith(ending) and len(tokens[-1]) > len(ending):
+            out.append(normalize(" ".join(tokens[:-1] + [tokens[-1][: -len(ending)]]), pack))
+    return out
+
+
 def _canonicalise(visit: Visit, pack) -> Visit:
-    """Map model spellings to the pack's canonical terms ("पी एच सी" → PHC, "खसरे" → measles, "माँ" → mother)."""
+    """Map model spellings to the pack's canonical terms ("पी एच सी" → PHC, "खसरे" → measles, "माँ" → mother),
+    also when the model quoted the inflected form ("হামের", "মায়ের")."""
     terms = set(pack.lexicon.term_variants.values())
     relations = {normalize(k, pack): v for k, v in pack.lexicon.relations.items()}
+    relations.update({v: v for v in pack.lexicon.relations.values()})
     for entry in visit.entries:
         for name in CANONICAL_FIELDS:
             fld = getattr(entry, name)
-            if isinstance(fld.value, str) and normalize(fld.value, pack) in terms:
-                fld.value = normalize(fld.value, pack)
+            if isinstance(fld.value, str):
+                fld.value = next((c for c in _candidates(fld.value, pack) if c in terms), fld.value)
         rel = entry.relation
         if isinstance(rel.value, str):
-            rel.value = relations.get(normalize(rel.value, pack), rel.value)
+            rel.value = next((relations[c] for c in _candidates(rel.value, pack) if c in relations), rel.value)
     return visit
 
 
@@ -263,7 +300,8 @@ class OllamaExtractor:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
     async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
-        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), _with_digits(transcript, pack), ExtractionDraft)
+        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), _with_digits(transcript, pack),
+                                 ExtractionDraft, json_schema=_extraction_schema())
         visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
                       households_visited=_to_field(draft.households_visited))
         for d in draft.entries:

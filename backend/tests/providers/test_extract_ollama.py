@@ -259,3 +259,44 @@ async def test_model_can_mark_a_value_the_worker_said_she_does_not_know(hi):
     assert v.entries[0].age_years.value is None and v.entries[0].age_years.source == "said_unknown"
     schema = json.loads(seen[0].content)["format"]
     assert "unknown" in schema["$defs"]["DraftField"]["required"]
+
+
+async def test_each_entry_type_only_carries_its_own_fields(hi):
+    """Fewer forced fields = fewer output tokens (≈15–29% faster on real Gemma) without letting any field be skipped."""
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    items = json.loads(seen[0].content)["format"]["properties"]["entries"]["items"]["anyOf"]
+    by_type = {i["properties"]["type"]["const"]: set(i["required"]) for i in items}
+    assert by_type["sick_referral"] == {"type", "person_name", "relation", "age_years", "symptoms", "duration_days", "referred_to"}
+    assert by_type["vaccine_due"] == by_type["vaccine_given"] == {"type", "vaccine", "count", "person_name", "age_years"}
+    assert by_type["home_visit"] == {"type", "person_name", "relation"}
+    for i in items:   # every listed field is a required object, never nullable (nullable made Gemma return all-null)
+        assert all(v == {"$ref": "#/$defs/DraftField"} for k, v in i["properties"].items() if k != "type")
+
+
+async def test_prompt_asks_for_the_shortest_supporting_quote(hi):
+    """Whole-clause quotes were the largest variable cost in real Gemma output (Devanagari is token-heavy)."""
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    assert "SHORTEST exact quote" in json.loads(seen[0].content)["messages"][0]["content"]
+
+
+async def test_prompt_says_zero_is_a_value(hi):
+    """With short quotes, real Gemma returned null for "শূন্য বাড়ি" (zero houses) until told zero is a value."""
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    assert "Zero is a value" in json.loads(seen[0].content)["messages"][0]["content"]
+
+
+async def test_inflected_terms_are_canonicalised(bn):
+    """Real Gemma quoted 'হামের' ("of measles") once evidence quotes got short; it must still be stored as measles."""
+    draft = {"village": {"value": None, "evidence": "", "confidence": 0, "unknown": False},
+             "households_visited": {"value": None, "evidence": "", "confidence": 0, "unknown": False},
+             "entries": [{"type": "vaccine_due", "vaccine": {"value": "হামের", "evidence": "হামের টিকা", "confidence": 0.9},
+                          "count": {"value": 2, "evidence": "দুটো বাচ্চার", "confidence": 0.9}},
+                         {"type": "sick_referral", "relation": {"value": "মায়ের", "evidence": "রিনার মায়ের", "confidence": 0.9},
+                          "referred_to": {"value": "সি এইচ সি-তে", "evidence": "সি এইচ সি-তে", "confidence": 0.9}}]}
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    v = await ex.extract("আজ দুটো বাচ্চার হামের টিকা বাকি।", bn, "w")
+    assert v.entries[0].vaccine.value == "measles"
+    assert v.entries[1].relation.value == "mother" and v.entries[1].referred_to.value == "CHC"

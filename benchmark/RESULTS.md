@@ -13,7 +13,7 @@ Run on a MacBook Air (Apple Silicon, 16 GB), Ollama 0.40.18 running natively, 27
 
 | Provider | Valid output | Field accuracy | Wrong | Hallucinated (confirmed / flagged) | Latency p50 / p95 | Model memory |
 |---|---|---|---|---|---|---|
-| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **1.000** | 0 | **0** / 0 | 10.1 s / 16.0 s | ≈ 4.1 GB |
+| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **1.000** | 0 | **0** / 0 | 8.3 s / 12.3 s | 3.3 GB on GPU (`ollama ps`) |
 | Qwen3-8B (`qwen3:8b`, thinking off) | 3/15 (12 timed out at 30 s) | 0.177 | 1 | — | 30 s / 30 s | ≈ 5.2 GB |
 | Rules (demo mode, no model) | 15/15 | 0.844 | 2 | 0 / 0 | ~0 s | — |
 
@@ -29,7 +29,11 @@ faster and more reliable than Qwen3-8B on this machine. Rules remain the zero-de
 | Placeholders treated as not said | 0.823 | Remaining errors: facility names in Devanagari/Bengali script, relation folded into the name |
 | Canonical terms + "name without relation words" | 0.927 | Bengali counted numbers (নয়টা, আটটা) still read as 1 |
 | Report also shown with number words as digits | 0.958 | Bengali plain and code-mixed now 8/8 |
-| Stated-unknown flag, ambiguous-number rule, constrained correction paths | **1.000** | Current. p95 rose to 16 s: every field now also carries an `unknown` flag |
+| Stated-unknown flag, ambiguous-number rule, constrained correction paths | 1.000 | p95 rose to 16 s: every field now also carries an `unknown` flag |
+| Only each entry type's own fields; shortest evidence quote; zero is a value; inflected terms canonicalised | **1.000** | Current. p50 8.3 s, p95 12.3 s; Hindi 6–8.5 s (was 13.6–14.6 s). Generation is ~95 % of the time (~32 tok/s); the rest is JSON structure |
+
+Rejected while tuning (measured, then discarded): letting fields be `null` made Gemma return null for every Bengali
+field; making `unknown` optional dropped a name. Both were faster and both lost accuracy.
 
 ## Caveats
 
