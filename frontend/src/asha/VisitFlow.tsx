@@ -47,7 +47,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
 
   useEffect(() => {
     if (state.phase !== "saving" || !state.visit) return;
-    const visit = { ...state.visit, confirmed_at: state.visit.confirmed_at ?? new Date().toISOString() };
+    const visit = state.visit; // confirmed_at was stamped once by the reducer
     // write locally first, then sync: a dropped connection never loses a confirmed visit
     outbox.put(visit, "PENDING_SYNC")
       .then(async () => {

@@ -10,7 +10,7 @@ export const clearLanguage = () => localStorage.removeItem(LANG_KEY);
 /** Keep an in-progress visit across reloads (LOCAL_DRAFT). Finished or empty states are not drafts. */
 export function saveDraft(state: ConvState) {
   if (!state.visit || state.phase === "saved" || state.phase === "idle") {
-    localStorage.removeItem(DRAFT_KEY);
+    if (loadDraft()?.lang === state.lang) localStorage.removeItem(DRAFT_KEY); // never wipe another language's draft
     return;
   }
   const { phase, lang, visit, next, expecting, lines } = state;

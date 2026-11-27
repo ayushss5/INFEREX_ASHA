@@ -70,8 +70,11 @@ export function reduce(state: ConvState, action: Action): ConvState {
       const lines = [...state.lines];
       if (reply.transcript) lines.push({ who: "worker", text: reply.transcript, source: reply.source });
       if (reply.next.text) lines.push({ who: "app", text: reply.next.text });
+      // stamp confirmation once, here, so a reload mid-save resends the identical payload (idempotent PUT)
+      const visit = reply.next.kind === "ready_to_save" && !reply.visit.confirmed_at
+        ? { ...reply.visit, confirmed_at: new Date().toISOString() } : reply.visit;
       return {
-        ...state, phase: PHASE_FOR[reply.next.kind], visit: reply.visit, next: reply.next,
+        ...state, phase: PHASE_FOR[reply.next.kind], visit, next: reply.next,
         expecting: expectingFor(reply.next, state.expecting), lines, fellBack: reply.provider.fell_back, error: undefined,
       };
     }

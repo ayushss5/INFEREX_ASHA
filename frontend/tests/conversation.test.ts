@@ -71,3 +71,23 @@ test("saved or idle states are not kept as drafts", () => {
   saveDraft(initialState("hi"));
   expect(loadDraft()).toBeNull();
 });
+
+test("confirmed_at is fixed once when the visit is confirmed, and survives in the draft", () => {
+  let s = reduce(initialState("hi"), { type: "START" });
+  s = reduce(s, { type: "SERVER_REPLY", reply: reply(next("ready_to_save")) });
+  expect(s.visit?.confirmed_at).toBeTruthy();
+  const stamped = s.visit!.confirmed_at;
+  saveDraft(s);
+  expect(loadDraft()?.visit?.confirmed_at).toBe(stamped);
+  expect(reduce(s, { type: "SAVE" }).visit?.confirmed_at).toBe(stamped);
+});
+
+test("switching language does not delete another language's draft", () => {
+  let s = reduce(initialState("hi"), { type: "START" });
+  s = reduce(s, { type: "SERVER_REPLY", reply: reply(next("ask", "p")) });
+  saveDraft(s);
+  saveDraft(initialState("en")); // English flow mounts idle
+  expect(loadDraft()?.lang).toBe("hi");
+  saveDraft(initialState("hi")); // same-language reset still clears it
+  expect(loadDraft()).toBeNull();
+});
