@@ -10,7 +10,7 @@ export function ClipPicker({ clips, disabled, onPick }: { clips: ScenarioStep[];
       {clips.map((clip) => (
         <button key={clip.id} className="clip" disabled={disabled} onClick={() => onPick(clip)} data-clip={clip.id}>
           <span className="clip-text">{clip.transcript}</span>
-          <span className="clip-tag">{t("scripted_tag")}{clip.audio_url ? " · ▶" : ""}</span>
+          <span className="clip-tag">{t("scripted_tag")}{clip.audio_url && <span aria-hidden="true"> · ▶</span>}</span>
         </button>
       ))}
     </div>

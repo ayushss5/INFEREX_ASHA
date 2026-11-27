@@ -22,7 +22,7 @@ export function FallbackPicker({ next, onValue, onDontKnow, onYesNo }: {
           <output className="picker-display" aria-live="polite">{digits || "—"}</output>
           <div className="keypad">
             {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓"].map((k) => (
-              <button key={k} className={k === "✓" ? "key key-ok" : "key"} aria-label={k === "⌫" ? "delete" : k === "✓" ? t("ok") : k}
+              <button key={k} className={k === "✓" ? "key key-ok" : "key"} aria-label={k === "⌫" ? t("delete") : k === "✓" ? t("ok") : k}
                 disabled={k === "✓" && !digits}
                 onClick={() => k === "⌫" ? setDigits(digits.slice(0, -1)) : k === "✓" ? onValue(Number(digits)) : setDigits((digits + k).slice(0, 3))}>
                 {k}

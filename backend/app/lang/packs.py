@@ -31,7 +31,7 @@ UI_KEYS = [
     "field.vaccine", "field.count", "field.symptoms", "field.duration_days", "field.referred_to",
     "entry.sick_referral", "entry.vaccine_due", "entry.vaccine_given", "entry.home_visit",
     "corrected_mark", "another_visit", "choose_clip", "listening", "processing", "change_language",
-    "today_register", "your_reply", "ok", "worker_name", "visit_saved_title", "speak", "stop",
+    "today_register", "your_reply", "ok", "worker_name", "visit_saved_title", "speak", "stop", "delete",
 ]
 
 
