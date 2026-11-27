@@ -1,0 +1,13 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.env
+*.db
+backend/static/
+.superpowers/
+.pytest_cache/
+test-results/
+playwright-report/
+.DS_Store
