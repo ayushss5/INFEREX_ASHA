@@ -1,0 +1,126 @@
+"""Bolo ASHA speech-recognition sidecar: AI4Bharat IndicConformer behind a small HTTP API.
+
+Runs natively on the host (not in the demo Docker image):  uvicorn asr.server:app --port 8765 --env-file .env
+
+GET  /health      -> {"ok", "model", "languages", "loaded", "detail", "device"}   (always 200)
+POST /transcribe  multipart: audio=<WAV>, lang=<hi|bn|ta>, decoder=<ctc|rnnt> (optional)
+                  -> 200 {"text", "lang", "seconds"}  (seconds = duration of the audio received)
+                     422 language or decoder not supported (only these: the backend reads 422 as "language")
+                     400 bad request or unusable audio · 413 audio over 2 MB · 503 model not loaded · 500 model failure
+
+The model loads once, in a background thread at startup, so /health answers while the first run downloads it.
+Transcripts and audio are never logged: only duration, language, decoder and timing.
+"""
+
+import asyncio
+import logging
+import os
+import threading
+import time
+import traceback
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from .audio import MAX_BYTES, AudioError, prepare
+from .languages import SUPPORTED, UnsupportedLanguage, to_model_code
+from .model import DECODERS, MODEL_ID, MODEL_REVISION, describe_load_error, load_engine
+
+log = logging.getLogger("asr")
+LOADING = "model is loading (the first run downloads about 2.4 GB)"
+
+
+@dataclass
+class ModelState:
+    engine: object | None = None
+    failed: bool = False
+    detail: str | None = LOADING
+
+
+def default_loader():
+    return load_engine(os.environ.get("HF_TOKEN") or None, os.environ.get("ASR_MODEL_REVISION") or MODEL_REVISION)
+
+
+def _redacted_traceback(exc: BaseException) -> str:
+    text = "".join(traceback.format_exception(exc))
+    token = os.environ.get("HF_TOKEN")
+    return text.replace(token, "***") if token else text
+
+
+def create_app(loader=default_loader, *, background: bool = True) -> FastAPI:
+    state = ModelState()
+    lock = asyncio.Lock()
+    default_decoder = os.environ.get("ASR_DECODER", "ctc")
+    if default_decoder not in DECODERS:
+        raise ValueError(f"ASR_DECODER must be one of {', '.join(DECODERS)}")
+
+    def load() -> None:
+        started = time.monotonic()
+        try:
+            engine = loader()
+        except Exception as exc:
+            state.failed, state.detail = True, describe_load_error(exc, token_set=bool(os.environ.get("HF_TOKEN")))
+            log.error("model failed to load: %s\n%s", state.detail, _redacted_traceback(exc))
+            return
+        state.engine, state.detail = engine, None
+        log.info("model loaded on %s in %.0f s", getattr(engine, "device", "?"), time.monotonic() - started)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+        if background:
+            threading.Thread(target=load, name="asr-model-load", daemon=True).start()
+        else:
+            load()
+        yield
+
+    app = FastAPI(title="Bolo ASHA speech recognition (IndicConformer)", lifespan=lifespan)
+    app.state.model = state
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(request, exc):  # keep 422 meaning "unsupported language" for the backend
+        return JSONResponse({"detail": "send multipart form fields: audio (a WAV file) and lang"}, status_code=400)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"ok": not state.failed, "model": MODEL_ID, "languages": list(SUPPORTED),
+                "loaded": state.engine is not None, "detail": state.detail,
+                "device": getattr(state.engine, "device", None)}
+
+    @app.post("/transcribe")
+    async def transcribe(audio: UploadFile = File(...), lang: str = Form(...), decoder: str | None = Form(None)) -> dict:
+        try:
+            try:
+                model_lang = to_model_code(lang)
+            except UnsupportedLanguage as exc:
+                raise HTTPException(status_code=422, detail=str(exc))
+            decoder = decoder or default_decoder
+            if decoder not in DECODERS:
+                raise HTTPException(status_code=422, detail=f"decoder must be one of: {', '.join(DECODERS)}")
+            engine = state.engine
+            if engine is None:
+                raise HTTPException(status_code=503, detail=state.detail or LOADING)
+            try:
+                samples, seconds = prepare(await audio.read(MAX_BYTES + 1))
+            except AudioError as exc:
+                raise HTTPException(status_code=exc.status, detail=str(exc))
+            started = time.monotonic()
+            async with lock:  # one utterance at a time through the model
+                try:
+                    text = await run_in_threadpool(engine.transcribe, samples, model_lang, decoder)
+                except Exception as exc:
+                    log.error("transcription failed (%s)", type(exc).__name__)
+                    raise HTTPException(status_code=500, detail=f"transcription failed ({type(exc).__name__})")
+            log.info("transcribed %.1f s of %s audio (%s) in %.2f s", seconds, lang, decoder, time.monotonic() - started)
+            return {"text": text, "lang": lang, "seconds": round(seconds, 3)}
+        finally:
+            await audio.close()  # processed in memory; nothing is kept
+
+    return app
+
+
+app = create_app()

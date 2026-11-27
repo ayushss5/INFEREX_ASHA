@@ -1,0 +1,15 @@
+# Speech-recognition sidecar (optional; runs natively on the host, not in the demo Docker image). Python 3.12.
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+python-multipart>=0.0.18
+numpy>=1.26
+# The model's remote code (model_onnx.py) imports torch, numpy, onnxruntime, transformers and huggingface_hub.
+torch>=2.4
+# Only used to resample non-16 kHz uploads (torchaudio.functional.resample); WAV decoding uses the stdlib.
+torchaudio>=2.4
+# The remote code was read against the transformers 4.x API; transformers 5 is untested.
+transformers>=4.40,<5
+huggingface_hub
+# Version pinned on the model card. On a Linux/Windows CUDA machine install onnxruntime-gpu==1.20.1 instead.
+# (The card also installs `onnx`; the remote code does not import it, so it is not needed here.)
+onnxruntime==1.20.1
