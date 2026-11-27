@@ -239,5 +239,10 @@ class OllamaExtractor:
             return interpret_turn_rules(visit, utterance, expecting, pack)
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
         draft = await self._chat(system, utterance, TurnDraft, json_schema=_turn_schema(visit))
-        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value,
-                                                            evidence=o.evidence or None) for o in draft.ops])
+        ops = [PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value, evidence=o.evidence or None)
+               for o in draft.ops]
+        intent = draft.intent
+        # the model tends to call any change a "correction"; a value for the open question is an answer
+        if expecting.get("kind") == "answer" and ops and all(op.path == expecting.get("path") for op in ops):
+            intent = "answer"
+        return TurnResult(intent=intent, ops=ops)

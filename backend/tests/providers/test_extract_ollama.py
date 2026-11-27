@@ -225,3 +225,17 @@ async def test_a_failed_probe_is_retried_after_five_seconds_not_thirty(monkeypat
     state["up"] = False
     clock["t"] += 20
     assert await ex.available() is True       # success stays cached for 30 s
+
+
+async def test_an_answer_to_the_open_question_is_an_answer_not_a_correction(hi):
+    from app.engine.rules import extract_rules
+    v = extract_rules(hi.scenario.step("visit_main").transcript, hi)
+    path = f"entries/{v.entries[0].id}/age_years"
+    reply = {"intent": "correct", "ops": [{"op": "set", "path": path, "value": 7, "evidence": "सात साल"}]}  # real Gemma did this
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(reply)))
+    r = await ex.interpret(v, "सात साल", {"kind": "answer", "path": path, "attempt": 0}, hi)
+    assert r.intent == "answer" and r.ops[0].path == path
+    other = {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 9, "evidence": "घर नौ"}]}
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(other)))
+    r = await ex.interpret(v, "घर नौ थे", {"kind": "answer", "path": path, "attempt": 0}, hi)
+    assert r.intent == "correct"   # changing a different field while a question is open is still a correction

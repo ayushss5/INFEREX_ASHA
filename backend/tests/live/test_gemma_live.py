@@ -57,6 +57,8 @@ def run_visit(client, lang, worker, transcript, answers, correction, corrected, 
         asked.append(field)
         body = gemma_step(client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": answers[field],
                                                                "expecting": {"kind": "answer", "path": path, "attempt": len(asked) - 1}}))
+        assert body["intent"] == "answer", body["intent"]
+        assert body["visit"]["history"][-1]["source"] == "clarified"
         assert len(asked) <= 4, "clarification did not converge"
     assert body["next"]["kind"] == "readback", body["next"]
     body = gemma_step(client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": correction,
