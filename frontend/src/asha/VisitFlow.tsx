@@ -1,10 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { NetworkError, ServerError, putVisit, sendTurn, transcribe } from "../lib/api";
+import { NetworkError, ServerError, sendTurn, transcribe } from "../lib/api";
 import { trackElementLevel } from "../lib/audio/level";
 import { MicUnavailable, type Recording, startRecording } from "../lib/audio/recorder";
 import { TARGET_RATE, encodeWav, isUsable } from "../lib/audio/wav";
 import { type ConvState, type TurnRequest, initialState, reduce } from "../lib/conversation";
 import { clearDraft, saveDraft } from "../lib/lang";
+import { outbox } from "../lib/outbox";
+import { syncSoon } from "../lib/sync";
 import type { Capabilities, Scenario, ScenarioStep, Visit } from "../lib/types";
 import { playUrl } from "../shared/audio";
 import { useI18n } from "../shared/i18n";
@@ -46,8 +48,20 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
   useEffect(() => {
     if (state.phase !== "saving" || !state.visit) return;
     const visit = { ...state.visit, confirmed_at: state.visit.confirmed_at ?? new Date().toISOString() };
-    putVisit(visit)
-      .then((r) => { dispatch({ type: "SAVED", visit: r.visit }); clearDraft(); onSaved(r.visit); void playUrl(null); })
+    // write locally first, then sync: a dropped connection never loses a confirmed visit
+    outbox.put(visit, "PENDING_SYNC")
+      .then(async () => {
+        await syncSoon();
+        const item = await outbox.get(visit.id);
+        if (item?.state === "SYNC_FAILED") {
+          dispatch({ type: "FAILED", error: { kind: "server", message: `${t("sync_failed")}: ${item.error ?? ""}` } });
+          return;
+        }
+        dispatch({ type: "SAVED", visit });
+        clearDraft();
+        onSaved(visit);
+        void playUrl(null);
+      })
       .catch(() => dispatch({ type: "FAILED", error: { kind: "network", message: t("network_retry") } }));
   }, [state.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 

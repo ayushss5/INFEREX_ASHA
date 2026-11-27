@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { getCapabilities, getIncentives, getLanguage, getScenario } from "../lib/api";
 import { clearLanguage, getSavedLanguage, loadDraft, saveLanguage } from "../lib/lang";
+import { requestPersistentStorage } from "../lib/outbox";
+import { startBackgroundSync } from "../lib/sync";
 import type { Capabilities, IncentiveSummary, LanguagePackInfo, Scenario } from "../lib/types";
 import { I18nContext, makeI18n } from "../shared/i18n";
 import { ModeBadge } from "../shared/ModeBadge";
+import { SyncBadge } from "../shared/SyncBadge";
 import { IncentiveLedger } from "./IncentiveLedger";
 import { LanguageSelect } from "./LanguageSelect";
 import { VisitFlow } from "./VisitFlow";
@@ -20,7 +23,11 @@ export function AshaApp() {
   const [updated, setUpdated] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
-  useEffect(() => { getCapabilities().then(setCaps).catch(() => setLoadError(true)); }, []);
+  useEffect(() => {
+    getCapabilities().then(setCaps).catch(() => setLoadError(true));
+    void requestPersistentStorage();
+    startBackgroundSync();
+  }, []);
   const WORKER_ID = WORKER_FOR_LANG[lang ?? ""] ?? "demo-asha-1";
   useEffect(() => {
     if (!lang) return;
@@ -50,6 +57,7 @@ export function AshaApp() {
           <button className="change-lang" onClick={() => { clearLanguage(); setLang(null); setPack(null); }}>{i18n.t("change_language")}</button>
         </header>
         <ModeBadge caps={caps} />
+        <SyncBadge />
         <main>
           <VisitFlow caps={caps} scenario={scenario} workerId={WORKER_ID} draft={draft && draft.lang === pack.code ? draft : null}
             onSaved={() => { getIncentives(WORKER_ID).then((s) => { setSummary(s); setUpdated(true); }); }} />

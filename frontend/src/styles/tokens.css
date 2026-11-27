@@ -12,7 +12,7 @@
   --graphite: #5e584d;       /* pencil marks: "needs checking" (6.5:1) */
 
   --font: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Latin Variable", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif;
-  --wide: 118%;              /* display headings use Anek's width axis */
+  --wide: 100%;              /* width axis dropped: it tripled font size on low-end phones */
   --lh-indic: 1.7;
 
   --step--1: 0.9375rem;
