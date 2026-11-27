@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { VisitFlow } from "../src/asha/VisitFlow";
 import * as api from "../src/lib/api";
@@ -12,7 +12,7 @@ const caps = { mode: "demo", stt: { provider: "scripted", live: false }, extract
   tts: { provider: "prerecorded", live: false }, external_audio: false, languages: [] } as Capabilities;
 const scenario: Scenario = { synthetic: true, steps: [{ id: "visit_main", transcript: "आज…", audio_url: null }], replies: { start: ["visit_main"] } };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function start() {
   render(<I18nContext.Provider value={makeI18n(pack)}>
