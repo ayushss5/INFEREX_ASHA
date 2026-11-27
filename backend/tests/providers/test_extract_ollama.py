@@ -119,3 +119,12 @@ def test_resolve_uses_ollama_only_when_configured(settings):
     assert registry.resolve(s).extraction_live.name == "ollama:qwen3:8b"
     s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="rules")
     assert registry.resolve(s).extraction_live is None
+
+
+async def test_model_op_without_evidence_is_not_backfilled(hi):
+    from app.engine.rules import extract_rules
+    v = extract_rules(hi.scenario.step("visit_main").transcript, hi)
+    reply = {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 13, "evidence": ""}]}
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(reply)))
+    r = await ex.interpret(v, "नहीं, घर तेरह थे।", {"kind": "confirm", "attempt": 0}, hi)
+    assert r.ops[0].evidence is None

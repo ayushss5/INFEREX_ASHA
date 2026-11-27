@@ -78,3 +78,27 @@ def test_declared_unknown_not_asked_but_incomplete(hi):
 def test_duplicate_entry_flagged(hi):
     v = validate_visit(visit([sick(), sick()]), hi)
     assert v.entries[1].person_name.status == "needs_check"
+
+
+def test_village_value_must_match_its_evidence(hi):
+    assert validate_visit(visit(village=f("सीतापुर", "रामपुर में")), hi).village.status == "needs_check"
+
+
+def test_invented_diagnosis_not_confirmed(hi):
+    v = validate_visit(visit([sick(symptoms=f("टीबी", "बुखार है"))]), hi)
+    assert v.entries[0].symptoms.status == "needs_check"
+
+
+def test_facility_must_match_evidence(hi):
+    assert validate_visit(visit([sick(referred_to=f("CHC", "पी एच सी भेजा"))]), hi).entries[0].referred_to.status == "needs_check"
+    assert validate_visit(visit([sick(referred_to=f("PHC", "पी एच सी भेजा"))]), hi).entries[0].referred_to.status == "confirmed"
+
+
+def test_number_must_be_said_in_evidence(hi):
+    v = visit([sick(age_years=f(7, TRANSCRIPT, None, "clarified"))])
+    assert validate_visit(v, hi).entries[0].age_years.status == "needs_check"
+
+
+def test_relation_canonical_matches_surface_form(hi):
+    assert validate_visit(visit([sick(relation=f("son", "बेटे"))]), hi).entries[0].relation.status == "confirmed"
+    assert validate_visit(visit([sick(relation=f("daughter", "बेटे"))]), hi).entries[0].relation.status == "needs_check"

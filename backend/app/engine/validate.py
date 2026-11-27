@@ -4,7 +4,8 @@ A field is `confirmed` only when it has a value, its evidence is found in what t
 it is in range and nothing contradicts it. Names that never appear in the transcript are removed.
 """
 
-from app.lang.normalize import contains, parse_int
+from app.engine.rules import apply_self_corrections
+from app.lang.normalize import contains, normalize, parse_int
 from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, RANGES, REQUIRED, Entry, Field, Visit
 
 
@@ -17,6 +18,18 @@ def _coerce_numeric(field: Field, pack) -> None:
         field.value = parse_int(field.value, pack)
 
 
+def _value_supported(name: str, field: Field, pack) -> bool:
+    """The value itself must be what the evidence says, not merely accompanied by some quote."""
+    evidence = field.evidence or ""
+    if name in NUMERIC_FIELDS:
+        said = apply_self_corrections(normalize(evidence, pack), pack).split()
+        return str(field.value) in said
+    if name == "relation":
+        forms = [k for k, v in pack.lexicon.relations.items() if v == field.value] + [str(field.value)]
+        return any(contains(evidence, form, pack) for form in forms)
+    return contains(evidence, str(field.value), pack)
+
+
 def _status(name: str, field: Field, said: str, pack) -> Field:
     field = field.model_copy()
     if name in NUMERIC_FIELDS:
@@ -27,7 +40,9 @@ def _status(name: str, field: Field, said: str, pack) -> Field:
     if name == "person_name" and field.source != "picker" and not contains(said, str(field.value), pack):
         return Field(source=field.source, status="missing")
     status = "confirmed"
-    if field.source != "picker" and (not field.evidence or not contains(said, field.evidence, pack)):
+    if field.source != "picker" and (
+        not field.evidence or not contains(said, field.evidence, pack) or not _value_supported(name, field, pack)
+    ):
         status = "needs_check"
     if field.source == "extracted" and field.confidence is not None and field.confidence < 0.7:
         status = "needs_check"

@@ -150,5 +150,5 @@ class OllamaExtractor:
             return interpret_turn_rules(visit, utterance, expecting, pack)
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
         draft = await self._chat(system, utterance, TurnDraft)
-        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path, value=o.value, evidence=o.evidence or utterance)
+        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path, value=o.value, evidence=o.evidence or None)
                                                     for o in draft.ops])
