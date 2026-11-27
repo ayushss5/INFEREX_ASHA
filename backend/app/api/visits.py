@@ -4,17 +4,18 @@ import csv
 import hashlib
 import io
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.engine.validate import is_complete, validate_visit
 from app.incentives import IncentiveSummary, compute_incentives
 from app.lang.packs import list_demo_languages, load_pack
-from app.orm import VisitRow, WorkerRow
-from app.schemas import REQUIRED, Visit
+from app.orm import VisitRow, WorkerRow, entry_rows, needs_attention
+from app.schemas import Visit
 
 router = APIRouter(prefix="/api")
 
@@ -33,26 +34,46 @@ def _hash(visit: Visit) -> str:
     return hashlib.sha256(json.dumps(visit.model_dump(mode="json"), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def _naive_utc(dt: datetime) -> datetime:
-    return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+def _already_stored(existing: VisitRow, digest: str) -> bool:
+    if existing.payload_hash != digest:
+        raise HTTPException(status_code=409, detail="a different visit with this id already exists")
+    return False
+
+
+def _unknown_worker(worker_id: str) -> HTTPException:
+    return HTTPException(status_code=422, detail=f"unknown worker_id {worker_id!r}: no such worker is registered")
 
 
 def store_visit(session, visit: Visit, now: datetime, revalidate: bool = True) -> bool:
-    """Insert a confirmed visit. Returns True if created; raises HTTPException(409) on a conflicting payload."""
+    """Insert a confirmed visit and its entries in one transaction.
+
+    Returns True if created, False if this exact visit was already stored; raises HTTPException 409 on a different
+    payload under the same id and 422 for an unknown worker. Safe against a concurrent insert of the same id.
+    """
     digest = _hash(visit)
     existing = session.get(VisitRow, visit.id)
     if existing:
-        if existing.payload_hash != digest:
-            raise HTTPException(status_code=409, detail="a different visit with this id already exists")
-        return False
+        return _already_stored(existing, digest)
+    if session.get(WorkerRow, visit.worker_id) is None:
+        raise _unknown_worker(visit.worker_id)
     if revalidate and visit.language in list_demo_languages():
         visit = validate_visit(visit, load_pack(visit.language))
     session.add(VisitRow(
-        id=visit.id, worker_id=visit.worker_id, language=visit.language, confirmed_at=_naive_utc(visit.confirmed_at),
+        id=visit.id, worker_id=visit.worker_id, language=visit.language, confirmed_at=visit.confirmed_at,
         is_synthetic=visit.is_synthetic, is_complete=is_complete(visit), payload=visit.model_dump(mode="json"),
-        payload_hash=digest, created_at=_naive_utc(now),
+        payload_hash=digest, created_at=now, entries=entry_rows(visit),
     ))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Lost a race: another request stored this id (or removed the worker) after the checks above.
+        session.rollback()
+        existing = session.get(VisitRow, visit.id)
+        if existing:
+            return _already_stored(existing, digest)
+        if session.get(WorkerRow, visit.worker_id) is None:
+            raise _unknown_worker(visit.worker_id) from None
+        raise
     return True
 
 
@@ -64,10 +85,16 @@ def put_visit(visit_id: str, visit: Visit, request: Request) -> dict:
         raise HTTPException(status_code=422, detail="only confirmed visits can be saved")
     if visit.language not in list_demo_languages():
         raise HTTPException(status_code=422, detail="unsupported language")
+    if len({e.id for e in visit.entries}) != len(visit.entries):
+        raise HTTPException(status_code=422, detail="entry ids must be unique within a visit")
     with _session(request) as session:
         created = store_visit(session, visit, datetime.now(timezone.utc))
         row = session.get(VisitRow, visit.id)
         return {"visit": row.payload, "created": created, "is_complete": row.is_complete}
+
+
+def _utc_midnight(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=timezone.utc)
 
 
 def _query(session, worker_id: str | None, date_from: date | None, date_to: date | None, complete: bool | None):
@@ -75,9 +102,9 @@ def _query(session, worker_id: str | None, date_from: date | None, date_to: date
     if worker_id:
         q = q.where(VisitRow.worker_id == worker_id)
     if date_from:
-        q = q.where(VisitRow.confirmed_at >= datetime.combine(date_from, datetime.min.time()))
+        q = q.where(VisitRow.confirmed_at >= _utc_midnight(date_from))
     if date_to:
-        q = q.where(VisitRow.confirmed_at < datetime.combine(date_to + timedelta(days=1), datetime.min.time()))
+        q = q.where(VisitRow.confirmed_at < _utc_midnight(date_to + timedelta(days=1)))
     if complete is not None:
         q = q.where(VisitRow.is_complete == complete)
     return session.scalars(q).all()
@@ -99,11 +126,6 @@ def list_visits(request: Request, worker_id: str | None = None, date_from: date 
         ]
 
 
-def _attention(visit: Visit, entry) -> bool:
-    fields = [visit.village, visit.households_visited] + ([getattr(entry, f) for f in REQUIRED[entry.type]] if entry else [])
-    return any(f.status != "confirmed" for f in fields)
-
-
 @router.get("/visits.csv")
 def export_csv(request: Request, worker_id: str | None = None, date_from: date | None = None,
                date_to: date | None = None, complete: bool | None = None) -> Response:
@@ -121,7 +143,7 @@ def export_csv(request: Request, worker_id: str | None = None, date_from: date |
                     visit.id, visit.worker_id, name, row.confirmed_at.date().isoformat(), visit.language,
                     visit.village.value, visit.households_visited.value, entry.type if entry else "",
                     *[get(f) for f in ("person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to")],
-                    "yes" if _attention(visit, entry) else "no", "yes" if visit.is_synthetic else "no",
+                    "yes" if needs_attention(visit, entry) else "no", "yes" if visit.is_synthetic else "no",
                 ])
     body = "﻿" + out.getvalue()
     return Response(body.encode("utf-8"), media_type="text/csv; charset=utf-8",

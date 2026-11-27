@@ -187,6 +187,7 @@ async def capabilities(request: Request) -> dict:
         "mode": "live" if all(lives) else "mixed" if any(lives) else "demo",
         "stt": stt, "extraction": ext, "tts": tts,
         "external_audio": any(getattr(x, "external", False) for x in (p.stt_live, p.tts_live) if x),
+        "storage": request.app.state.storage.as_dict(),
         "languages": [{"code": l.code, "name_native": l.name_native, "name_en": l.name_en, "dir": l.dir,
                        "status": "available" if l.code in available else "planned"} for l in load_registry()],
     }
