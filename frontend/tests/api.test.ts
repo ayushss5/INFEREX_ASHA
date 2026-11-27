@@ -35,11 +35,12 @@ test("conversation turns wait longer than the backend's 30 s Gemma limit", async
     init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
   })));
   const { sendTurn } = await import("../src/lib/api");
-  let settled = false;
-  const p = sendTurn("hi", "w", { kind: "start", transcript: "x" }).catch((e) => { settled = true; throw e; });
+  let outcome: unknown = "pending";
+  const done = sendTurn("hi", "w", { kind: "start", transcript: "x" }).then(() => { outcome = "resolved"; }, (e) => { outcome = e; });
   await vi.advanceTimersByTimeAsync(35_000);
-  expect(settled).toBe(false); // still waiting for Gemma (or the backend's own fallback)
+  expect(outcome).toBe("pending"); // still waiting for Gemma (or the backend's own fallback)
   await vi.advanceTimersByTimeAsync(15_000);
-  await expect(p).rejects.toBeInstanceOf(NetworkError);
+  await done;
+  expect(outcome).toBeInstanceOf(NetworkError);
   vi.useRealTimers();
 });
