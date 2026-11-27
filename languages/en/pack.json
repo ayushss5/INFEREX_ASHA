@@ -1,0 +1,16 @@
+{
+  "code": "en",
+  "verified": false,
+  "dir": "ltr",
+  "stt": {
+    "sarvam": "en-IN"
+  },
+  "tts": {
+    "sarvam": {
+      "code": "en-IN"
+    }
+  },
+  "fonts": [
+    "Anek Latin"
+  ]
+}

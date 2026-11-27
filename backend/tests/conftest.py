@@ -17,3 +17,8 @@ def hi():
 @pytest.fixture
 def bn():
     return load_pack("bn")
+
+
+@pytest.fixture
+def en():
+    return load_pack("en")

@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "steps": [
+    {
+      "id": "visit_main",
+      "transcript": "Today in Rampur I visited twelve houses. Ramesh ji's son has had fever for three days, I sent him to the PHC. Two children are due for the measles vaccine, no, only one.",
+      "audio": "visit_main.mp3"
+    },
+    {
+      "id": "answer_age",
+      "transcript": "Seven years.",
+      "audio": "answer_age.mp3"
+    },
+    {
+      "id": "answer_dont_know",
+      "transcript": "I don't know.",
+      "audio": "answer_dont_know.mp3"
+    },
+    {
+      "id": "correct_households",
+      "transcript": "No, it was thirteen houses.",
+      "audio": "correct_households.mp3"
+    },
+    {
+      "id": "yes_but",
+      "transcript": "Yes, but the age is eight.",
+      "audio": "yes_but.mp3"
+    },
+    {
+      "id": "confirm_yes",
+      "transcript": "Yes, that's right.",
+      "audio": "confirm_yes.mp3"
+    },
+    {
+      "id": "unclear",
+      "transcript": "Hmm…",
+      "audio": "unclear.mp3"
+    }
+  ],
+  "replies": {
+    "start": [
+      "visit_main"
+    ],
+    "ask": [
+      "answer_age",
+      "answer_dont_know",
+      "unclear"
+    ],
+    "repeat": [
+      "answer_age",
+      "confirm_yes",
+      "unclear"
+    ],
+    "readback": [
+      "correct_households",
+      "yes_but",
+      "confirm_yes",
+      "unclear"
+    ],
+    "ask_correction": [
+      "correct_households",
+      "yes_but"
+    ]
+  }
+}

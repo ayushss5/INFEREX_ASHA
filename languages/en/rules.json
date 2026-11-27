@@ -1,0 +1,27 @@
+{
+  "clauses_split": "[.!?;]+",
+  "village": [
+    "(?<!\\S)(?:in|at) (?P<village>[a-z][a-z']*)(?!\\S)"
+  ],
+  "households": [
+    "(?<!\\S)(?P<n>\\d+) (?:houses|households|homes|house)(?!\\S)"
+  ],
+  "entries": [
+    {
+      "type": "sick_referral",
+      "pattern": "(?<!\\S)(?P<person_name>[a-z]+(?: ji| bhai| didi| ben)?)'s (?P<relation>son|daughter|wife|husband|mother|father|grandson|granddaughter) .*?(?P<symptoms>fever|cough|diarrhoea|diarrhea|vomiting|cold|pain|weakness)",
+      "optional": {
+        "duration_days": "for (?P<duration_days>\\d+) days?",
+        "referred_to": "(?:sent|referred|took) (?:him |her |them )?to (?:the )?(?P<referred_to>PHC|CHC|district hospital|hospital|sub centre|sub center)"
+      }
+    },
+    {
+      "type": "vaccine_due",
+      "pattern": "(?<!\\S)(?P<count>\\d+) child(?:ren)? (?:is |are )?due for (?:the )?(?P<vaccine>[a-z]+)"
+    },
+    {
+      "type": "vaccine_given",
+      "pattern": "(?<!\\S)(?P<count>\\d+) child(?:ren)? (?:got|received|were given|was given) (?:the )?(?P<vaccine>[a-z]+)"
+    }
+  ]
+}

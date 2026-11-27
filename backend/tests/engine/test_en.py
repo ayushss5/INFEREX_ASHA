@@ -1,0 +1,59 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from app.engine.patch import apply_patch
+from app.engine.planner import plan_next
+from app.engine.rules import extract_rules
+from app.engine.turn import interpret_turn_rules
+from app.engine.validate import missing_or_uncertain, validate_visit
+from app.lang.normalize import normalize, parse_int
+from app.lang.yesno import classify_short
+
+NOW = datetime(2026, 11, 27, tzinfo=timezone.utc)
+
+
+def test_en_numbers(en):
+    assert normalize("twenty one houses", en) == "21 houses"
+    assert normalize("twenty-one houses", en) == "21 houses"
+    assert parse_int("Seven years.", en) == 7
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Yes", "yes"), ("yeah", "yes"), ("Yes, that's right.", "yes"), ("nope", "no"), ("No", "no"),
+    ("I don't know.", "dont_know"), ("Yes, but the age is eight.", "other"), ("Hmm…", "unclear"), ("right?", "unclear"),
+])
+def test_en_yes_no(en, text, expected):
+    assert classify_short(text, en) == expected
+
+
+@pytest.fixture
+def visit(en):
+    return validate_visit(extract_rules(en.scenario.step("visit_main").transcript, en, worker_id="demo-asha-1"), en)
+
+
+def test_en_main_scenario_preserves_name_case(visit):
+    assert visit.village.value == "Rampur"
+    assert visit.households_visited.value == 12
+    sick, due = visit.entries
+    assert sick.person_name.value == "Ramesh ji" and sick.person_name.status == "confirmed"
+    assert sick.relation.value == "son" and sick.symptoms.value == "fever"
+    assert sick.duration_days.value == 3 and sick.referred_to.value == "PHC"
+    assert due.vaccine.value == "measles" and due.count.value == 1
+    assert missing_or_uncertain(visit) == [f"entries/{sick.id}/age_years"]
+
+
+def test_en_dialogue(visit, en):
+    q = plan_next(visit, en, None, None)
+    assert q.text == "How old is Ramesh ji's son?"
+    r = interpret_turn_rules(visit, "Seven years.", {"kind": "answer", "path": q.path, "attempt": 0}, en)
+    v = apply_patch(visit, r.ops, "clarified", NOW)
+    v.transcript.append("Seven years.")
+    v = validate_visit(v, en)
+    rb = plan_next(v, en, {"kind": "answer", "path": q.path, "attempt": 0}, "answer")
+    assert rb.text == ("You visited 12 houses in Rampur. Ramesh ji's son has fever for 3 days; sent to the PHC. Age 7 years. "
+                       "1 child is due for the measles vaccine. Is everything correct?")
+    r = interpret_turn_rules(v, "No, it was thirteen houses.", {"kind": "confirm", "attempt": 0}, en)
+    assert [(o.path, o.value) for o in r.ops] == [("households_visited", 13)]
+    r = interpret_turn_rules(v, "Yes, but the age is eight.", {"kind": "confirm", "attempt": 0}, en)
+    assert r.intent == "correct" and r.ops[0].value == 8

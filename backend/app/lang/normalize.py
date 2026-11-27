@@ -30,7 +30,7 @@ def _strip_punct(text: str) -> str:
 
 
 def _base(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).casefold()
+    text = unicodedata.normalize("NFC", text).casefold().replace("’", "'")
     return _SPACE.sub(" ", _strip_punct(text)).strip()
 
 
@@ -97,7 +97,7 @@ def contains(haystack: str, needle: str, pack) -> bool:
     n, h = normalize(needle, pack).split(), normalize(haystack, pack).split()
     if not n:
         return False
-    endings = [""] + [_base(s) for s in pack.lexicon.case_suffixes if _base(s)]
+    endings = [""] + [unicodedata.normalize("NFC", s).casefold() for s in pack.lexicon.case_suffixes]
     for i in range(len(h) - len(n) + 1):
         if h[i : i + len(n) - 1] == n[:-1] and any(h[i + len(n) - 1] == n[-1] + e for e in endings):
             return True

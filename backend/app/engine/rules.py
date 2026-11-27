@@ -41,9 +41,20 @@ def apply_self_corrections(text: str, pack) -> str:
     return " ".join(tokens)
 
 
+CASE_RESTORED = {"village", "person_name"}
+
+
+def _restore_case(value: str, raw: str) -> str:
+    """Normalisation casefolds Latin text; give names back the casing the worker used ("Rampur", not "rampur")."""
+    match = re.search(re.escape(value), raw.replace("’", "'"), flags=re.IGNORECASE)
+    return match.group(0) if match else value
+
+
 def _field(value, evidence: str, name: str) -> Field:
     if value is not None and name in NUMERIC_FIELDS:
         value = int(value)
+    elif isinstance(value, str) and name in CASE_RESTORED:
+        value = _restore_case(value, evidence)
     return Field(value=value, evidence=evidence, confidence=RULE_CONFIDENCE, source="extracted")
 
 
