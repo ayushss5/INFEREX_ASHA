@@ -29,7 +29,8 @@ class InferenceRecord:
     request_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     lang: str | None = None
     engine: str = "rules"
-    reached_ollama: bool = False
+    request_sent: bool = False               # a request went to Ollama
+    reached_ollama: bool = False             # Ollama answered it (HTTP response received)
     inference_completed: bool = False
     schema_validation: str = "not_run"       # ok | invalid | not_run
     fallback: bool = False

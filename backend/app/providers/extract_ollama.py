@@ -237,6 +237,8 @@ class OllamaExtractor:
         try:
             # generous transport limit; the app's policy timeout is GEMMA_TIMEOUT_S, applied by the provider registry
             rec = current_inference.get()
+            if rec:
+                rec.request_sent = True
             async with self._client(180.0) as c:
                 res = await c.post("/api/chat", json=body)
             if rec:

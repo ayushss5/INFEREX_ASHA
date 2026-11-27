@@ -60,12 +60,13 @@ def test_record_when_the_model_returns_malformed_output(settings):
 def test_record_when_ollama_cannot_be_reached(settings):
     rec = start(client(settings, ollama(fail=True)))["inference"]
     assert rec["engine"] == "rules" and rec["fallback"] is True and rec["reached_ollama"] is False
-    assert rec["inference_completed"] is False and rec["schema_validation"] == "not_run"
+    assert rec["request_sent"] is True and rec["inference_completed"] is False and rec["schema_validation"] == "not_run"
 
 
 def test_record_in_demo_mode(settings):
     rec = start(client(settings, None))["inference"]
     assert (rec["provider_selected"], rec["engine"], rec["fallback"], rec["reached_ollama"]) == ("rules", "rules", False, False)
+    assert rec["request_sent"] is False
 
 
 def test_plain_yes_is_not_labelled_as_gemma(settings):
@@ -77,3 +78,19 @@ def test_plain_yes_is_not_labelled_as_gemma(settings):
     assert rec["op"] == "interpret" and rec["engine"] == "deterministic-yes-no"
     assert rec["reached_ollama"] is False and rec["fallback"] is False
     assert r["provider"]["extraction"] == "deterministic-yes-no"
+
+
+def test_a_timeout_records_that_the_request_was_sent_but_not_answered(settings):
+    import asyncio
+
+    class Slow(OllamaExtractor):
+        async def _chat(self, *a, **kw):
+            from app.providers.registry import current_inference
+            current_inference.get().request_sent = True
+            await asyncio.sleep(1)
+
+    c = client(settings, Slow("http://ollama:11434", "gemma4:latest", transport=ollama(GOOD).transport))
+    c.app.state.providers.live_timeout_s = 0.05
+    rec = start(c)["inference"]
+    assert (rec["request_sent"], rec["reached_ollama"], rec["fallback"]) == (True, False, True)
+    assert rec["fallback_reason"] == "timeout after 0.05 s"

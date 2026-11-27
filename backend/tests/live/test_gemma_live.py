@@ -2,7 +2,9 @@
 
 Skipped unless BOLO_LIVE_OLLAMA=1 and Ollama is serving the model, e.g.:
     BOLO_LIVE_OLLAMA=1 backend/.venv/bin/pytest backend/tests/live -v
-Override the endpoint/model with OLLAMA_BASE_URL / GEMMA_MODEL. A step that silently falls back to rules FAILS here.
+Every step that should use Gemma must carry an inference record showing the model was reached, inference
+completed and its output passed schema validation; a step that silently fell back to rules FAILS here.
+Synthetic demo content only.
 """
 import os
 from datetime import datetime, timezone
@@ -18,6 +20,7 @@ from app.main import create_app
 pytestmark = pytest.mark.skipif(os.environ.get("BOLO_LIVE_OLLAMA") != "1", reason="set BOLO_LIVE_OLLAMA=1 to run real Gemma 4 inference")
 BASE_URL = os.environ.get("LIVE_OLLAMA_BASE_URL", "http://localhost:11434")
 MODEL = os.environ.get("LIVE_GEMMA_MODEL", "gemma4:latest")
+RECORDS: list[dict] = []   # every inference record seen, for the latency summary
 
 
 @pytest.fixture(scope="module")
@@ -27,14 +30,45 @@ def client(tmp_path_factory):
     c = TestClient(create_app(s))
     health = c.get("/api/health/extraction").json()
     assert health["live"], f"Gemma not usable: {health}"
-    return c
+    yield c
+    gemma = [r for r in RECORDS if r["engine"] == "gemma"]
+    if gemma:
+        print(f"\n[live] {len(gemma)} real Gemma calls: mean {sum(r['duration_ms'] for r in gemma) / len(gemma):.0f} ms "
+              f"(model time {sum(r['model_duration_ms'] or 0 for r in gemma) / len(gemma):.0f} ms)")
 
 
-def gemma_step(r, model=MODEL):
+def _ok(r):
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["provider"] == {"extraction": f"ollama:{model}", "fell_back": False}, body["provider"]
+    RECORDS.append(body["inference"])
     return body
+
+
+def gemma_step(r):
+    """A step that must have been decided by real Gemma 4 inference."""
+    body = _ok(r)
+    rec = body["inference"]
+    assert body["provider"] == {"extraction": f"ollama:{MODEL}", "fell_back": False}, body["provider"]
+    assert (rec["engine"], rec["model"], rec["reached_ollama"], rec["inference_completed"], rec["schema_validation"],
+            rec["fallback"]) == ("gemma", MODEL, True, True, "ok", False), rec
+    return body
+
+
+def local_step(r):
+    """A plain yes / no / don't-know: decided by deterministic rules even in live mode, and labelled as such."""
+    body = _ok(r)
+    rec = body["inference"]
+    assert (rec["engine"], rec["reached_ollama"], rec["fallback"]) == ("deterministic-yes-no", False, False), rec
+    assert body["provider"]["extraction"] == "deterministic-yes-no"
+    return body
+
+
+def start(client, lang, worker, transcript):
+    return gemma_step(client.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "transcript": transcript}))
+
+
+def turn(client, lang, body, utterance, expecting):
+    return client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": utterance, "expecting": expecting})
 
 
 def confirmed_evidence_is_real(visit, pack):
@@ -45,47 +79,56 @@ def confirmed_evidence_is_real(visit, pack):
             assert f["evidence"] and contains(said, f["evidence"], pack), f"confirmed value without real evidence: {f}"
 
 
-def run_visit(client, lang, worker, transcript, answers, correction, corrected, confirm):
-    pack = load_pack(lang)
-    body = gemma_step(client.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "transcript": transcript}))
-    confirmed_evidence_is_real(body["visit"], pack)
-    asked = []
-    while body["next"]["kind"] in ("ask", "repeat"):          # one question at a time, answered by Gemma
-        path = body["next"]["path"]
-        field = path.split("/")[-1]
-        assert field in answers, f"unexpected question for {path}: {body['next']['text']}"
-        asked.append(field)
-        body = gemma_step(client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": answers[field],
-                                                               "expecting": {"kind": "answer", "path": path, "attempt": len(asked) - 1}}))
-        assert body["intent"] == "answer", body["intent"]
-        assert body["visit"]["history"][-1]["source"] == "clarified"
-        assert len(asked) <= 4, "clarification did not converge"
-    assert body["next"]["kind"] == "readback", body["next"]
-    body = gemma_step(client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": correction,
-                                                           "expecting": {"kind": "confirm", "attempt": 0}}))
-    assert body["intent"] == "correct", body
-    path, value = corrected
-    target = body["visit"][path] if "/" not in path else None
-    assert target is not None and target["value"] == value and target["source"] == "corrected", target
-    assert body["visit"]["history"][-1]["path"] == path and body["visit"]["history"][-1]["new"] == value
-    assert str(value) in body["next"]["text"]                 # the read-back says the corrected value
-    body = gemma_step(client.post("/api/visit/turn", json={"lang": lang, "visit": body["visit"], "transcript": confirm,
-                                                           "expecting": {"kind": "confirm", "attempt": 0}}))
-    assert body["next"]["kind"] == "ready_to_save"
+def sick(visit):
+    return next(e for e in visit["entries"] if e["type"] == "sick_referral")
+
+
+def save(client, body):
     visit = body["visit"]
-    unconfirmed = client.put(f"/api/visits/{visit['id']}", json=visit)
-    assert unconfirmed.status_code == 422                     # nothing is saved without the worker's confirmation stamp
+    assert client.put(f"/api/visits/{visit['id']}", json=visit).status_code == 422   # no confirmation stamp, no save
     visit["confirmed_at"] = datetime.now(timezone.utc).isoformat()
     saved = client.put(f"/api/visits/{visit['id']}", json=visit)
     assert saved.status_code == 200 and saved.json()["created"] is True
     assert visit["id"] in {v["visit"]["id"] for v in client.get("/api/visits").json()}
-    return asked, saved.json()
+    return saved.json()
+
+
+def run_visit(client, lang, worker, transcript, answers, correction, corrected, confirm):
+    pack = load_pack(lang)
+    body = start(client, lang, worker, transcript)
+    confirmed_evidence_is_real(body["visit"], pack)
+    asked = []
+    while body["next"]["kind"] in ("ask", "repeat"):          # one question at a time, answered through Gemma
+        path = body["next"]["path"]
+        field = path.split("/")[-1]
+        assert field in answers, f"unexpected question for {path}: {body['next']['text']}"
+        asked.append(field)
+        body = gemma_step(turn(client, lang, body, answers[field], {"kind": "answer", "path": path, "attempt": len(asked) - 1}))
+        assert body["intent"] == "answer" and body["visit"]["history"][-1]["source"] == "clarified"
+        assert len(asked) <= 4, "clarification did not converge"
+    assert body["next"]["kind"] == "readback", body["next"]
+    before = body["visit"]
+    body = gemma_step(turn(client, lang, body, correction, {"kind": "confirm", "attempt": 0}))
+    assert body["intent"] == "correct", body
+    path, value = corrected
+    after = body["visit"]
+    assert after[path]["value"] == value and after[path]["source"] == "corrected", after[path]
+    assert after["history"][-1]["path"] == path and after["history"][-1]["new"] == value
+    assert str(value) in body["next"]["text"]                 # the read-back says the corrected value
+    # every other field is unchanged by the correction
+    assert after["village"] == before["village"]
+    assert [{k: v for k, v in e.items()} for e in after["entries"]] == before["entries"]
+    body = local_step(turn(client, lang, body, confirm, {"kind": "confirm", "attempt": 0}))
+    assert body["next"]["kind"] == "ready_to_save"
+    return asked, save(client, body)
 
 
 def test_health_reports_the_real_model(client):
     h = client.get("/api/health/extraction").json()
     assert h["reachable"] and h["model_installed"] and h["model"] == MODEL
 
+
+# --- Tests 2 + 4 + 6: missing field -> clarification -> correction -> confirm -> save, both languages ---
 
 def test_hindi_visit_end_to_end_with_real_gemma(client):
     asked, saved = run_visit(
@@ -94,9 +137,9 @@ def test_hindi_visit_end_to_end_with_real_gemma(client):
         answers={"age_years": "सात साल", "households_visited": "आठ घर", "village": "सीतापुर"},
         correction="नहीं, घर नौ थे", corrected=("households_visited", 9), confirm="हाँ, सही है")
     assert "age_years" in asked
-    sick = next(e for e in saved["visit"]["entries"] if e["type"] == "sick_referral")
-    assert sick["person_name"]["value"] == "गीता" and sick["relation"]["value"] == "daughter"
-    assert sick["referred_to"]["value"] == "CHC" and sick["age_years"]["value"] == 7 and saved["is_complete"]
+    s = sick(saved["visit"])
+    assert s["person_name"]["value"] == "गीता" and s["relation"]["value"] == "daughter"
+    assert s["referred_to"]["value"] == "CHC" and s["age_years"]["value"] == 7 and saved["is_complete"]
 
 
 def test_bengali_visit_end_to_end_with_real_gemma(client):
@@ -106,27 +149,76 @@ def test_bengali_visit_end_to_end_with_real_gemma(client):
         answers={"age_years": "সাত বছর", "households_visited": "আটটা বাড়ি", "village": "লক্ষ্মীপুর"},
         correction="না, বাড়ি নয়টা ছিল", corrected=("households_visited", 9), confirm="হ্যাঁ, ঠিক আছে")
     assert "age_years" in asked
-    sick = next(e for e in saved["visit"]["entries"] if e["type"] == "sick_referral")
-    assert sick["person_name"]["value"] == "গীতা" and sick["relation"]["value"] == "daughter"
-    assert sick["referred_to"]["value"] == "CHC" and sick["age_years"]["value"] == 7 and saved["is_complete"]
+    s = sick(saved["visit"])
+    assert s["person_name"]["value"] == "গীতা" and s["relation"]["value"] == "daughter"
+    assert s["referred_to"]["value"] == "CHC" and s["age_years"]["value"] == 7 and saved["is_complete"]
 
 
-def test_missing_information_stays_unknown_with_real_gemma(client):
-    body = gemma_step(client.post("/api/visit/start", json={"lang": "bn", "worker_id": "demo-asha-3",
-                                                            "transcript": "আজ দুটো বাচ্চার হামের টিকা বাকি।"}))
-    v = body["visit"]
+# --- Test 1: complete information -> no clarification ---
+
+@pytest.mark.parametrize("lang,transcript", [
+    ("hi", "आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, उसकी उम्र सात साल है, सी एच सी भेजा।"),
+    ("bn", "আজ লক্ষ্মীপুরে আটটা বাড়ি গেলাম। গীতার মেয়ের দুই দিন ধরে পেট খারাপ, ওর বয়স সাত বছর, সি এইচ সি-তে পাঠিয়েছি।"),
+])
+def test_complete_information_needs_no_clarification(client, lang, transcript):
+    body = start(client, lang, "demo-asha-1", transcript)
+    confirmed_evidence_is_real(body["visit"], load_pack(lang))
+    assert body["next"]["kind"] == "readback", body["next"]
+    assert body["inference"]["fields"]["needs_check"] == 0 and body["inference"]["fields"]["missing"] == 0
+    assert sick(body["visit"])["age_years"]["value"] == 7
+
+
+# --- Test 2: missing information is asked about, never invented ---
+
+@pytest.mark.parametrize("lang,transcript", [("bn", "আজ দুটো বাচ্চার হামের টিকা বাকি।"), ("hi", "आज दो बच्चों का खसरे का टीका बाकी है।")])
+def test_missing_information_stays_unknown_and_is_asked(client, lang, transcript):
+    v = (body := start(client, lang, "demo-asha-3", transcript))["visit"]
     assert v["village"]["status"] != "confirmed" and v["households_visited"]["status"] != "confirmed"
     due = next(e for e in v["entries"] if e["type"] == "vaccine_due")
     assert due["vaccine"]["value"] == "measles" and due["count"]["value"] == 2 and due["count"]["status"] == "confirmed"
     assert body["next"]["kind"] == "ask" and body["next"]["path"] in ("village", "households_visited")
 
 
-def test_dont_know_keeps_the_field_unknown_with_real_gemma(client):
-    body = gemma_step(client.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1",
-                                  "transcript": "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा।"}))
+# --- Test 3: ambiguous information is not silently resolved ---
+
+@pytest.mark.parametrize("lang,transcript,answer", [
+    ("hi", "आज रामपुर में दस-बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, उसकी उम्र सात साल है, पी एच सी भेजा।", "बारह घर"),
+    ("bn", "আজ সোনারপুরে দশ-বারোটা বাড়ি গেলাম। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, ওর বয়স সাত বছর, পি এইচ সি-তে পাঠিয়েছি।", "বারোটা বাড়ি"),
+])
+def test_ambiguous_count_is_asked_not_guessed(client, lang, transcript, answer):
+    body = start(client, lang, "demo-asha-1", transcript)
+    assert body["visit"]["households_visited"]["status"] != "confirmed", body["visit"]["households_visited"]
+    assert body["next"]["kind"] == "ask" and body["next"]["path"] == "households_visited", body["next"]
+    body = gemma_step(turn(client, lang, body, answer, {"kind": "answer", "path": "households_visited", "attempt": 0}))
+    assert body["visit"]["households_visited"]["value"] == 12 and body["visit"]["households_visited"]["status"] == "confirmed"
+
+
+def test_ambiguous_answer_is_asked_again(client):
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा।")
+    path = body["next"]["path"]
+    assert path.endswith("age_years")
+    body = gemma_step(turn(client, "hi", body, "शायद सात या आठ साल", {"kind": "answer", "path": path, "attempt": 0}))
+    assert sick(body["visit"])["age_years"]["status"] != "confirmed"
+    assert body["next"]["kind"] == "repeat" and body["next"]["path"] == path
+
+
+# --- Test 5: unknown information is kept as unknown ---
+
+@pytest.mark.parametrize("lang,transcript,unknown_words", [
+    ("hi", "आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, उसकी उम्र मुझे नहीं पता, सी एच सी भेजा।", "उम्र पता नहीं"),
+    ("bn", "আজ লক্ষ্মীপুরে আটটা বাড়ি গেলাম। গীতার মেয়ের দুই দিন ধরে পেট খারাপ, ওর বয়স আমি জানি না, সি এইচ সি-তে পাঠিয়েছি।", "বয়স জানা নেই"),
+])
+def test_stated_unknown_is_kept_unknown_and_not_asked(client, lang, transcript, unknown_words):
+    body = start(client, lang, "demo-asha-1", transcript)
+    age = sick(body["visit"])["age_years"]
+    assert age["value"] is None and age["source"] == "said_unknown", age
+    assert body["next"]["kind"] == "readback" and unknown_words in body["next"]["text"]
+
+
+def test_dont_know_answer_keeps_the_field_unknown(client):
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा।")
     assert body["next"]["path"].endswith("age_years")
-    body = gemma_step(client.post("/api/visit/turn", json={"lang": "hi", "visit": body["visit"], "transcript": "पता नहीं",
-                                  "expecting": {"kind": "answer", "path": body["next"]["path"], "attempt": 0}}))
+    body = local_step(turn(client, "hi", body, "पता नहीं", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
     assert body["intent"] == "dont_know" and body["next"]["kind"] == "readback" and "उम्र पता नहीं" in body["next"]["text"]
-    sick = next(e for e in body["visit"]["entries"] if e["type"] == "sick_referral")
-    assert sick["age_years"]["value"] is None and sick["age_years"]["status"] == "missing"
+    age = sick(body["visit"])["age_years"]
+    assert age["value"] is None and age["status"] == "missing"

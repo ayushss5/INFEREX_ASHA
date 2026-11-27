@@ -17,7 +17,18 @@ log = logging.getLogger("bolo.storage")
 STORAGE_ERRORS = (OperationalError, InterfaceError, PoolTimeoutError)
 
 
+def _configure_logging() -> None:
+    """uvicorn configures only its own loggers; make the app's INFO lines (incl. per-request inference records) visible."""
+    bolo = logging.getLogger("bolo")
+    if not bolo.handlers and not logging.getLogger().handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
+        bolo.addHandler(handler)
+    bolo.setLevel(logging.INFO)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
+    _configure_logging()
     settings = settings or Settings()
     app = FastAPI(title="Bolo ASHA", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.settings = settings
