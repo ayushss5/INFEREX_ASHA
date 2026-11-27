@@ -139,13 +139,16 @@ async def speak(lang: str, key: str, request: Request):
 
 
 @router.get("/capabilities")
-def capabilities(request: Request) -> dict:
+async def capabilities(request: Request) -> dict:
     p = _providers(request)
 
-    def cap(live, fallback):
-        return {"provider": live.name, "live": True} if live is not None else {"provider": fallback, "live": False}
+    async def up(provider) -> bool:
+        return provider is not None and (not hasattr(provider, "available") or await provider.available())
 
-    stt, ext, tts = cap(p.stt_live, "scripted"), cap(p.extraction_live, "rules"), cap(p.tts_live, "prerecorded")
+    async def cap(live, fallback):
+        return {"provider": live.name, "live": True} if await up(live) else {"provider": fallback, "live": False}
+
+    stt, ext, tts = await cap(p.stt_live, "scripted"), await cap(p.extraction_live, "rules"), await cap(p.tts_live, "prerecorded")
     lives = [c["live"] for c in (stt, ext, tts)]
     available = set(list_demo_languages())
     return {

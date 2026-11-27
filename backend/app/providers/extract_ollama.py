@@ -1,0 +1,154 @@
+"""Optional live extraction with a local open-weight model served by Ollama (running natively on the host).
+
+- thinking disabled, temperature 0, output constrained to a JSON schema;
+- plain yes / no / don't-know replies are still classified locally (no model call);
+- everything the model returns goes through the same server-side validation as rule output.
+"""
+
+import json
+import time
+from typing import Literal
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from app.engine.turn import interpret_turn_rules
+from app.lang.packs import load_registry
+from app.lang.yesno import classify_short
+from app.providers.base import ProviderError
+from app.schemas import ENTRY_FIELDS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
+
+
+class DraftField(BaseModel):
+    value: str | int | None = None
+    evidence: str = ""
+    confidence: float = 0.0
+
+
+class DraftEntry(BaseModel):
+    type: EntryType
+    person_name: DraftField | None = None
+    relation: DraftField | None = None
+    age_years: DraftField | None = None
+    vaccine: DraftField | None = None
+    count: DraftField | None = None
+    symptoms: DraftField | None = None
+    duration_days: DraftField | None = None
+    referred_to: DraftField | None = None
+
+
+class ExtractionDraft(BaseModel):
+    village: DraftField | None = None
+    households_visited: DraftField | None = None
+    entries: list[DraftEntry] = []
+
+
+class DraftOp(BaseModel):
+    op: Literal["set"] = "set"
+    path: str
+    value: str | int | None = None
+    evidence: str = ""
+
+
+class TurnDraft(BaseModel):
+    intent: Intent
+    ops: list[DraftOp] = []
+
+
+EXTRACT_RULES = """You turn an ASHA community health worker's spoken visit report into JSON.
+The report is in {language} and may mix in English health words (PHC, vaccine, measles, fever).
+Rules:
+- Copy people's names and village names exactly as spoken. Never translate or invent a name.
+- "evidence" must be an exact quote from the report that supports the value.
+- If the worker corrects herself ("two... no, only one"), use the LAST value she said.
+- Leave out anything she did not say. Do not guess ages, counts or places.
+- relation is one of: son, daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
+- Facility names: PHC, CHC, or as spoken. Vaccines in lowercase English (measles, polio, bcg, dpt).
+- symptoms: as the worker said them. Never add a diagnosis.
+- confidence: 0.0-1.0, how sure you are that the value is what she said.
+Entry types: vaccine_due (children still due a vaccine: vaccine, count), vaccine_given (vaccine, count),
+sick_referral (person_name, relation, age_years, symptoms, duration_days, referred_to), home_visit."""
+
+TURN_RULES = """You update an ASHA visit record from the worker's latest reply, in {language}.
+Current record (paths in brackets):
+{record}
+The app was expecting: {expecting}.
+Return intent and the field changes she asked for:
+- answer: she answered the open question → one "set" on that path.
+- correct: she changed one or more fields → "set" ops with the exact paths above.
+- confirm / deny: plain yes / no with nothing to change.
+- dont_know: she does not know the answer.
+- unclear: you cannot tell. Never guess.
+Numbers as integers. "evidence" is an exact quote from her reply."""
+
+
+def _language_name(code: str) -> str:
+    return next((lang.name_en for lang in load_registry() if lang.code == code), code)
+
+
+def _to_field(d: DraftField | None) -> Field:
+    if d is None or d.value in (None, ""):
+        return Field()
+    return Field(value=d.value, evidence=d.evidence, confidence=d.confidence, source="extracted")
+
+
+def _record_summary(visit: Visit) -> str:
+    lines = [f"[village] = {visit.village.value}", f"[households_visited] = {visit.households_visited.value}"]
+    for e in visit.entries:
+        for f in ENTRY_FIELDS:
+            val = getattr(e, f).value
+            if val is not None or f in ("age_years", "person_name"):
+                lines.append(f"[entries/{e.id}/{f}] ({e.type}) = {val}")
+    return "\n".join(lines)
+
+
+class OllamaExtractor:
+    live = True
+
+    def __init__(self, url: str, model: str, transport: httpx.AsyncBaseTransport | None = None):
+        self.url, self.model, self.transport = url.rstrip("/"), model, transport
+        self.name = f"ollama:{model}"
+        self._available: tuple[float, bool] = (0.0, False)
+
+    def _client(self, timeout: float) -> httpx.AsyncClient:
+        return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport)
+
+    async def available(self) -> bool:
+        checked, ok = self._available
+        if time.monotonic() - checked < 30:
+            return ok
+        try:
+            async with self._client(1.0) as c:
+                tags = (await c.get("/api/tags")).json()
+            ok = any(m.get("name") == self.model or m.get("model") == self.model for m in tags.get("models", []))
+        except Exception:
+            ok = False
+        self._available = (time.monotonic(), ok)
+        return ok
+
+    async def _chat(self, system: str, user: str, schema: type[BaseModel]):
+        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(),
+                "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        try:
+            async with self._client(30.0) as c:
+                res = await c.post("/api/chat", json=body)
+            res.raise_for_status()
+            return schema.model_validate(json.loads(res.json()["message"]["content"]))
+        except (httpx.HTTPError, KeyError, ValueError, ValidationError) as exc:
+            raise ProviderError(f"ollama: {type(exc).__name__}") from exc
+
+    async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
+        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), transcript, ExtractionDraft)
+        visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
+                      households_visited=_to_field(draft.households_visited))
+        for d in draft.entries:
+            visit.entries.append(Entry(type=d.type, **{f: _to_field(getattr(d, f)) for f in ENTRY_FIELDS}))
+        return visit
+
+    async def interpret(self, visit: Visit, utterance: str, expecting: dict, pack) -> TurnResult:
+        if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
+            return interpret_turn_rules(visit, utterance, expecting, pack)
+        system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
+        draft = await self._chat(system, utterance, TurnDraft)
+        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path, value=o.value, evidence=o.evidence or utterance)
+                                                    for o in draft.ops])

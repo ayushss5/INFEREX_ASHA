@@ -1,0 +1,121 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.engine.validate import validate_visit
+from app.main import create_app
+from app.providers import registry
+from app.providers.base import ProviderError
+from app.providers.extract_ollama import OllamaExtractor
+
+DRAFT = {
+    "village": {"value": "रामपुर", "evidence": "रामपुर में", "confidence": 0.95},
+    "households_visited": {"value": 12, "evidence": "बारह घर", "confidence": 0.9},
+    "entries": [
+        {"type": "sick_referral",
+         "person_name": {"value": "सुरेश", "evidence": "सुरेश", "confidence": 0.9},  # invented: not in transcript
+         "symptoms": {"value": "बुखार", "evidence": "बुखार है", "confidence": 0.9}},
+    ],
+}
+
+
+def chat_reply(content: dict | str):
+    body = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+    return {"model": "m", "message": {"role": "assistant", "content": body}, "done": True}
+
+
+def make(handler):
+    seen = []
+
+    def wrapped(request: httpx.Request):
+        seen.append(request)
+        return handler(request)
+
+    return OllamaExtractor("http://ollama:11434", "qwen3:8b", transport=httpx.MockTransport(wrapped)), seen
+
+
+async def test_request_disables_thinking_and_constrains_format(hi):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract(hi.scenario.step("visit_main").transcript, hi, "w")
+    body = json.loads(seen[0].content)
+    assert seen[0].url.path == "/api/chat"
+    assert body["think"] is False and body["stream"] is False
+    assert isinstance(body["format"], dict) and body["format"]["type"] == "object"
+    assert body["options"]["temperature"] == 0
+    assert "Hindi" in body["messages"][0]["content"]
+
+
+async def test_invented_name_is_cleared_by_validation(hi):
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    transcript = hi.scenario.step("visit_main").transcript
+    visit = await ex.extract(transcript, hi, "w")
+    visit.transcript = [transcript]
+    visit = validate_visit(visit, hi)
+    assert visit.village.value == "रामपुर" and visit.village.status == "confirmed"
+    assert visit.entries[0].person_name.value is None and visit.entries[0].person_name.status == "missing"
+
+
+async def test_malformed_json_raises_provider_error(hi):
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply("not json {")))
+    with pytest.raises(ProviderError):
+        await ex.extract("x", hi, "w")
+
+
+async def test_http_error_raises_provider_error(hi):
+    ex, _ = make(lambda r: httpx.Response(500, json={"error": "boom"}))
+    with pytest.raises(ProviderError):
+        await ex.extract("x", hi, "w")
+
+
+async def test_plain_yes_no_handled_locally_without_model(hi):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply({"intent": "correct", "ops": []})))
+    from app.engine.rules import extract_rules
+    v = extract_rules(hi.scenario.step("visit_main").transcript, hi)
+    r = await ex.interpret(v, "हाँ, सही है।", {"kind": "confirm", "attempt": 0}, hi)
+    assert r.intent == "confirm" and seen == []
+
+
+async def test_correction_goes_to_model(hi):
+    from app.engine.rules import extract_rules
+    v = extract_rules(hi.scenario.step("visit_main").transcript, hi)
+    reply = {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 13, "evidence": "घर तेरह थे"}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(reply)))
+    r = await ex.interpret(v, "नहीं, घर तेरह थे।", {"kind": "confirm", "attempt": 0}, hi)
+    assert r.intent == "correct" and r.ops[0].value == 13 and len(seen) == 1
+
+
+async def test_available_checks_model_in_tags():
+    ex, _ = make(lambda r: httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]}))
+    assert await ex.available() is True
+    ex2, _ = make(lambda r: httpx.Response(200, json={"models": [{"name": "other"}]}))
+    assert await ex2.available() is False
+
+
+def test_timeout_falls_back_to_rules(settings, monkeypatch):
+    import asyncio
+
+    class Slow:
+        name, live = "ollama:slow", True
+
+        async def available(self):
+            return True
+
+        async def extract(self, *a):
+            await asyncio.sleep(1)
+
+    monkeypatch.setattr(registry, "LIVE_TIMEOUT_S", 0.05)
+    client = TestClient(create_app(settings))
+    client.app.state.providers.extraction_live = Slow()
+    r = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "w", "clip_id": "visit_main"}).json()
+    assert r["provider"] == {"extraction": "rules", "fell_back": True}
+
+
+def test_resolve_uses_ollama_only_when_configured(settings):
+    from app.config import Settings
+    assert registry.resolve(settings).extraction_live is None
+    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="auto")
+    assert registry.resolve(s).extraction_live.name == "ollama:qwen3:8b"
+    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="rules")
+    assert registry.resolve(s).extraction_live is None

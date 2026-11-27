@@ -26,7 +26,10 @@ class Providers:
 
     async def call_extraction(self, method: str, *args):
         """Try the live extractor (if any) with a timeout; fall back to rules. Returns (result, provider_name, fell_back)."""
-        if self.extraction_live is not None:
+        live = self.extraction_live
+        if live is not None and hasattr(live, "available") and not await live.available():
+            return await getattr(self.rules, method)(*args), self.rules.name, True
+        if live is not None:
             try:
                 fn = getattr(self.extraction_live, method)
                 return await asyncio.wait_for(fn(*args), LIVE_TIMEOUT_S), self.extraction_live.name, False
@@ -42,4 +45,9 @@ class Providers:
 
 
 def resolve(settings: Settings) -> Providers:
-    return Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir))
+    providers = Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir))
+    if settings.extraction_provider in ("auto", "ollama") and settings.ollama_url:
+        from app.providers.extract_ollama import OllamaExtractor
+
+        providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model)
+    return providers
