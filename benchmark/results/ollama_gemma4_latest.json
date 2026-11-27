@@ -11,7 +11,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.75
+      "seconds": 14.74
     },
     {
       "case": "hi-selfcorr",
@@ -23,7 +23,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.25
+      "seconds": 9.31
     },
     {
       "case": "hi-codemix",
@@ -35,19 +35,19 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.08
+      "seconds": 13.91
     },
     {
       "case": "hi-missing",
       "kind": "missing_field",
       "json_valid": true,
       "fields_expected": 4,
-      "fields_correct": 3,
-      "hallucinated": 1,
+      "fields_correct": 4,
+      "hallucinated": 0,
       "hallucinated_confirmed": 0,
       "wrong": 0,
-      "raw_hallucinated": 1,
-      "seconds": 10.07
+      "raw_hallucinated": 0,
+      "seconds": 8.79
     },
     {
       "case": "hi-contradiction",
@@ -59,7 +59,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 10.94
+      "seconds": 10.09
     },
     {
       "case": "bn-plain",
@@ -71,19 +71,19 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 10.4
+      "seconds": 10.11
     },
     {
       "case": "bn-selfcorr",
       "kind": "self_correction",
       "json_valid": true,
       "fields_expected": 4,
-      "fields_correct": 3,
+      "fields_correct": 4,
       "hallucinated": 0,
       "hallucinated_confirmed": 0,
-      "wrong": 1,
+      "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.93
+      "seconds": 9.98
     },
     {
       "case": "bn-codemix",
@@ -95,19 +95,19 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.68
+      "seconds": 10.15
     },
     {
       "case": "bn-missing",
       "kind": "missing_field",
       "json_valid": true,
       "fields_expected": 4,
-      "fields_correct": 3,
-      "hallucinated": 1,
+      "fields_correct": 4,
+      "hallucinated": 0,
       "hallucinated_confirmed": 0,
       "wrong": 0,
-      "raw_hallucinated": 1,
-      "seconds": 8.8
+      "raw_hallucinated": 0,
+      "seconds": 9.26
     },
     {
       "case": "bn-contradiction",
@@ -119,7 +119,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.21
+      "seconds": 10.02
     },
     {
       "case": "en-plain",
@@ -131,7 +131,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 10.17
+      "seconds": 15.14
     },
     {
       "case": "en-selfcorr",
@@ -143,7 +143,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 10.29
+      "seconds": 10.17
     },
     {
       "case": "en-codemix",
@@ -155,19 +155,19 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 17.89
+      "seconds": 16.27
     },
     {
       "case": "en-missing",
       "kind": "missing_field",
       "json_valid": true,
       "fields_expected": 4,
-      "fields_correct": 3,
-      "hallucinated": 1,
+      "fields_correct": 4,
+      "hallucinated": 0,
       "hallucinated_confirmed": 0,
       "wrong": 0,
-      "raw_hallucinated": 1,
-      "seconds": 10.47
+      "raw_hallucinated": 0,
+      "seconds": 9.9
     },
     {
       "case": "en-contradiction",
@@ -179,18 +179,18 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 14.92
+      "seconds": 15.98
     }
   ],
   "summary": {
     "json_valid": "15/15",
-    "accuracy": 0.958,
-    "wrong": 1,
-    "hallucinated_after_validation": 3,
+    "accuracy": 1.0,
+    "wrong": 0,
+    "hallucinated_after_validation": 0,
     "hallucinated_confirmed": 0,
-    "hallucinated_raw": 3,
-    "latency_p50_s": 10.07,
-    "latency_p95_s": 14.92,
-    "ollama_peak_rss_mb": 4101
+    "hallucinated_raw": 0,
+    "latency_p50_s": 10.11,
+    "latency_p95_s": 15.98,
+    "ollama_peak_rss_mb": 4381
   }
 }

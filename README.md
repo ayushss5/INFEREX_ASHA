@@ -57,7 +57,8 @@ Measured on a 16 GB MacBook Air: Gemma 4 (8B, Q4_K_M) uses about 3.9 GB, fully o
 |---|---|
 | `docker compose up --build` from a fresh clone, no `.env` | Healthy; main screen and supervisor load; 12 browser tests pass against the container; data survives a restart; no names in logs |
 | Gemma 4 live, from inside the container | `docker compose up` with no `.env`: Hindi and Bengali visits run extraction, clarification, a correction, confirmation and save through Gemma 4; a save without confirmation is rejected; the first visit after a cold start uses the model. Real-model tests (`backend/tests/live`) pass |
-| Extraction accuracy | Gemma 4: 0.958 field accuracy on 15 Hindi/Bengali/English cases, 0 invented values confirmed, ~10 s per visit ([benchmark](benchmark/RESULTS.md)) |
+| Extraction accuracy | Gemma 4: all fields correct on 15 hand-written Hindi/Bengali/English cases, 0 invented values confirmed, ~10 s median per visit ([benchmark](benchmark/RESULTS.md); a small set) |
+| Gemma as the decision engine | 13 real-model tests through FastAPI: complete, missing, ambiguous and stated-unknown information, corrections, both languages. Every step returns and logs an inference record (engine, model reached, schema validation, fallback) — a plain yes/no is labelled `deterministic-yes-no`, never Gemma |
 | PostgreSQL | 27 Postgres tests and the migration against Postgres 16 in Docker; RLS on all tables; anon/authenticated roles denied; container saves a visit and its entries; unreachable database → reported fallback |
 | AI4Bharat sidecar | 68 sidecar tests with the model replaced by a fake; the backend client works against a real sidecar process |
 | **Not yet verified** | Real IndicConformer transcription (needs a Hugging Face token); a real Supabase project (needs its connection string); native-speaker review of Hindi and Bengali wording |

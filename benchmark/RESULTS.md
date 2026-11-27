@@ -13,7 +13,7 @@ Run on a MacBook Air (Apple Silicon, 16 GB), Ollama 0.40.18 running natively, 27
 
 | Provider | Valid output | Field accuracy | Wrong | Hallucinated (confirmed / flagged) | Latency p50 / p95 | Model memory |
 |---|---|---|---|---|---|---|
-| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **0.958** | 1 | **0** / 3 | 10.1 s / 14.9 s | ≈ 4.1 GB |
+| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **1.000** | 0 | **0** / 0 | 10.1 s / 16.0 s | ≈ 4.1 GB |
 | Qwen3-8B (`qwen3:8b`, thinking off) | 3/15 (12 timed out at 30 s) | 0.177 | 1 | — | 30 s / 30 s | ≈ 5.2 GB |
 | Rules (demo mode, no model) | 15/15 | 0.844 | 2 | 0 / 0 | ~0 s | — |
 
@@ -28,11 +28,12 @@ faster and more reliable than Qwen3-8B on this machine. Rules remain the zero-de
 | Every schema field required (nullable) | 0.812 | Model wrote "N/A" placeholders; validation flagged them, none confirmed |
 | Placeholders treated as not said | 0.823 | Remaining errors: facility names in Devanagari/Bengali script, relation folded into the name |
 | Canonical terms + "name without relation words" | 0.927 | Bengali counted numbers (নয়টা, আটটা) still read as 1 |
-| Report also shown with number words as digits | **0.958** | Current; Bengali plain and code-mixed now 8/8 |
+| Report also shown with number words as digits | 0.958 | Bengali plain and code-mixed now 8/8 |
+| Stated-unknown flag, ambiguous-number rule, constrained correction paths | **1.000** | Current. p95 rose to 16 s: every field now also carries an `unknown` flag |
 
 ## Caveats
 
-- 15 cases is a small, hand-written set. The rule patterns and the cases were written by the same author, so the
+- 15 cases is a small, hand-written set; a perfect score on it is not evidence of perfection on real speech. The rule patterns and the cases were written by the same author, so the
   rules row is optimistic for real speech.
 - Transcripts here are typed text; real speech recognition errors are not included.
 - Native-speaker review of the Hindi and Bengali cases is still pending.
