@@ -23,7 +23,7 @@ export function ModeBadge({ caps, fellBack }: { caps: Capabilities; fellBack?: b
           {label}: {c.live ? `${t("live_chip")} · ${c.provider}` : `demo · ${c.provider}`}
         </span>
       ))}
-      {fellBack && <span className="chip chip-warn" lang="en">Live extraction unavailable — used rules for this step</span>}
+      {fellBack && <span className="chip chip-warn">{t("fell_back")}</span>}
       {caps.external_audio && <span className="external-notice">{t("external_audio_notice")}</span>}
     </div>
   );

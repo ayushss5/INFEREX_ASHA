@@ -64,5 +64,6 @@
   "visit_saved_title": "Visit recorded",
   "speak": "Speak",
   "stop": "Stop",
-  "delete": "Delete"
+  "delete": "Delete",
+  "fell_back": "Live model unavailable — this step used rule-based extraction."
 }

@@ -14,7 +14,7 @@ docker compose up --build
 
 Open **http://localhost:8080**. The ANM supervisor view is at **http://localhost:8080/supervisor**.
 
-No API keys, no `.env` file and no model downloads are needed. The app starts in **scripted demo mode**.
+No API keys, no `.env` file and no model downloads are needed. The app starts in **scripted demo mode**. Requires Docker Compose v2.24 or later.
 
 ## What works, and how
 
@@ -31,7 +31,7 @@ The banner always says which mode is active (`DEMO MODE — scripted speech and 
 ### The flow
 
 1. Choose a language. The choice persists, and English health words never switch it.
-2. Press **Bolo** and describe the visit. Example: *"आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा। दो बच्चों का measles का टीका बाकी है, नहीं, सिर्फ एक का।"*
+2. Press **Bolo**, then describe the visit. In demo mode, tap a scripted sample line or type it; in live mode, speak. Example: *"आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा। दो बच्चों का measles का टीका बाकी है, नहीं, सिर्फ एक का।"*
 3. The register fills in. The self-correction "two… no, only one" gives **1**, names are kept verbatim, and code-mixed terms (PHC, measles) are understood.
 4. Anything missing is asked for one question at a time (*"रमेश जी के बेटे की उम्र कितनी है?"*). After two unclear answers, a number pad or large choices appear, with a "don't know" option.
 5. The app reads the record back. "Yes" saves it. "No" or "yes, but…" asks what to change and patches only that field.
@@ -66,7 +66,7 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 |---|---|---|
 | `EXTRACTION_PROVIDER` | `auto` | `auto` uses Ollama if reachable, else rules · `rules` · `ollama` |
 | `OLLAMA_URL` | unset | e.g. `http://host.docker.internal:11434`. Run Ollama **natively on the host**: Docker on macOS has no GPU access |
-| `OLLAMA_MODEL` | `qwen3:8b` | Chosen by `benchmark/` (Qwen3-8B vs Gemma 4 E4B) |
+| `OLLAMA_MODEL` | `qwen3:8b` | Provisional default; `benchmark/` compares Qwen3-8B and Gemma 4 E4B, and has not been run on a model yet |
 | `SARVAM_API_KEY` | unset | Reserved for optional Sarvam speech. When used, audio is sent to Sarvam AI's servers |
 | `DATABASE_URL` | `sqlite:////data/bolo.db` | SQLite file (Docker volume `bolo-data`) |
 | `DEMO_SEED` | `true` | Seed clearly labelled synthetic workers and visits on first start |

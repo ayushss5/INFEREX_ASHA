@@ -22,6 +22,7 @@ export function AshaApp() {
   const [summary, setSummary] = useState<IncentiveSummary | null>(null);
   const [updated, setUpdated] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [fellBack, setFellBack] = useState(false);
 
   useEffect(() => {
     getCapabilities().then(setCaps).catch(() => setLoadError(true));
@@ -56,10 +57,10 @@ export function AshaApp() {
           <span className="worker">{i18n.t("worker_name")}</span>
           <button className="change-lang" onClick={() => { clearLanguage(); setLang(null); setPack(null); }}>{i18n.t("change_language")}</button>
         </header>
-        <ModeBadge caps={caps} />
+        <ModeBadge caps={caps} fellBack={fellBack} />
         <SyncBadge />
         <main>
-          <VisitFlow caps={caps} scenario={scenario} workerId={WORKER_ID} draft={draft && draft.lang === pack.code ? draft : null}
+          <VisitFlow caps={caps} scenario={scenario} workerId={WORKER_ID} draft={draft && draft.lang === pack.code ? draft : null} onFellBack={setFellBack}
             onSaved={() => { getIncentives(WORKER_ID).then((s) => { setSummary(s); setUpdated(true); }); }} />
           <IncentiveLedger summary={summary} highlight={updated} />
         </main>

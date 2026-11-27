@@ -16,8 +16,9 @@ import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
 import { TypeInstead } from "./TypeInstead";
 
-export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
+export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack }: {
   caps: Capabilities; scenario: Scenario | null; workerId: string; draft: ConvState | null; onSaved: (v: Visit) => void;
+  onFellBack?: (fellBack: boolean) => void;
 }) {
   const { t, pack } = useI18n();
   const [state, dispatch] = useReducer(reduce, draft ?? initialState(pack.code));
@@ -30,6 +31,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
   const recording = useRef<Recording | null>(null);
 
   useEffect(() => saveDraft(state), [state]);
+  useEffect(() => onFellBack?.(Boolean(state.fellBack)), [state.fellBack]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(req: TurnRequest) {
     setNotice(null);
