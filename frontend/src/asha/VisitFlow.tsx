@@ -1,10 +1,14 @@
-import { useEffect, useReducer, useRef } from "react";
-import { NetworkError, ServerError, putVisit, sendTurn } from "../lib/api";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { NetworkError, ServerError, putVisit, sendTurn, transcribe } from "../lib/api";
+import { trackElementLevel } from "../lib/audio/level";
+import { MicUnavailable, type Recording, startRecording } from "../lib/audio/recorder";
+import { TARGET_RATE, encodeWav, isUsable } from "../lib/audio/wav";
 import { type ConvState, type TurnRequest, initialState, reduce } from "../lib/conversation";
 import { clearDraft, saveDraft } from "../lib/lang";
 import type { Capabilities, Scenario, ScenarioStep, Visit } from "../lib/types";
 import { playUrl } from "../shared/audio";
 import { useI18n } from "../shared/i18n";
+import { BoloButton } from "./BoloButton";
 import { ClipPicker } from "./ClipPicker";
 import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
@@ -17,10 +21,16 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
   const [state, dispatch] = useReducer(reduce, draft ?? initialState(pack.code));
   const stateRef = useRef(state);
   stateRef.current = state;
+  const [level, setLevel] = useState(0);
+  const [mic, setMic] = useState<"idle" | "listening" | "processing">("idle");
+  const [micError, setMicError] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const recording = useRef<Recording | null>(null);
 
   useEffect(() => saveDraft(state), [state]);
 
   async function send(req: TurnRequest) {
+    setNotice(null);
     const s = stateRef.current;
     dispatch({ type: "UTTERANCE_SENT", request: req });
     try {
@@ -49,12 +59,42 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
     .filter((s): s is ScenarioStep => Boolean(s));
 
   async function pickClip(step: ScenarioStep) {
-    await playUrl(step.audio_url);
+    let stop = () => {};
+    await playUrl(step.audio_url, (el) => { stop = trackElementLevel(el, setLevel); });
+    stop();
     void send({ kind, clip_id: step.id, source: "scripted" });
   }
 
+  async function toggleMic() {
+    if (mic === "listening" && recording.current) {
+      setMic("processing");
+      const samples = await recording.current.stop();
+      recording.current = null;
+      const usable = isUsable(samples, TARGET_RATE);
+      if (!usable.ok) { setMic("idle"); setNotice(t("too_short")); return; }
+      try {
+        const text = await transcribe(pack.code, encodeWav(samples));
+        setMic("idle");
+        if (!text.trim()) { setNotice(t("too_short")); return; }
+        void send({ kind, transcript: text, source: "live" });
+      } catch {
+        setMic("idle");
+        setNotice(t("network_retry"));
+      }
+      return;
+    }
+    try {
+      setNotice(null);
+      recording.current = await startRecording(setLevel, () => void toggleMic());
+      setMic("listening");
+    } catch (e) {
+      if (e instanceof MicUnavailable) { setMicError(true); setNotice(t("mic_unavailable")); }
+    }
+  }
+
   const prompt =
-    state.phase === "idle" ? t("press_to_speak")
+    notice ? notice
+    : state.phase === "idle" ? t("press_to_speak")
     : state.phase === "listening" ? t("press_to_speak")
     : state.phase === "processing" ? t("processing")
     : state.phase === "saved" ? t("saved")
@@ -65,9 +105,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
     return (
       <section className="visit-flow is-idle">
         <p className="prompt" aria-live="polite">{prompt}</p>
-        <button className="bolo-start" onClick={() => dispatch({ type: "START" })} data-testid="start-visit">
-          <span className="bolo-start-label">{t("start_visit")}</span>
-        </button>
+        <BoloButton state="idle" level={level} label={t("start_visit")} testId="start-visit" onPress={() => dispatch({ type: "START" })} />
       </section>
     );
   }
@@ -89,7 +127,12 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
 
       {!["saved", "saving", "picker"].includes(state.phase) && (
         <div className="reply-area">
-          {!caps.stt.live && <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />}
+          {caps.stt.live && !micError ? (
+            <BoloButton state={busy ? "processing" : mic} level={level} testId="mic"
+              label={mic === "listening" ? t("stop") : t("speak")} onPress={() => void toggleMic()} />
+          ) : (
+            <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />
+          )}
           <TypeInstead disabled={busy} onSend={(text) => send({ kind, transcript: text, source: "typed" })} />
         </div>
       )}
