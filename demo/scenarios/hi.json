@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "steps": [
+    {
+      "id": "visit_main",
+      "transcript": "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा। दो बच्चों का measles का टीका बाकी है, नहीं, सिर्फ एक का।",
+      "audio": "visit_main.mp3"
+    },
+    {
+      "id": "answer_age",
+      "transcript": "सात साल।",
+      "audio": "answer_age.mp3"
+    },
+    {
+      "id": "answer_dont_know",
+      "transcript": "पता नहीं।",
+      "audio": "answer_dont_know.mp3"
+    },
+    {
+      "id": "correct_households",
+      "transcript": "नहीं, घर तेरह थे।",
+      "audio": "correct_households.mp3"
+    },
+    {
+      "id": "yes_but",
+      "transcript": "हाँ, लेकिन उम्र आठ साल है।",
+      "audio": "yes_but.mp3"
+    },
+    {
+      "id": "confirm_yes",
+      "transcript": "हाँ, सही है।",
+      "audio": "confirm_yes.mp3"
+    },
+    {
+      "id": "unclear",
+      "transcript": "हम्म…",
+      "audio": "unclear.mp3"
+    }
+  ],
+  "replies": {
+    "start": [
+      "visit_main"
+    ],
+    "ask": [
+      "answer_age",
+      "answer_dont_know",
+      "unclear"
+    ],
+    "repeat": [
+      "answer_age",
+      "confirm_yes",
+      "unclear"
+    ],
+    "readback": [
+      "correct_households",
+      "yes_but",
+      "confirm_yes",
+      "unclear"
+    ],
+    "ask_correction": [
+      "correct_households",
+      "yes_but"
+    ]
+  }
+}

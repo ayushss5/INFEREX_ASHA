@@ -1,0 +1,17 @@
+{
+  "code": "hi",
+  "verified": false,
+  "dir": "ltr",
+  "stt": {
+    "sarvam": "hi-IN"
+  },
+  "tts": {
+    "sarvam": {
+      "code": "hi-IN"
+    }
+  },
+  "fonts": [
+    "Anek Devanagari",
+    "Noto Sans Devanagari"
+  ]
+}

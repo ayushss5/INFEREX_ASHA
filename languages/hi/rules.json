@@ -1,0 +1,27 @@
+{
+  "clauses_split": "[।.!?;]+",
+  "village": [
+    "(?P<village>[^\\s\\d]\\S*) (?:गांव |गाँव )?में(?!\\S)"
+  ],
+  "households": [
+    "(?<!\\S)(?P<n>\\d+) (?:घर|घरों)(?!\\S)"
+  ],
+  "entries": [
+    {
+      "type": "sick_referral",
+      "pattern": "(?P<person_name>[^\\s\\d]+(?: जी| भाई| दीदी| बाबू)?) (?:के|की|का) (?P<relation>\\S+) को .*?(?P<symptoms>बुखार|खांसी|दस्त|उल्टी|जुकाम|सर्दी|दर्द|कमजोरी|fever|cough)",
+      "optional": {
+        "duration_days": "(?<!\\S)(?P<duration_days>\\d+) दिन से",
+        "referred_to": "(?P<referred_to>PHC|CHC|जिला अस्पताल|अस्पताल|उप-केंद्र) (?:में |पर |को )?(?:भेजा|भेजी|भेज दिया|रेफर)"
+      }
+    },
+    {
+      "type": "vaccine_due",
+      "pattern": "(?<!\\S)(?P<count>\\d+) बच्च\\S* (?:का|के|की) (?P<vaccine>\\S+) (?:का |के )?टीक\\S* (?:बाकी|बचा|लगना)"
+    },
+    {
+      "type": "vaccine_given",
+      "pattern": "(?<!\\S)(?P<count>\\d+) बच्च\\S* को (?P<vaccine>\\S+) (?:का |के )?टीक\\S* (?:लगा|लगाया|दिया)"
+    }
+  ]
+}
