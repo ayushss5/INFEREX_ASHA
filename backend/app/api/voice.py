@@ -1,0 +1,174 @@
+"""Stateless voice API: the client sends the visit and what it was expecting; the server returns the next step."""
+
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
+
+from app.engine.patch import PatchError, apply_patch
+from app.engine.planner import plan_next
+from app.engine.validate import validate_visit
+from app.lang.normalize import normalize
+from app.lang.packs import list_demo_languages, load_pack, load_registry
+from app.providers.base import NoClip
+from app.providers.tts_prerecorded import speech_key
+from app.schemas import Next, PatchOp, Visit
+
+router = APIRouter(prefix="/api")
+log = logging.getLogger("bolo.voice")
+SOURCE_FOR_INTENT = {"answer": "clarified", "correct": "corrected", "dont_know": "picker"}
+
+
+class StartBody(BaseModel):
+    lang: str
+    worker_id: str
+    transcript: str | None = None
+    clip_id: str | None = None
+
+
+class TurnBody(StartBody):
+    worker_id: str = ""
+    visit: Visit
+    expecting: dict
+    picker_value: str | int | None = None
+    dont_know: bool = False
+
+
+def _providers(request: Request):
+    return request.app.state.providers
+
+
+def _pack(lang: str):
+    if lang not in list_demo_languages():
+        raise HTTPException(status_code=422, detail="language not available")
+    return load_pack(lang)
+
+
+def _utterance(request: Request, body: StartBody, pack) -> tuple[str, str]:
+    if body.clip_id:
+        try:
+            return _providers(request).scripted_stt.transcript_for(body.clip_id, body.lang), "scripted"
+        except NoClip:
+            raise HTTPException(status_code=422, detail="unknown demo clip")
+    text = (body.transcript or "").strip()
+    if not normalize(text, pack):
+        raise HTTPException(status_code=422, detail="empty transcript")
+    return text, "typed"
+
+
+def _with_audio(request: Request, nxt: Next, lang: str) -> Next:
+    if nxt.text:
+        key = speech_key(nxt.text, lang)
+        _providers(request).remember_speech(key, nxt.text, lang)
+        nxt.audio_url = f"/api/speak/{lang}/{key}"
+    return nxt
+
+
+@router.post("/visit/start")
+async def start_visit(body: StartBody, request: Request) -> dict:
+    pack = _pack(body.lang)
+    text, source = _utterance(request, body, pack)
+    visit, provider, fell_back = await _providers(request).call_extraction("extract", text, pack, body.worker_id)
+    visit.worker_id, visit.language, visit.transcript = body.worker_id, body.lang, [text]
+    visit = validate_visit(visit, pack)
+    nxt = _with_audio(request, plan_next(visit, pack, None, None), body.lang)
+    log.info("visit %s started (%s, %s)", visit.id, source, provider)
+    return {"visit": visit, "next": nxt, "transcript": text, "source": source,
+            "provider": {"extraction": provider, "fell_back": fell_back}}
+
+
+@router.post("/visit/turn")
+async def visit_turn(body: TurnBody, request: Request) -> dict:
+    pack = _pack(body.lang)
+    if body.visit.confirmed_at is not None:
+        raise HTTPException(status_code=409, detail="visit already confirmed")
+    now = datetime.now(timezone.utc)
+    visit = body.visit.model_copy(deep=True)
+    provider, fell_back, text, source = "picker", False, None, "picker"
+    if body.expecting.get("kind") == "answer" and (body.picker_value is not None or body.dont_know):
+        intent = "dont_know" if body.dont_know else "answer"
+        ops = [PatchOp(op="set", path=body.expecting["path"], value=None if body.dont_know else body.picker_value)]
+        source_for_patch = "picker"
+    else:
+        text, source = _utterance(request, body, pack)
+        visit.transcript.append(text)
+        result, provider, fell_back = await _providers(request).call_extraction("interpret", visit, text, body.expecting, pack)
+        intent, ops = result.intent, result.ops
+        source_for_patch = SOURCE_FOR_INTENT.get(intent, "corrected")
+    try:
+        if ops:
+            visit = apply_patch(visit, ops, source_for_patch, now)
+    except PatchError:
+        intent = "unclear"
+    visit = validate_visit(visit, pack)
+    nxt = _with_audio(request, plan_next(visit, pack, body.expecting, intent), body.lang)
+    log.info("visit %s turn intent=%s (%s, %s)", visit.id, intent, source, provider)
+    return {"visit": visit, "intent": intent, "next": nxt, "transcript": text, "source": source,
+            "provider": {"extraction": provider, "fell_back": fell_back}}
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile = File(...)) -> dict:
+    _pack(lang)
+    stt = _providers(request).stt_live
+    try:
+        if stt is None:
+            raise HTTPException(status_code=503, detail="live speech recognition is not configured")
+        wav = await audio.read()
+        text = await stt.transcribe(wav, lang)
+        return {"transcript": text, "provider": stt.name}
+    finally:
+        await audio.close()  # audio is processed in memory and never kept
+
+
+@router.get("/speak/{lang}/{key}")
+async def speak(lang: str, key: str, request: Request):
+    providers = _providers(request)
+    path = providers.prerecorded.clip_path(key, lang)
+    if path:
+        return FileResponse(path, media_type="audio/mpeg")
+    remembered = providers.recent_speech.get(key)
+    if providers.tts_live is not None and remembered:
+        audio = await providers.tts_live.speak(*remembered)
+        if audio:
+            return Response(audio, media_type="audio/wav")
+    raise HTTPException(status_code=404)
+
+
+@router.get("/capabilities")
+def capabilities(request: Request) -> dict:
+    p = _providers(request)
+
+    def cap(live, fallback):
+        return {"provider": live.name, "live": True} if live is not None else {"provider": fallback, "live": False}
+
+    stt, ext, tts = cap(p.stt_live, "scripted"), cap(p.extraction_live, "rules"), cap(p.tts_live, "prerecorded")
+    lives = [c["live"] for c in (stt, ext, tts)]
+    available = set(list_demo_languages())
+    return {
+        "mode": "live" if all(lives) else "mixed" if any(lives) else "demo",
+        "stt": stt, "extraction": ext, "tts": tts,
+        "external_audio": any(getattr(x, "external", False) for x in (p.stt_live, p.tts_live) if x),
+        "languages": [{"code": l.code, "name_native": l.name_native, "name_en": l.name_en, "dir": l.dir,
+                       "status": "available" if l.code in available else "planned"} for l in load_registry()],
+    }
+
+
+@router.get("/languages/{code}")
+def language(code: str) -> dict:
+    pack = _pack(code)
+    return {"code": pack.code, "dir": pack.dir, "fonts": pack.fonts, "verified": pack.verified,
+            "ui": pack.ui, "prompts": pack.prompts, "choices": pack.lexicon.choices}
+
+
+@router.get("/demo/{lang}/scenario")
+def scenario(lang: str, request: Request) -> dict:
+    pack = _pack(lang)
+    audio_dir = Path(request.app.state.settings.demo_dir) / "audio" / lang
+    steps = [{"id": s.id, "transcript": s.transcript,
+              "audio_url": f"/demo-audio/{lang}/{s.audio}" if s.audio and (audio_dir / s.audio).is_file() else None}
+             for s in pack.scenario.steps]
+    return {"synthetic": True, "steps": steps, "replies": pack.scenario.replies}

@@ -3,8 +3,6 @@
 The LLM never decides what to ask. Wording comes only from the language pack's prompt templates.
 """
 
-from urllib.parse import quote
-
 from app.engine.validate import _declared_unknown, missing_or_uncertain
 from app.schemas import NUMERIC_FIELDS, Entry, Intent, Next, Visit
 
@@ -76,9 +74,7 @@ def readback(visit: Visit, pack) -> str:
 
 
 def _next(pack, **kw) -> Next:
-    nxt = Next(**kw)
-    nxt.audio_url = f"/api/speak?lang={pack.code}&text={quote(nxt.text)}"
-    return nxt
+    return Next(**kw)  # audio_url is attached by the API layer (hash key, never text in URLs)
 
 
 def _picker(visit: Visit, pack, expecting: dict) -> Next:

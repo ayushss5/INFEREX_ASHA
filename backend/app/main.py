@@ -3,9 +3,12 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from app.api import visits
+from fastapi.staticfiles import StaticFiles
+
+from app.api import visits, voice
 from app.config import Settings
 from app.db import make_sessionmaker
+from app.providers.registry import resolve
 from app.seed import seed_if_empty
 
 
@@ -16,7 +19,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessions = make_sessionmaker(settings.database_url)
     if settings.demo_seed:
         seed_if_empty(app.state.sessions)
+    app.state.providers = resolve(settings)
     app.include_router(visits.router)
+    app.include_router(voice.router)
+    audio = Path(settings.demo_dir) / "audio"
+    if audio.is_dir():
+        app.mount("/demo-audio", StaticFiles(directory=audio), name="demo-audio")
 
     @app.get("/api/health")
     def health() -> dict:

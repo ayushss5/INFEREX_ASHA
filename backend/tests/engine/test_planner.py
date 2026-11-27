@@ -28,7 +28,6 @@ def test_first_question_is_missing_age(visit, hi):
     assert nxt.kind == "ask"
     assert nxt.path == f"entries/{visit.entries[0].id}/age_years"
     assert nxt.text == "रमेश जी के बेटे की उम्र कितनी है?"
-    assert nxt.audio_url.startswith("/api/speak?lang=hi&text=")
 
 
 def test_readback_after_answer(visit, hi):
