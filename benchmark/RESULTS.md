@@ -13,7 +13,7 @@ Run on a MacBook Air (Apple Silicon, 16 GB), Ollama 0.40.18 running natively, 27
 
 | Provider | Valid output | Field accuracy | Wrong | Hallucinated (confirmed / flagged) | Latency p50 / p95 | Model memory |
 |---|---|---|---|---|---|---|
-| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **0.927** | 4 | **0** / 3 | 9.4 s / 12.9 s | ≈ 4.2 GB |
+| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **0.958** | 1 | **0** / 3 | 10.1 s / 14.9 s | ≈ 4.1 GB |
 | Qwen3-8B (`qwen3:8b`, thinking off) | 3/15 (12 timed out at 30 s) | 0.177 | 1 | — | 30 s / 30 s | ≈ 5.2 GB |
 | Rules (demo mode, no model) | 15/15 | 0.844 | 2 | 0 / 0 | ~0 s | — |
 
@@ -27,7 +27,8 @@ faster and more reliable than Qwen3-8B on this machine. Rules remain the zero-de
 | First run, optional-field JSON schema | 0.479 | Constrained decoding let the model omit village, counts, names and evidence |
 | Every schema field required (nullable) | 0.812 | Model wrote "N/A" placeholders; validation flagged them, none confirmed |
 | Placeholders treated as not said | 0.823 | Remaining errors: facility names in Devanagari/Bengali script, relation folded into the name |
-| Canonical terms + "name without relation words" | **0.927** | Current |
+| Canonical terms + "name without relation words" | 0.927 | Bengali counted numbers (নয়টা, আটটা) still read as 1 |
+| Report also shown with number words as digits | **0.958** | Current; Bengali plain and code-mixed now 8/8 |
 
 ## Caveats
 

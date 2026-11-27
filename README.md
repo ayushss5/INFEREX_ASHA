@@ -14,14 +14,14 @@ docker compose up --build
 
 Open **http://localhost:8080** for the ASHA worker app. The ANM supervisor view is at **http://localhost:8080/supervisor**.
 
-No API keys, no `.env` file and no model downloads are needed. The app starts in **scripted demo mode** on local SQLite. Requires Docker Compose v2.24 or later.
+No API keys, no `.env` file and no model downloads are needed. Without Ollama the app starts in **scripted demo mode** on local SQLite. If Ollama is running on the host with Gemma 4 installed, the same command uses it automatically (see below). Requires Docker Compose v2.24 or later.
 
 ## What works, and how
 
-| Capability | Default (no keys) | Live (optional, configured in `.env`) |
+| Capability | Default (no keys, nothing installed) | Live (optional) |
 |---|---|---|
 | Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → **AI4Bharat IndicConformer** sidecar (`asr/`), Hindi and Bengali |
-| Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama |
+| Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama, used automatically when present |
 | Storage | Local SQLite in a Docker volume | **Supabase / PostgreSQL** via `DATABASE_URL` |
 | Clarifying questions, read-back, yes/no, corrections, confirmation | Real, in all modes | same |
 | Offline queue and sync, incentives, supervisor review, CSV | Real, in all modes | same |
@@ -41,7 +41,11 @@ The banner always shows which mode is active (`DEMO MODE — scripted speech and
 
 Copy `.env.example` to `.env` and set only what you need. `.env` is never committed.
 
-**Gemma 4 extraction.** Install [Ollama](https://ollama.com) **natively on the host** (Docker on macOS has no GPU access), then `ollama pull gemma4`. Set `OLLAMA_URL=http://host.docker.internal:11434` and `OLLAMA_MODEL=gemma4:latest`. The app loads the model when it first finds Ollama and keeps it loaded for 30 minutes.
+**Gemma 4 extraction.** Install [Ollama](https://ollama.com) **natively on the host** (Docker on macOS has no GPU access) and `ollama pull gemma4`. Nothing else is needed: `docker compose up` points the backend at `http://host.docker.internal:11434`, a native run at `http://localhost:11434`. The browser never talks to Ollama, and Ollama stays bound to the host's loopback. The app loads the model when it first finds Ollama and keeps it loaded for `GEMMA_KEEP_ALIVE` (30 min).
+
+Check it with `curl localhost:8080/api/health/extraction`: it reports whether Ollama is reachable, whether `GEMMA_MODEL` is installed and loaded, and why not. The worker's screen shows "Extraction: live · ollama:gemma4:latest", or the demo banner.
+
+Measured on a 16 GB MacBook Air: Gemma 4 (8B, Q4_K_M) uses about 3.9 GB, fully on the GPU; the app container about 65 MB. A visit's first extraction takes about 9–10 s, each later answer or correction about 2 s, and a cold model load about 3 s. Ollama serves one request at a time: three simultaneous visits finished in 9, 17 and 26 s, all within the 30 s limit; a fourth would fall back to rules, with the notice. Loading a second model at the same time (e.g. while benchmarking) is what pushed this machine into memory pressure. Lower `GEMMA_KEEP_ALIVE` if memory is tight.
 
 **AI4Bharat speech recognition.** See [`asr/README.md`](asr/README.md). You accept the model's terms on Hugging Face, put `HF_TOKEN` in `.env`, run the sidecar natively (about 2.4 GB download), and set `ASR_URL=http://host.docker.internal:8765`. The microphone then appears for Hindi and Bengali. English keeps scripted and typed input, because IndicConformer does not cover English.
 
@@ -52,8 +56,8 @@ Copy `.env.example` to `.env` and set only what you need. `.env` is never commit
 | Check | Result |
 |---|---|
 | `docker compose up --build` from a fresh clone, no `.env` | Healthy; main screen and supervisor load; 12 browser tests pass against the container; data survives a restart; no names in logs |
-| Gemma 4 live, from inside the container | Typed Hindi and Bengali visits: extraction, question, answer, read-back, confirmation and save, all through Gemma 4; the first visit after a cold start uses the model |
-| Extraction accuracy | Gemma 4: 0.927 field accuracy, 0 invented values confirmed, ~9 s per visit ([benchmark](benchmark/RESULTS.md)) |
+| Gemma 4 live, from inside the container | `docker compose up` with no `.env`: Hindi and Bengali visits run extraction, clarification, a correction, confirmation and save through Gemma 4; a save without confirmation is rejected; the first visit after a cold start uses the model. Real-model tests (`backend/tests/live`) pass |
+| Extraction accuracy | Gemma 4: 0.958 field accuracy on 15 Hindi/Bengali/English cases, 0 invented values confirmed, ~10 s per visit ([benchmark](benchmark/RESULTS.md)) |
 | PostgreSQL | 27 Postgres tests and the migration against Postgres 16 in Docker; RLS on all tables; anon/authenticated roles denied; container saves a visit and its entries; unreachable database → reported fallback |
 | AI4Bharat sidecar | 68 sidecar tests with the model replaced by a fake; the backend client works against a real sidecar process |
 | **Not yet verified** | Real IndicConformer transcription (needs a Hugging Face token); a real Supabase project (needs its connection string); native-speaker review of Hindi and Bengali wording |
@@ -87,9 +91,12 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `EXTRACTION_PROVIDER` | `auto` | `auto` uses Ollama if reachable, else rules · `rules` · `ollama` |
-| `OLLAMA_URL` | unset | e.g. `http://host.docker.internal:11434` (Ollama runs natively on the host) |
-| `OLLAMA_MODEL` | `gemma4:latest` | Chosen by [benchmark](benchmark/RESULTS.md): Gemma 4 vs Qwen3-8B |
+| `GEMMA_ENABLED` | `true` | `false` = never call Ollama (rule-based extraction only) |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` natively; `http://host.docker.internal:11434` in `docker compose` | Where the backend finds Ollama (old name `OLLAMA_URL` also works) |
+| `GEMMA_MODEL` | `gemma4:latest` | Must match `ollama list`; chosen by [benchmark](benchmark/RESULTS.md) (old name `OLLAMA_MODEL` also works) |
+| `GEMMA_TIMEOUT_S` | `30` | After this a Gemma step falls back to rules, with a notice (the browser waits 45 s) |
+| `GEMMA_KEEP_ALIVE` | `30m` | How long Ollama keeps the model in memory after the last request |
+| `EXTRACTION_PROVIDER` | `auto` | `auto` uses Gemma if reachable, else rules · `rules` · `ollama` |
 | `ASR_URL` | unset | AI4Bharat sidecar, e.g. `http://host.docker.internal:8765` |
 | `ASR_TIMEOUT_S` | `45` | Speech recognition timeout (below the browser's 60 s limit) |
 | `HF_TOKEN` | unset | Read only by the `asr/` sidecar, to download the gated model |
@@ -132,6 +139,8 @@ cd asr && python -m pytest
 # frontend (Node 22+)
 cd frontend && npm ci && npm test
 npx playwright install chromium && npx playwright test   # Hindi/Bengali/English flows, supervisor, offline, accessibility
+# real Gemma 4 inference through the FastAPI app (needs Ollama + gemma4 running; skipped otherwise)
+BOLO_LIVE_OLLAMA=1 backend/.venv/bin/pytest backend/tests/live -v
 # extraction benchmark
 backend/.venv/bin/python benchmark/run.py --provider rules --provider ollama:gemma4:latest
 ```
