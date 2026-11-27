@@ -1,5 +1,7 @@
 import { test } from "@playwright/test";
-const out = "/Users/ayushsamantasarkar/Documents/vscode/scalerxwisprflow/docs/screens";
+
+// docs/screens, relative to this file (no machine-specific absolute paths)
+const out = decodeURIComponent(new URL("../../../docs/screens", import.meta.url).pathname);
 for (const vp of [{ width: 360, height: 740 }, { width: 412, height: 915 }]) {
   test(`screens ${vp.width}`, async ({ page }) => {
     await page.setViewportSize(vp);
