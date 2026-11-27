@@ -1,0 +1,94 @@
+[
+  {
+    "id": "en-plain",
+    "kind": "plain",
+    "transcript": "Today in Sitapur I visited eight houses. Geeta's daughter has had diarrhoea for two days, I sent her to the CHC.",
+    "expected": {
+      "village": "Sitapur",
+      "households_visited": 8,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "Geeta",
+          "relation": "daughter",
+          "symptoms": "diarrhoea",
+          "referred_to": "CHC",
+          "duration_days": 2,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-selfcorr",
+    "kind": "self_correction",
+    "transcript": "In Rampur I visited ten houses, no, eleven houses. Three children got the polio vaccine.",
+    "expected": {
+      "village": "Rampur",
+      "households_visited": 11,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": "polio",
+          "count": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-codemix",
+    "kind": "code_mixed",
+    "transcript": "Aaj Lakshmipur mein 6 ghar gayi. Mohan ji's son has bukhaar, PHC bheja.",
+    "expected": {
+      "village": "Lakshmipur",
+      "households_visited": 6,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "Mohan ji",
+          "relation": "son",
+          "symptoms": "bukhaar",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-missing",
+    "kind": "missing_field",
+    "transcript": "Two children are due for the measles vaccine.",
+    "expected": {
+      "village": null,
+      "households_visited": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": "measles",
+          "count": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "en-contradiction",
+    "kind": "contradiction",
+    "transcript": "Today in Rampur I visited zero houses. Rekha's mother has a cough, I sent her to the PHC.",
+    "expected": {
+      "village": "Rampur",
+      "households_visited": 0,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "Rekha",
+          "relation": "mother",
+          "symptoms": "cough",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  }
+]

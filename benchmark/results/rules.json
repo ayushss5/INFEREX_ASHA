@@ -1,0 +1,180 @@
+{
+  "provider": "rules",
+  "cases": [
+    {
+      "case": "hi-plain",
+      "kind": "plain",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "hi-selfcorr",
+      "kind": "self_correction",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 4,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "hi-codemix",
+      "kind": "code_mixed",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 6,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "hi-missing",
+      "kind": "missing_field",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 4,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "hi-contradiction",
+      "kind": "contradiction",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "bn-plain",
+      "kind": "plain",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.01
+    },
+    {
+      "case": "bn-selfcorr",
+      "kind": "self_correction",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 3,
+      "hallucinated": 0,
+      "wrong": 1,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "bn-codemix",
+      "kind": "code_mixed",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 5,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "bn-missing",
+      "kind": "missing_field",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 3,
+      "hallucinated": 0,
+      "wrong": 1,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "bn-contradiction",
+      "kind": "contradiction",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "en-plain",
+      "kind": "plain",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "en-selfcorr",
+      "kind": "self_correction",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 4,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "en-codemix",
+      "kind": "code_mixed",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 0,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "en-missing",
+      "kind": "missing_field",
+      "json_valid": true,
+      "fields_expected": 4,
+      "fields_correct": 4,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    },
+    {
+      "case": "en-contradiction",
+      "kind": "contradiction",
+      "json_valid": true,
+      "fields_expected": 8,
+      "fields_correct": 8,
+      "hallucinated": 0,
+      "wrong": 0,
+      "raw_hallucinated": 0,
+      "seconds": 0.0
+    }
+  ],
+  "summary": {
+    "json_valid": "15/15",
+    "accuracy": 0.844,
+    "wrong": 2,
+    "hallucinated_after_validation": 0,
+    "hallucinated_raw": 0,
+    "latency_p50_s": 0.0,
+    "latency_p95_s": 0.0,
+    "ollama_peak_rss_mb": null
+  }
+}

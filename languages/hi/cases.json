@@ -1,0 +1,94 @@
+[
+  {
+    "id": "hi-plain",
+    "kind": "plain",
+    "transcript": "आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, सी एच सी भेजा।",
+    "expected": {
+      "village": "सीतापुर",
+      "households_visited": 8,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "गीता",
+          "relation": "daughter",
+          "symptoms": "दस्त",
+          "referred_to": "CHC",
+          "duration_days": 2,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "hi-selfcorr",
+    "kind": "self_correction",
+    "transcript": "आज रामपुर में दस घर, नहीं, ग्यारह घर गई। तीन बच्चों को पोलियो का टीका लगाया।",
+    "expected": {
+      "village": "रामपुर",
+      "households_visited": 11,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": "polio",
+          "count": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "hi-codemix",
+    "kind": "code_mixed",
+    "transcript": "Today मैंने Lakshmipur में 6 houses visit किए। मोहन जी के बेटे को fever है, PHC refer किया।",
+    "expected": {
+      "village": "Lakshmipur",
+      "households_visited": 6,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "मोहन जी",
+          "relation": "son",
+          "symptoms": "fever",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "hi-missing",
+    "kind": "missing_field",
+    "transcript": "आज दो बच्चों का खसरे का टीका बाकी है।",
+    "expected": {
+      "village": null,
+      "households_visited": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": "measles",
+          "count": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "hi-contradiction",
+    "kind": "contradiction",
+    "transcript": "आज रामपुर में शून्य घर गई। रेखा की माँ को खांसी है, पी एच सी भेजा।",
+    "expected": {
+      "village": "रामपुर",
+      "households_visited": 0,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "रेखा",
+          "relation": "mother",
+          "symptoms": "खांसी",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  }
+]

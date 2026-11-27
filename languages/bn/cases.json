@@ -1,0 +1,94 @@
+[
+  {
+    "id": "bn-plain",
+    "kind": "plain",
+    "transcript": "আজ লক্ষ্মীপুরে আটটা বাড়ি গেলাম। গীতার মেয়ের দুই দিন ধরে পেট খারাপ, সি এইচ সি-তে পাঠিয়েছি।",
+    "expected": {
+      "village": "লক্ষ্মীপুর",
+      "households_visited": 8,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "গীতা",
+          "relation": "daughter",
+          "symptoms": "পেট খারাপ",
+          "referred_to": "CHC",
+          "duration_days": 2,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "bn-selfcorr",
+    "kind": "self_correction",
+    "transcript": "আজ সোনারপুরে দশটা, না, এগারোটা বাড়ি গেলাম। তিনটে বাচ্চাকে পোলিওর টিকা দিয়েছি।",
+    "expected": {
+      "village": "সোনারপুর",
+      "households_visited": 11,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": "polio",
+          "count": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "bn-codemix",
+    "kind": "code_mixed",
+    "transcript": "Today Rampur-এ 6টা house visit করলাম। করিম ভাইয়ের ছেলের fever, PHC-তে refer করেছি।",
+    "expected": {
+      "village": "Rampur",
+      "households_visited": 6,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "করিম ভাই",
+          "relation": "son",
+          "symptoms": "fever",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  },
+  {
+    "id": "bn-missing",
+    "kind": "missing_field",
+    "transcript": "আজ দুটো বাচ্চার হামের টিকা বাকি।",
+    "expected": {
+      "village": null,
+      "households_visited": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": "measles",
+          "count": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "bn-contradiction",
+    "kind": "contradiction",
+    "transcript": "আজ সোনারপুরে শূন্য বাড়ি গেলাম। রিনার মায়ের কাশি, পি এইচ সি-তে পাঠিয়েছি।",
+    "expected": {
+      "village": "সোনারপুর",
+      "households_visited": 0,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": "রিনা",
+          "relation": "mother",
+          "symptoms": "কাশি",
+          "referred_to": "PHC",
+          "duration_days": null,
+          "age_years": null
+        }
+      ]
+    }
+  }
+]
