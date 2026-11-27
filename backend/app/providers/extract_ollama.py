@@ -123,6 +123,15 @@ def _record_summary(visit: Visit) -> str:
     return "\n".join(lines)
 
 
+def _with_digits(text: str, pack) -> str:
+    """The report, plus the same report with number words as digits (the pack's deterministic normaliser).
+
+    Gemma 4 read Bengali classifier numbers ("নয়টা", "আটটা") as 1; with the digit form beside it, it reads them
+    correctly. Evidence must still quote the original, which validation checks."""
+    return (f"{text}\n\n(The same words with numbers written as digits, for reference only; quote evidence from the "
+            f"text above: {normalize(text, pack)})")
+
+
 def _valid_paths(visit: Visit) -> list[str]:
     return ["village", "households_visited"] + [f"entries/{e.id}/{f}" for e in visit.entries for f in ENTRY_FIELDS]
 
@@ -227,7 +236,7 @@ class OllamaExtractor:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
     async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
-        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), transcript, ExtractionDraft)
+        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), _with_digits(transcript, pack), ExtractionDraft)
         visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
                       households_visited=_to_field(draft.households_visited))
         for d in draft.entries:
@@ -238,7 +247,7 @@ class OllamaExtractor:
         if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
             return interpret_turn_rules(visit, utterance, expecting, pack)
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
-        draft = await self._chat(system, utterance, TurnDraft, json_schema=_turn_schema(visit))
+        draft = await self._chat(system, _with_digits(utterance, pack), TurnDraft, json_schema=_turn_schema(visit))
         ops = [PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value, evidence=o.evidence or None)
                for o in draft.ops]
         intent = draft.intent

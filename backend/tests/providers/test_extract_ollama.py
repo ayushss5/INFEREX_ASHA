@@ -239,3 +239,11 @@ async def test_an_answer_to_the_open_question_is_an_answer_not_a_correction(hi):
     ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(other)))
     r = await ex.interpret(v, "घर नौ थे", {"kind": "answer", "path": path, "attempt": 0}, hi)
     assert r.intent == "correct"   # changing a different field while a question is open is still a correction
+
+
+async def test_model_also_sees_number_words_as_digits(bn):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("আজ সোনারপুরে নয়টা বাড়ি গেলাম।", bn, "w")
+    user = json.loads(seen[0].content)["messages"][1]["content"]
+    assert user.startswith("আজ সোনারপুরে নয়টা বাড়ি গেলাম।")      # the original report comes first, for evidence
+    assert "9 বাড়ি" in user                                     # Gemma misread classifier numbers (নয়টা) as 1 without this
