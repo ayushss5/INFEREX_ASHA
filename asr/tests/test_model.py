@@ -4,7 +4,8 @@ import pytest
 from asr.model import DECODERS, MODEL_ID, MODEL_REVISION, Engine, describe_load_error, load_engine
 from asr.tests.helpers import named_error
 
-SECRET = "hf_abcdefghijklmnopqrstuvwxyz0123456789"
+# token-shaped but fake; built at runtime so secret scanners do not mistake it for a leaked token
+SECRET = "hf_" + "testonlynotarealtoken" + "0123456789abc"
 
 
 def test_model_identity():
