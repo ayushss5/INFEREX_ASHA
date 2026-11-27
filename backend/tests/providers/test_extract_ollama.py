@@ -152,3 +152,19 @@ async def test_placeholder_values_are_treated_as_not_said(hi):
     assert v.entries[0].relation.value is None and v.entries[0].symptoms.value is None
     assert v.entries[0].vaccine.value == "measles"
     assert "null" in json.loads(seen[0].content)["messages"][0]["content"]
+
+
+async def test_model_values_are_mapped_to_canonical_terms(hi):
+    draft = {"village": {"value": "रामपुर", "evidence": "रामपुर में", "confidence": 0.9},
+             "households_visited": {"value": 0, "evidence": "शून्य घर", "confidence": 0.9},
+             "entries": [{"type": "sick_referral",
+                          "person_name": {"value": "रेखा", "evidence": "रेखा की माँ", "confidence": 0.9},
+                          "relation": {"value": "माँ", "evidence": "रेखा की माँ", "confidence": 0.9},
+                          "referred_to": {"value": "पी एच सी", "evidence": "पी एच सी भेजा", "confidence": 0.9}},
+                         {"type": "vaccine_due", "vaccine": {"value": "खसरे", "evidence": "खसरे का टीका", "confidence": 0.9}}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    v = await ex.extract("आज रामपुर में शून्य घर गई। रेखा की माँ को खांसी है, पी एच सी भेजा।", hi, "w")
+    sick, due = v.entries
+    assert sick.referred_to.value == "PHC" and sick.relation.value == "mother" and due.vaccine.value == "measles"
+    assert sick.person_name.value == "रेखा"
+    assert "without relation words" in json.loads(seen[0].content)["messages"][0]["content"]

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic import Field as PField
 
 from app.engine.turn import interpret_turn_rules
+from app.lang.normalize import normalize
 from app.lang.packs import load_registry
 from app.lang.yesno import classify_short
 from app.providers.base import ProviderError
@@ -71,6 +72,9 @@ EXTRACT_RULES = """You turn an ASHA community health worker's spoken visit repor
 The report is in {language} and may mix in English health words (PHC, vaccine, measles, fever).
 Rules:
 - Copy people's names and village names exactly as spoken. Never translate or invent a name.
+- person_name is the named person only, without relation words. If the patient is a relative of a named
+  person ("Ramesh ji's son", "रेखा की माँ"), person_name is that person ("Ramesh ji", "रेखा") and relation
+  is the patient's relation to them (son, mother).
 - "evidence" must be an exact quote from the report that supports the value.
 - If the worker corrects herself ("two... no, only one"), use the LAST value she said.
 - Anything she did not say: value null, evidence "" (never "N/A" or "unknown"). Do not guess ages, counts or places.
@@ -118,6 +122,24 @@ def _record_summary(visit: Visit) -> str:
     return "\n".join(lines)
 
 
+CANONICAL_FIELDS = {"referred_to", "vaccine", "symptoms"}
+
+
+def _canonicalise(visit: Visit, pack) -> Visit:
+    """Map model spellings to the pack's canonical terms ("पी एच सी" → PHC, "खसरे" → measles, "माँ" → mother)."""
+    terms = set(pack.lexicon.term_variants.values())
+    relations = {normalize(k, pack): v for k, v in pack.lexicon.relations.items()}
+    for entry in visit.entries:
+        for name in CANONICAL_FIELDS:
+            fld = getattr(entry, name)
+            if isinstance(fld.value, str) and normalize(fld.value, pack) in terms:
+                fld.value = normalize(fld.value, pack)
+        rel = entry.relation
+        if isinstance(rel.value, str):
+            rel.value = relations.get(normalize(rel.value, pack), rel.value)
+    return visit
+
+
 class OllamaExtractor:
     live = True
 
@@ -159,7 +181,7 @@ class OllamaExtractor:
                       households_visited=_to_field(draft.households_visited))
         for d in draft.entries:
             visit.entries.append(Entry(type=d.type, **{f: _to_field(getattr(d, f)) for f in ENTRY_FIELDS}))
-        return visit
+        return _canonicalise(visit, pack)
 
     async def interpret(self, visit: Visit, utterance: str, expecting: dict, pack) -> TurnResult:
         if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
