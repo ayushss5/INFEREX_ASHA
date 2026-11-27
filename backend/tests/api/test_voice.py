@@ -27,7 +27,7 @@ def test_capabilities_default_demo(client):
     caps = client.get("/api/capabilities").json()
     assert caps["mode"] == "demo"
     assert caps["external_audio"] is False
-    assert caps["stt"] == {"provider": "scripted", "live": False}
+    assert caps["stt"] == {"provider": "scripted", "live": False, "languages": []}
     assert caps["extraction"] == {"provider": "rules", "live": False}
     langs = {lang["code"]: lang["status"] for lang in caps["languages"]}
     assert langs["hi"] == "available" and langs["ta"] == "planned"

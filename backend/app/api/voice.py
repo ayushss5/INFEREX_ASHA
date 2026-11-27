@@ -13,13 +13,17 @@ from app.engine.planner import plan_next
 from app.engine.validate import validate_visit
 from app.lang.normalize import normalize
 from app.lang.packs import list_demo_languages, load_pack, load_registry
-from app.providers.base import NoClip
+from app.providers.base import NoClip, ProviderError
+from app.providers.stt_indicconformer import InvalidAudio, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
 from app.schemas import Next, PatchOp, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
 SOURCE_FOR_INTENT = {"answer": "clarified", "correct": "corrected", "dont_know": "picker"}
+STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the visit or pick a demo clip"
+STT_NO_LANGUAGE = "live speech recognition does not support this language"
+MAX_AUDIO_BYTES = 2 * 1024 * 1024  # the browser sends at most 30 s of 16 kHz mono PCM16 (~0.96 MB)
 
 
 class StartBody(BaseModel):
@@ -45,6 +49,17 @@ def _pack(lang: str):
     if lang not in list_demo_languages():
         raise HTTPException(status_code=422, detail="language not available")
     return load_pack(lang)
+
+
+async def _up(provider) -> bool:
+    return provider is not None and (not hasattr(provider, "available") or await provider.available())
+
+
+def _stt_languages(stt) -> list[str]:
+    """Languages the live STT takes; a provider that doesn't say is assumed to cover every demo language."""
+    langs = getattr(stt, "supported_languages", None)
+    available = list_demo_languages()
+    return list(available) if langs is None else [code for code in langs if code in available]
 
 
 def _utterance(request: Request, body: StartBody, pack) -> tuple[str, str]:
@@ -122,10 +137,22 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
     _pack(lang)
     stt = _providers(request).stt_live
     try:
-        if stt is None:
-            raise HTTPException(status_code=503, detail="live speech recognition is not configured")
-        wav = await audio.read()
-        text = await stt.transcribe(wav, lang)
+        if not await _up(stt):
+            raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
+        if lang not in _stt_languages(stt):
+            raise HTTPException(status_code=422, detail=STT_NO_LANGUAGE)
+        wav = await audio.read(MAX_AUDIO_BYTES + 1)
+        if len(wav) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="recording is too long")
+        try:
+            text = await stt.transcribe(wav, lang)
+        except UnsupportedLanguage:
+            raise HTTPException(status_code=422, detail=STT_NO_LANGUAGE)
+        except InvalidAudio:
+            raise HTTPException(status_code=422, detail="the recording could not be used; please record again")
+        except ProviderError as exc:  # sidecar down, model not loaded, timeout: the client falls back to typing / clips
+            log.warning("live speech recognition failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
         return {"transcript": text, "provider": stt.name}
     finally:
         await audio.close()  # audio is processed in memory and never kept
@@ -149,13 +176,11 @@ async def speak(lang: str, key: str, request: Request):
 async def capabilities(request: Request) -> dict:
     p = _providers(request)
 
-    async def up(provider) -> bool:
-        return provider is not None and (not hasattr(provider, "available") or await provider.available())
-
     async def cap(live, fallback):
-        return {"provider": live.name, "live": True} if await up(live) else {"provider": fallback, "live": False}
+        return {"provider": live.name, "live": True} if await _up(live) else {"provider": fallback, "live": False}
 
     stt, ext, tts = await cap(p.stt_live, "scripted"), await cap(p.extraction_live, "rules"), await cap(p.tts_live, "prerecorded")
+    stt["languages"] = _stt_languages(p.stt_live) if stt["live"] else []  # the frontend shows the mic only for these
     lives = [c["live"] for c in (stt, ext, tts)]
     available = set(list_demo_languages())
     return {
