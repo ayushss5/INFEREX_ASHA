@@ -42,7 +42,9 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
       dispatch({ type: "SERVER_REPLY", reply });
       void playUrl(reply.next.audio_url);
     } catch (e) {
-      const kind = e instanceof NetworkError ? "network" : e instanceof ServerError && e.status === 422 ? "input" : "server";
+      // only an empty utterance is the worker's to repeat; anything else is ours, so offer a retry
+      const kind = e instanceof NetworkError ? "network"
+        : e instanceof ServerError && e.status === 422 && e.message === "empty transcript" ? "input" : "server";
       dispatch({ type: "FAILED", error: { kind, message: kind === "input" ? t("too_short") : t("network_retry") } });
     }
   }
