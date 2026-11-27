@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     ollama_url: str | None = None
     ollama_model: str = "qwen3:8b"
     sarvam_api_key: str | None = None
+    # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
+    asr_url: str | None = None
+    asr_timeout_s: float = 60.0
+    # SQLite by default (no secrets needed). A postgres:// / postgresql:// URL (e.g. Supabase) switches to Postgres.
     database_url: str = "sqlite:////data/bolo.db"
     demo_seed: bool = True
     static_dir: str = "/app/static"
