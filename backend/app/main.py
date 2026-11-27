@@ -3,13 +3,20 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+from app.api import visits
 from app.config import Settings
+from app.db import make_sessionmaker
+from app.seed import seed_if_empty
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="Bolo ASHA", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.settings = settings
+    app.state.sessions = make_sessionmaker(settings.database_url)
+    if settings.demo_seed:
+        seed_if_empty(app.state.sessions)
+    app.include_router(visits.router)
 
     @app.get("/api/health")
     def health() -> dict:
