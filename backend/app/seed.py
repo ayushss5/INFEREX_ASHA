@@ -6,6 +6,7 @@ Every name and village here is fictional; every record has is_synthetic=True.
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.visits import store_visit
 from app.orm import VisitRow, WorkerRow
@@ -42,13 +43,33 @@ def _visit(i: int, worker_id: str, village: str, lang: str, days_ago: int, incom
                  entries=entries, transcript=["(synthetic demo record)"], is_synthetic=True, confirmed_at=when)
 
 
+def _add_workers(session, workers) -> bool:
+    """False if another instance inserted them first (concurrent startup against a shared database)."""
+    for wid, name, village, lang in workers:
+        session.add(WorkerRow(id=wid, display_name=name, village=village, language=lang))
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return False
+    return True
+
+
+def ensure_workers(sessions) -> None:
+    """The ASHA app signs in as these demo workers, so they exist even with DEMO_SEED off (visits need a worker)."""
+    with sessions() as session:
+        have = set(session.scalars(select(WorkerRow.id)))
+        missing = [w for w in WORKERS if w[0] not in have]
+        if missing:
+            _add_workers(session, missing)
+
+
 def seed_if_empty(sessions) -> None:
     with sessions() as session:
         if session.scalars(select(VisitRow).limit(1)).first() or session.scalars(select(WorkerRow).limit(1)).first():
             return
-        for wid, name, village, lang in WORKERS:
-            session.add(WorkerRow(id=wid, display_name=name, village=village, language=lang))
-        session.commit()
+        if not _add_workers(session, WORKERS):
+            return
         plan = [(0, 5, 1), (1, 4, 2), (2, 3, 0)]  # (worker index, visit count, index of the incomplete visit)
         now = datetime.now(timezone.utc)
         for w, count, incomplete_at in plan:

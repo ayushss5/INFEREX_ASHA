@@ -1,24 +1,35 @@
+import logging
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
-
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.api import visits, voice
 from app.config import Settings
-from app.db import make_sessionmaker
+from app.db import open_storage
 from app.providers.registry import resolve
-from app.seed import seed_if_empty
+from app.seed import ensure_workers, seed_if_empty
+
+log = logging.getLogger("bolo.storage")
+STORAGE_ERRORS = (OperationalError, InterfaceError, PoolTimeoutError)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="Bolo ASHA", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.settings = settings
-    app.state.sessions = make_sessionmaker(settings.database_url)
-    if settings.demo_seed:
-        seed_if_empty(app.state.sessions)
+
+    def prepare(sessions) -> None:
+        if settings.demo_seed:
+            seed_if_empty(sessions)
+        ensure_workers(sessions)
+
+    app.state.sessions, app.state.storage = open_storage(settings.database_url, prepare)
+    for error in STORAGE_ERRORS:
+        app.add_exception_handler(error, _storage_unavailable)
     app.state.providers = resolve(settings)
     app.include_router(visits.router)
     app.include_router(voice.router)
@@ -32,6 +43,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     _mount_spa(app, Path(settings.static_dir))
     return app
+
+
+async def _storage_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    """The database is down or unreachable: 503, so the ASHA app keeps the visit queued and retries."""
+    orig = getattr(exc, "orig", None) or exc
+    log.warning("storage unavailable during %s %s: %s", request.method, request.url.path, type(orig).__name__)
+    return JSONResponse({"detail": "storage unavailable, try again"}, status_code=503)
 
 
 def _mount_spa(app: FastAPI, static: Path) -> None:
