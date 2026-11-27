@@ -1,0 +1,94 @@
+"""Deterministic rule-based extraction, driven entirely by languages/<code>/rules.json.
+
+This is the demo-mode extractor. It handles the scripted scenarios and close paraphrases; it is not a
+general language-understanding system and is labelled as rule-based in the UI.
+"""
+
+import re
+
+from app.lang.normalize import normalize
+from app.schemas import NUMERIC_FIELDS, Entry, Field, Visit
+
+RULE_CONFIDENCE = 0.9
+_MAX_GAP_BEFORE_MARKER = 8
+_MAX_GAP_AFTER_MARKER = 3
+
+
+def new_visit(worker_id: str, language: str) -> Visit:
+    return Visit(worker_id=worker_id, language=language)
+
+
+def apply_self_corrections(text: str, pack) -> str:
+    """Latest correction wins: "2 … नहीं सिर्फ 1 …" → the 2 becomes 1 and the restatement is dropped."""
+    markers = {normalize(m, pack) for m in pack.lexicon.correction_markers}
+    tokens = text.split()
+    changed = True
+    while changed:
+        changed = False
+        for m, tok in enumerate(tokens):
+            if tok not in markers:
+                continue
+            before = [i for i in range(max(0, m - _MAX_GAP_BEFORE_MARKER), m) if tokens[i].isdigit()]
+            after = [i for i in range(m + 1, min(len(tokens), m + 1 + _MAX_GAP_AFTER_MARKER)) if tokens[i].isdigit()]
+            if not before or not after:
+                continue
+            a, b = before[-1], after[0]
+            mid = tokens[a + 1 : m]
+            tokens = tokens[:a] + tokens[b:] if not mid else tokens[:a] + [tokens[b]] + mid
+            changed = True
+            break
+    return " ".join(tokens)
+
+
+def _field(value, evidence: str, name: str) -> Field:
+    if value is not None and name in NUMERIC_FIELDS:
+        value = int(value)
+    return Field(value=value, evidence=evidence, confidence=RULE_CONFIDENCE, source="extracted")
+
+
+def _clauses(transcript: str, pack) -> list[tuple[str, str]]:
+    """(original clause, normalised + self-corrected clause) pairs."""
+    out = []
+    for raw in re.split(pack.rules.clauses_split, transcript):
+        if raw.strip():
+            out.append((raw.strip(), apply_self_corrections(normalize(raw, pack), pack)))
+    return out
+
+
+def _first(patterns: list[str], clauses, group: str):
+    for raw, norm in clauses:
+        for pattern in patterns:
+            if match := re.search(pattern, norm):
+                return match.group(group), raw
+    return None, None
+
+
+def _entry(rule, raw: str, norm: str, pack) -> Entry | None:
+    match = re.search(rule.pattern, norm)
+    if not match:
+        return None
+    values = {k: v for k, v in match.groupdict().items() if v is not None}
+    for name, pattern in rule.optional.items():
+        if opt := re.search(pattern, norm):
+            values[name] = opt.group(name)
+    if "relation" in values:
+        relations = {normalize(k, pack): v for k, v in pack.lexicon.relations.items()}
+        values["relation"] = relations.get(values["relation"], values["relation"])
+    return Entry(type=rule.type, **{name: _field(value, raw, name) for name, value in values.items()})
+
+
+def extract_rules(transcript: str, pack, worker_id: str = "demo-asha-1") -> Visit:
+    clauses = _clauses(transcript, pack)
+    visit = new_visit(worker_id, pack.code)
+    visit.transcript = [transcript]
+    village, ev = _first(pack.rules.village, clauses, "village")
+    if village:
+        visit.village = _field(village, ev, "village")
+    households, ev = _first(pack.rules.households, clauses, "n")
+    if households:
+        visit.households_visited = _field(households, ev, "households_visited")
+    for raw, norm in clauses:
+        for rule in pack.rules.entries:
+            if entry := _entry(rule, raw, norm, pack):
+                visit.entries.append(entry)
+    return visit
