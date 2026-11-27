@@ -168,3 +168,24 @@ async def test_model_values_are_mapped_to_canonical_terms(hi):
     assert sick.referred_to.value == "PHC" and sick.relation.value == "mother" and due.vaccine.value == "measles"
     assert sick.person_name.value == "रेखा"
     assert "without relation words" in json.loads(seen[0].content)["messages"][0]["content"]
+
+
+async def test_requests_keep_the_model_loaded(hi):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    assert json.loads(seen[0].content)["keep_alive"] == "30m"
+
+
+async def test_first_successful_probe_warms_the_model_once():
+    def handler(r):
+        if r.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]})
+        return httpx.Response(200, json={"done": True})
+    ex, seen = make(handler)
+    assert await ex.available() is True
+    await ex.warm_up_task
+    ex._available = (0.0, False)  # expire the cache: a second probe must not warm again
+    assert await ex.available() is True
+    warms = [r for r in seen if r.url.path == "/api/generate"]
+    assert len(warms) == 1
+    assert json.loads(warms[0].content) == {"model": "qwen3:8b", "keep_alive": "30m"}

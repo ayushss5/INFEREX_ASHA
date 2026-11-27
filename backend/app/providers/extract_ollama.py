@@ -5,6 +5,7 @@
 - everything the model returns goes through the same server-side validation as rule output.
 """
 
+import asyncio
 import json
 import time
 from typing import Literal
@@ -140,6 +141,9 @@ def _canonicalise(visit: Visit, pack) -> Visit:
     return visit
 
 
+KEEP_ALIVE = "30m"  # keep the model in memory between visits (Ollama's default unloads after 5 minutes)
+
+
 class OllamaExtractor:
     live = True
 
@@ -147,6 +151,7 @@ class OllamaExtractor:
         self.url, self.model, self.transport = url.rstrip("/"), model, transport
         self.name = f"ollama:{model}"
         self._available: tuple[float, bool] = (0.0, False)
+        self.warm_up_task: asyncio.Task | None = None
 
     def _client(self, timeout: float) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport)
@@ -162,10 +167,20 @@ class OllamaExtractor:
         except Exception:
             ok = False
         self._available = (time.monotonic(), ok)
+        if ok and self.warm_up_task is None:
+            # load the model now, so the worker's first visit is not the one that pays the load time
+            self.warm_up_task = asyncio.create_task(self._warm_up())
         return ok
 
+    async def _warm_up(self) -> None:
+        try:
+            async with self._client(120.0) as c:
+                await c.post("/api/generate", json={"model": self.model, "keep_alive": KEEP_ALIVE})
+        except Exception:
+            pass  # best effort: a cold first request still falls back to rules with a visible notice
+
     async def _chat(self, system: str, user: str, schema: type[BaseModel]):
-        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(mode="serialization"),
+        body = {"model": self.model, "stream": False, "think": False, "keep_alive": KEEP_ALIVE, "format": schema.model_json_schema(mode="serialization"),
                 "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         try:
             async with self._client(30.0) as c:
