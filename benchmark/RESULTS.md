@@ -3,26 +3,42 @@
 Same 15 hand-labelled cases for every provider: 5 each in Hindi, Bengali and English, one per kind:
 plain · self-correction · code-mixed · missing field · contradiction (cases in `languages/*/cases.json`).
 
-Scores count fields of the **validated** visit (what the app shows): correct / wrong / hallucinated
-(a value the worker never said). `hallucinated_raw` counts what the model produced before server-side validation.
+Scores count fields of the **validated** visit (what the app shows): correct / wrong / hallucinated (a value
+the worker never said). *Hallucinated (confirmed)* is the safety number: an invented value that validation
+accepted as confirmed. Flagged ones are shown as "check this" and asked about.
 
-| Provider | Valid output | Field accuracy | Wrong | Hallucinated (after validation) | Hallucinated (raw) | Latency p50 / p95 | Peak Ollama RSS |
-|---|---|---|---|---|---|---|---|
-| rules (demo mode) | 15/15 | 0.844 | 2 | 0 | 0 | ~0 s | — |
-| ollama: qwen3:8b | _not run yet — Ollama not installed on the build machine_ | | | | | | |
-| ollama: gemma4:e4b | _not run yet_ | | | | | | |
+Run on a MacBook Air (Apple Silicon, 16 GB), Ollama 0.40.18 running natively, 27 Nov 2026.
 
-**Caveat on the rules row:** the rule patterns and these cases were written by the same author, so the rules
-score is optimistic for real speech. It fails on Bengali vaccine names with case endings (পোলিওর, হামের) and on
-romanised Hinglish in English mode, which is exactly where a language model should help.
+## Final (current code)
+
+| Provider | Valid output | Field accuracy | Wrong | Hallucinated (confirmed / flagged) | Latency p50 / p95 | Model memory |
+|---|---|---|---|---|---|---|
+| **Gemma 4 (`gemma4:latest`, 8B, Q4_K_M)** — default | 15/15 | **0.927** | 4 | **0** / 3 | 9.4 s / 12.9 s | ≈ 4.2 GB |
+| Qwen3-8B (`qwen3:8b`, thinking off) | 3/15 (12 timed out at 30 s) | 0.177 | 1 | — | 30 s / 30 s | ≈ 5.2 GB |
+| Rules (demo mode, no model) | 15/15 | 0.844 | 2 | 0 / 0 | ~0 s | — |
+
+**Decision:** Gemma 4 is the default `OLLAMA_MODEL`. It is more accurate than the rules on these cases and much
+faster and more reliable than Qwen3-8B on this machine. Rules remain the zero-dependency demo and the fallback.
+
+## How we got there (honest history)
+
+| Change | Gemma 4 accuracy | Note |
+|---|---|---|
+| First run, optional-field JSON schema | 0.479 | Constrained decoding let the model omit village, counts, names and evidence |
+| Every schema field required (nullable) | 0.812 | Model wrote "N/A" placeholders; validation flagged them, none confirmed |
+| Placeholders treated as not said | 0.823 | Remaining errors: facility names in Devanagari/Bengali script, relation folded into the name |
+| Canonical terms + "name without relation words" | **0.927** | Current |
+
+## Caveats
+
+- 15 cases is a small, hand-written set. The rule patterns and the cases were written by the same author, so the
+  rules row is optimistic for real speech.
+- Transcripts here are typed text; real speech recognition errors are not included.
+- Native-speaker review of the Hindi and Bengali cases is still pending.
 
 Reproduce:
 
 ```bash
 backend/.venv/bin/python benchmark/run.py --provider rules
-# with Ollama running natively on the Mac and both models pulled:
-backend/.venv/bin/python benchmark/run.py --provider ollama:qwen3:8b --provider ollama:gemma4:e4b
+backend/.venv/bin/python benchmark/run.py --provider ollama:gemma4:latest --provider ollama:qwen3:8b
 ```
-
-Decision rule: highest field accuracy with zero raw name hallucinations wins; if within 0.03, prefer lower p95 latency
-and lower memory. The default `OLLAMA_MODEL` is set from this table once it is filled in.

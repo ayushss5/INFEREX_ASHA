@@ -116,7 +116,7 @@ def test_resolve_uses_ollama_only_when_configured(settings):
     from app.config import Settings
     assert registry.resolve(settings).extraction_live is None
     s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="auto")
-    assert registry.resolve(s).extraction_live.name == "ollama:qwen3:8b"
+    assert registry.resolve(s).extraction_live.name == "ollama:gemma4:latest"
     s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="rules")
     assert registry.resolve(s).extraction_live is None
 

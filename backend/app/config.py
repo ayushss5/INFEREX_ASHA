@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     extraction_provider: Literal["auto", "rules", "ollama"] = "auto"
     ollama_url: str | None = None
-    ollama_model: str = "qwen3:8b"
+    ollama_model: str = "gemma4:latest"  # chosen by benchmark/RESULTS.md (Gemma 4 vs Qwen3-8B)
     sarvam_api_key: str | None = None
     # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
     asr_url: str | None = None
