@@ -77,6 +77,7 @@ export interface Capabilities {
   tts: Capability;
   external_audio: boolean;
   languages: LanguageInfo[];
+  storage?: { backend: "postgres" | "sqlite"; provider: "supabase" | "postgres" | "sqlite"; fallback: boolean; detail: string | null };
 }
 
 export interface LanguagePackInfo {

@@ -67,3 +67,4 @@
   .sv-detail { width: auto; border-inline-start: 0; border-top: 2px solid var(--ink); }
 }
 .sv-table td:not(:nth-child(5)) { white-space: nowrap; }
+.sv-storage { margin: 0; font-size: 0.85rem; color: var(--ink-soft); width: 100%; }

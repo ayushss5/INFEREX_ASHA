@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { csvUrl, listVisits, listWorkers } from "../lib/api";
-import type { VisitListItem, Worker } from "../lib/types";
+import { csvUrl, getCapabilities, listVisits, listWorkers } from "../lib/api";
+import type { Capabilities, VisitListItem, Worker } from "../lib/types";
 import { ENTRY_LABEL, LANG_LABEL } from "./labels";
 import { VisitDetail } from "./VisitDetail";
 
@@ -16,6 +16,7 @@ export function SupervisorPage() {
   // rows are stored with the filter key they were loaded for, so rows from a previous filter are never shown
   const [loaded, setLoaded] = useState<{ key: string; items: VisitListItem[] } | null>(null);
   const [error, setError] = useState(false);
+  const [storage, setStorage] = useState<Capabilities["storage"] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const filters = useMemo(() => ({ worker_id: workerId || undefined, date_from: from || undefined, date_to: to || undefined, complete: complete || undefined }),
     [workerId, from, to, complete]);
@@ -24,6 +25,7 @@ export function SupervisorPage() {
     document.documentElement.lang = "en";
     document.documentElement.dir = "ltr";
     listWorkers().then(setWorkers).catch(() => setError(true));
+    getCapabilities().then((c) => setStorage(c.storage ?? null)).catch(() => setStorage(null));
   }, []);
   const key = JSON.stringify(filters);
   useEffect(() => {
@@ -39,6 +41,9 @@ export function SupervisorPage() {
       <header className="sv-head">
         <h1>Bolo ASHA <span>Supervisor review</span></h1>
         <p className="sv-banner">All records here are synthetic demo data. Incentive figures use illustrative sample rates, not NHM rates.</p>
+        {storage && (storage.fallback
+          ? <p className="sv-storage sv-error" role="alert">Database unavailable: {storage.detail ?? "using local storage"}. New visits are kept on this server only.</p>
+          : <p className="sv-storage">Records stored in {storage.provider === "supabase" ? "Supabase (PostgreSQL)" : storage.provider === "postgres" ? "PostgreSQL" : "local SQLite (demo)"}</p>)}
       </header>
       <div className="sv-body">
         <nav className="sv-workers" aria-label="ASHA workers">

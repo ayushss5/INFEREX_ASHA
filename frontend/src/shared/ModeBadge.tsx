@@ -5,11 +5,13 @@ export const DEMO_BANNER = "DEMO MODE — scripted speech and rule-based extract
 
 export function ModeBadge({ caps, fellBack }: { caps: Capabilities; fellBack?: boolean }) {
   const { t } = useI18n();
+  const fallback = caps.storage?.fallback ? <span className="storage-warning">{t("storage_fallback")}</span> : null;
   if (caps.mode === "demo") {
     return (
       <div className="mode-badge mode-demo" role="status">
         <strong lang="en">{DEMO_BANNER}</strong>
         <span>{t("demo_banner")}</span>
+        {fallback}
       </div>
     );
   }
@@ -25,6 +27,7 @@ export function ModeBadge({ caps, fellBack }: { caps: Capabilities; fellBack?: b
       ))}
       {fellBack && <span className="chip chip-warn">{t("fell_back")}</span>}
       {caps.external_audio && <span className="external-notice">{t("external_audio_notice")}</span>}
+      {fallback}
     </div>
   );
 }

@@ -202,3 +202,5 @@
 .sync-pending { color: var(--marigold-deep); }
 .sync-pending::before { content: "◔ "; }
 .sync-failed { color: var(--margin); }
+
+.storage-warning { color: var(--margin); font-weight: 600; }

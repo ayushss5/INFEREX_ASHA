@@ -65,5 +65,6 @@
   "speak": "Speak",
   "stop": "Stop",
   "delete": "Delete",
-  "fell_back": "Live model unavailable — this step used rule-based extraction."
+  "fell_back": "Live model unavailable — this step used rule-based extraction.",
+  "storage_fallback": "Database unreachable — visits are being kept on this server for now."
 }
