@@ -12,3 +12,6 @@ test-results/
 playwright-report/
 .DS_Store
 .vscode/
+
+# local AI-tool working folders (worktrees, agent settings)
+.claude/

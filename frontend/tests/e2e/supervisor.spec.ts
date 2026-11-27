@@ -29,8 +29,9 @@ test("supervisor filters, opens a corrected visit and exports CSV", async ({ pag
   await page.getByRole("button", { name: "All workers" }).click();
   await page.getByTestId("date-from").fill("");
   await page.getByText("Needs attention", { exact: true }).first().click();
+  // wait for the filtered table itself; "no complete rows" alone would also be true while it is still loading
+  await expect(page.locator('[data-testid="visit-table"] tbody tr[data-complete="false"]').nth(2)).toBeVisible();
   await expect(page.locator('[data-testid="visit-table"] tbody tr[data-complete="true"]')).toHaveCount(0);
-  expect(await rows.count()).toBeGreaterThanOrEqual(3);
 
   await page.getByText("All", { exact: true }).click();
   await page.locator('[data-worker="demo-asha-2"]').click();

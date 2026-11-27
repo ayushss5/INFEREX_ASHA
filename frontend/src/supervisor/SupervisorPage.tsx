@@ -13,7 +13,8 @@ export function SupervisorPage() {
   const [from, setFrom] = useState(isoDaysAgo(30));
   const [to, setTo] = useState("");
   const [complete, setComplete] = useState<Status>("");
-  const [items, setItems] = useState<VisitListItem[] | null>(null);
+  // rows are stored with the filter key they were loaded for, so rows from a previous filter are never shown
+  const [loaded, setLoaded] = useState<{ key: string; items: VisitListItem[] } | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const filters = useMemo(() => ({ worker_id: workerId || undefined, date_from: from || undefined, date_to: to || undefined, complete: complete || undefined }),
@@ -24,10 +25,13 @@ export function SupervisorPage() {
     document.documentElement.dir = "ltr";
     listWorkers().then(setWorkers).catch(() => setError(true));
   }, []);
+  const key = JSON.stringify(filters);
   useEffect(() => {
-    setItems(null);
-    listVisits(filters).then((r) => { setItems(r); setError(false); }).catch(() => setError(true));
-  }, [filters]);
+    let current = true;
+    listVisits(filters).then((r) => { if (current) { setLoaded({ key, items: r }); setError(false); } }).catch(() => current && setError(true));
+    return () => { current = false; };
+  }, [filters, key]);
+  const items = loaded?.key === key ? loaded.items : null;
 
   const chosen = items?.find((i) => i.visit.id === selected) ?? null;
   return (
