@@ -1,0 +1,15 @@
+# Render Blueprint — hosted demo (scripted speech + rule-based extraction only).
+# Free plan: 512 MB RAM, sleeps after 15 min idle (~1 min cold start), local files reset on redeploy/restart.
+services:
+  - type: web
+    name: bolo-asha-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: EXTRACTION_PROVIDER
+        value: rules          # no Ollama in the cloud; never depends on a laptop or GPU
+      - key: DEMO_SEED
+        value: "true"
+      - key: DATABASE_URL
+        value: sqlite:////tmp/bolo.db   # ephemeral: synthetic demo data re-seeds on each start

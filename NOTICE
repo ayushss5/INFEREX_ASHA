@@ -5,3 +5,6 @@ Fonts (bundled via @fontsource-variable, SIL Open Font License 1.1):
     License: https://openfontlicense.org (OFL-1.1). Fonts remain under OFL; they are not relicensed under MIT.
 
 All demo names, villages and health records in this repository are synthetic.
+
+Python dependency certifi is licensed MPL-2.0 and is used unmodified.
+All other runtime dependencies are MIT, BSD, ISC or Apache-2.0 licensed.
