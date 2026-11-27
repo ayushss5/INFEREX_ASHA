@@ -257,15 +257,22 @@ def _app_with(settings, handler):
     return TestClient(app)
 
 
+def sidecar(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, json=HEALTH) if request.url.path == "/health" else ok_transcript(request)
+
+
 def test_api_transcribe_uses_sidecar(settings):
-    client = _app_with(settings, ok_transcript)
+    client = _app_with(settings, sidecar)
     r = client.post("/api/transcribe", data={"lang": "hi"}, files={"audio": ("a.wav", wav_bytes(), "audio/wav")})
     assert r.status_code == 200
     assert r.json() == {"transcript": TRANSCRIPT, "provider": "ai4bharat-indicconformer"}
 
 
 def test_api_capabilities_reports_live_stt_only_when_sidecar_ready(settings):
-    ready = _app_with(settings, lambda r: httpx.Response(200, json=HEALTH))
-    assert ready.get("/api/capabilities").json()["stt"] == {"provider": "ai4bharat-indicconformer", "live": True}
+    def stt_caps(client):
+        stt = client.get("/api/capabilities").json()["stt"]
+        return stt["provider"], stt["live"]
+
+    assert stt_caps(_app_with(settings, lambda r: httpx.Response(200, json=HEALTH))) == ("ai4bharat-indicconformer", True)
     loading = _app_with(settings, lambda r: httpx.Response(200, json={**HEALTH, "loaded": False}))
-    assert loading.get("/api/capabilities").json()["stt"] == {"provider": "scripted", "live": False}
+    assert stt_caps(loading) == ("scripted", False)
