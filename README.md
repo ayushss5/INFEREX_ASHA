@@ -105,7 +105,7 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 | psycopg (PostgreSQL driver) | LGPL-3.0, used unmodified; free | — |
 | React, Vite, idb, Workbox | MIT, free | — |
 | Anek Devanagari / Bangla / Latin fonts | OFL-1.1, free, self-hosted | System fonts |
-| Gemma 4 via Ollama *(optional)* | Open weights; runs on the host, no per-request fee; ~4.2 GB memory | Timeout or error → rule-based extraction, with a visible notice |
+| Gemma 4 via Ollama *(optional)* | Apache-2.0 open weights; runs on the host, no per-request fee; ~4.2 GB memory | Timeout or error → rule-based extraction, with a visible notice |
 | AI4Bharat IndicConformer *(optional)* | MIT; ~2.4 GB, runs on the host's CPU; free Hugging Face account | Microphone hidden; scripted and typed input remain |
 | Supabase *(optional)* | Free tier available | Unreachable at startup → local SQLite fallback, shown on both screens; write errors → 503 and the visit stays queued |
 | Render free plan *(hosted demo)* | Free; sleeps after 15 min idle; data resets on restart | Cold start ≈ 1 min; data re-seeds |

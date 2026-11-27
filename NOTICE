@@ -14,4 +14,4 @@ All other runtime dependencies are MIT, BSD, ISC or Apache-2.0 licensed.
 Optional components, not part of the Docker image:
   - asr/ speech sidecar installs PyTorch and torchaudio (BSD-3-Clause), transformers and huggingface_hub (Apache-2.0)
     and onnxruntime (MIT), and downloads AI4Bharat IndicConformer (MIT) from Hugging Face after the user accepts its terms.
-  - Gemma 4 model weights are downloaded by the user through Ollama and are subject to Google's Gemma licence terms.
+  - Gemma 4 model weights (Apache-2.0, per Google's release) are downloaded by the user through Ollama.
