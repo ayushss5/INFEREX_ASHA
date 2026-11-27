@@ -1,0 +1,22 @@
+# Starts Bolo ASHA in scripted demo mode. No API keys, .env file or model downloads needed.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - bolo-data:/data
+    env_file:
+      - path: .env
+        required: false
+    extra_hosts:
+      # lets the optional Ollama provider reach Ollama running natively on the host
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health')"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  bolo-data:
