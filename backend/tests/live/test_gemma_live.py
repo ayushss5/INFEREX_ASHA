@@ -222,3 +222,21 @@ def test_dont_know_answer_keeps_the_field_unknown(client):
     assert body["intent"] == "dont_know" and body["next"]["kind"] == "readback" and "उम्र पता नहीं" in body["next"]["text"]
     age = sick(body["visit"])["age_years"]
     assert age["value"] is None and age["status"] == "missing"
+
+
+# --- Gemma's own uncertainty drives clarification (no deterministic rule can flag a single, quoted number) ---
+
+@pytest.mark.parametrize("lang,transcript,answer", [
+    ("hi", "आज रामपुर में शायद बारह घर गई, ठीक से याद नहीं। रमेश जी के बेटे को तीन दिन से बुखार है, उसकी उम्र सात साल है, पी एच सी भेजा।", "बारह घर"),
+    ("bn", "আজ সোনারপুরে মনে হয় বারোটা বাড়ি গেলাম, ঠিক মনে নেই। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, ওর বয়স সাত বছর, পি এইচ সি-তে পাঠিয়েছি।", "বারোটা বাড়ি"),
+])
+def test_hedged_value_is_asked_because_gemma_is_unsure(client, lang, transcript, answer):
+    body = start(client, lang, "demo-asha-1", transcript)
+    houses = body["visit"]["households_visited"]
+    # Gemma must not assert the hedged count: either it gives 12 with confidence < 0.7, or it declines (null).
+    # A deterministic rule cannot cause this here: the quote holds a single number and is in the transcript.
+    assert houses["status"] != "confirmed", houses
+    assert (houses["value"] == 12 and houses["confidence"] < 0.7) or houses["value"] is None, houses
+    assert body["next"]["kind"] == "ask" and body["next"]["path"] == "households_visited", body["next"]
+    body = gemma_step(turn(client, lang, body, answer, {"kind": "answer", "path": "households_visited", "attempt": 0}))
+    assert body["visit"]["households_visited"]["status"] == "confirmed"

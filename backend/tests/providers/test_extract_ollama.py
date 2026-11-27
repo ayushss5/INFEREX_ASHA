@@ -300,3 +300,26 @@ async def test_inflected_terms_are_canonicalised(bn):
     v = await ex.extract("আজ দুটো বাচ্চার হামের টিকা বাকি।", bn, "w")
     assert v.entries[0].vaccine.value == "measles"
     assert v.entries[1].relation.value == "mother" and v.entries[1].referred_to.value == "CHC"
+
+
+async def test_prompt_tells_gemma_to_score_hedged_values_as_uncertain(hi):
+    """Real Gemma scored "शायद बारह घर" (maybe 12) at exactly 0.7, so the < 0.7 rule confirmed a value she was unsure of."""
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    system = json.loads(seen[0].content)["messages"][0]["content"]
+    assert "confidence below 0.5" in system and "शायद" in system
+
+
+async def test_named_terms_are_found_inside_a_phrase_but_symptoms_are_kept_whole(bn, hi):
+    """Real Gemma returned 'হামের টিকা' ("measles vaccine") as the vaccine value."""
+    draft = {"village": {"value": None, "evidence": "", "confidence": 0, "unknown": False},
+             "households_visited": {"value": None, "evidence": "", "confidence": 0, "unknown": False},
+             "entries": [{"type": "vaccine_due", "vaccine": {"value": "হামের টিকা", "evidence": "হামের টিকা", "confidence": 0.9},
+                          "count": {"value": 2, "evidence": "দুটো", "confidence": 0.9}}]}
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    assert (await ex.extract("আজ দুটো বাচ্চার হামের টিকা বাকি।", bn, "w")).entries[0].vaccine.value == "measles"
+    draft["entries"] = [{"type": "sick_referral", "symptoms": {"value": "बुखार और खांसी", "evidence": "बुखार और खांसी", "confidence": 0.9},
+                         "referred_to": {"value": "पास के पी एच सी", "evidence": "पी एच सी भेजा", "confidence": 0.9}}]
+    ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    e = (await ex.extract("x", hi, "w")).entries[0]
+    assert e.symptoms.value == "बुखार और खांसी" and e.referred_to.value == "PHC"

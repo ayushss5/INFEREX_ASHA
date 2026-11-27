@@ -11,7 +11,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.52
+      "seconds": 8.7
     },
     {
       "case": "hi-selfcorr",
@@ -23,7 +23,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 6.37
+      "seconds": 6.91
     },
     {
       "case": "hi-codemix",
@@ -35,7 +35,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.1
+      "seconds": 8.87
     },
     {
       "case": "hi-missing",
@@ -47,7 +47,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 6.0
+      "seconds": 6.39
     },
     {
       "case": "hi-contradiction",
@@ -59,7 +59,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.32
+      "seconds": 8.67
     },
     {
       "case": "bn-plain",
@@ -71,7 +71,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 8.95
+      "seconds": 9.32
     },
     {
       "case": "bn-selfcorr",
@@ -83,7 +83,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 6.88
+      "seconds": 7.12
     },
     {
       "case": "bn-codemix",
@@ -95,7 +95,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.15
+      "seconds": 9.16
     },
     {
       "case": "bn-missing",
@@ -107,7 +107,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 6.72
+      "seconds": 6.78
     },
     {
       "case": "bn-contradiction",
@@ -119,7 +119,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 9.5
+      "seconds": 9.63
     },
     {
       "case": "en-plain",
@@ -131,7 +131,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 12.27
+      "seconds": 9.97
     },
     {
       "case": "en-selfcorr",
@@ -143,7 +143,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 7.83
+      "seconds": 7.68
     },
     {
       "case": "en-codemix",
@@ -155,7 +155,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 15.77
+      "seconds": 15.34
     },
     {
       "case": "en-missing",
@@ -167,7 +167,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 7.97
+      "seconds": 7.53
     },
     {
       "case": "en-contradiction",
@@ -179,7 +179,7 @@
       "hallucinated_confirmed": 0,
       "wrong": 0,
       "raw_hallucinated": 0,
-      "seconds": 11.01
+      "seconds": 10.52
     }
   ],
   "summary": {
@@ -189,8 +189,8 @@
     "hallucinated_after_validation": 0,
     "hallucinated_confirmed": 0,
     "hallucinated_raw": 0,
-    "latency_p50_s": 8.32,
-    "latency_p95_s": 12.27,
-    "ollama_peak_rss_mb": 641
+    "latency_p50_s": 8.7,
+    "latency_p95_s": 10.52,
+    "ollama_peak_rss_mb": 621
   }
 }

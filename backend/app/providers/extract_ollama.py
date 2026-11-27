@@ -90,7 +90,9 @@ Rules:
 - relation is one of: son, daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
 - Facility names: PHC, CHC, or as spoken. Vaccines in lowercase English (measles, polio, bcg, dpt).
 - symptoms: as the worker said them. Never add a diagnosis.
-- confidence: 0.0-1.0, how sure you are that the value is what she said.
+- confidence: 0.0-1.0, how sure you are that the value is what she said. If SHE sounds unsure about it ("शायद",
+  "लगभग", "মনে হয়", "ঠিক মনে নেই", "maybe", "about", "I think", "I don't remember exactly"), give confidence below 0.5
+  so the app asks her to confirm.
 Entry types: vaccine_due (children still due a vaccine: vaccine, count), vaccine_given (vaccine, count),
 sick_referral (person_name, relation, age_years, symptoms, duration_days, referred_to), home_visit."""
 
@@ -174,6 +176,7 @@ def _turn_schema(visit: Visit) -> dict:
 
 
 CANONICAL_FIELDS = {"referred_to", "vaccine", "symptoms"}
+NAMED_FIELDS = {"referred_to", "vaccine"}
 
 
 def _candidates(value: str, pack) -> list[str]:
@@ -200,6 +203,11 @@ def _canonicalise(visit: Visit, pack) -> Visit:
             fld = getattr(entry, name)
             if isinstance(fld.value, str):
                 fld.value = next((c for c in _candidates(fld.value, pack) if c in terms), fld.value)
+            # a named thing inside a phrase ("হামের টিকা" → measles); never for symptoms, which are kept as she said them
+            if name in NAMED_FIELDS and isinstance(fld.value, str) and fld.value not in terms:
+                found = {c for word in normalize(fld.value, pack).split() for c in _candidates(word, pack) if c in terms}
+                if len(found) == 1:
+                    fld.value = found.pop()
         rel = entry.relation
         if isinstance(rel.value, str):
             rel.value = next((relations[c] for c in _candidates(rel.value, pack) if c in relations), rel.value)
