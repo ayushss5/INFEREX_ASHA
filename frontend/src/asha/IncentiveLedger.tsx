@@ -19,7 +19,7 @@ export function IncentiveLedger({ summary, highlight }: { summary: IncentiveSumm
         <span className="ledger-amount" data-testid="incomplete">{summary.incomplete.length}</span>
       </div>
       <p className="ledger-note">
-        <span>{t("incentive_label")}</span> · <span lang="en" data-testid="incentive-label">{summary.label}</span>
+        <span>{t("incentive_label")}</span><span lang="en" data-testid="incentive-label">{summary.label}</span>
       </p>
     </section>
   );

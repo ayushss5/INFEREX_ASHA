@@ -1,0 +1,29 @@
+/* Bolo ASHA — the ASHA paper register, digitised.
+   paper + indigo ink + marigold are the brief; pale-blue ruling and the vermilion margin line come from real registers. */
+:root {
+  --paper: #fbf6ec;
+  --paper-deep: #f3ebda;     /* binding, wells */
+  --ink: #22306b;            /* text, controls (11.4:1 on paper) */
+  --ink-soft: #3c4a85;
+  --marigold: #e8a317;       /* fills and accents only — never text (2.0:1) */
+  --marigold-deep: #7a5a00;  /* marigold-family text when needed (5.9:1) */
+  --rule: #c7d2e8;           /* pale blue register ruling */
+  --margin: #b5371f;         /* vermilion margin line; also "missing" (5.5:1) */
+  --graphite: #5e584d;       /* pencil marks: "needs checking" (6.5:1) */
+
+  --font: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Latin Variable", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif;
+  --wide: 118%;              /* display headings use Anek's width axis */
+  --lh-indic: 1.7;
+
+  --step--1: 0.9375rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.3125rem;
+  --step-2: 1.625rem;
+  --step-3: 2.125rem;
+
+  --row: 2.75rem;            /* register line pitch: rows sit on the ruling */
+  --margin-col: 2.75rem;
+  --touch: 3.25rem;          /* ≥ 48px targets */
+  --radius: 6px;
+  --stamp-ease: cubic-bezier(0.2, 0.9, 0.25, 1.25);
+}

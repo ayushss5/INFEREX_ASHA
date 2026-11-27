@@ -113,6 +113,12 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
   return (
     <section className={`visit-flow phase-${state.phase}`} data-phase={state.phase}>
       <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
+      {state.phase === "saved" && (
+        <div className="saved" data-testid="saved">
+          <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>{t("visit_saved_title")}</div>
+          <button className="another" onClick={() => dispatch({ type: "RESET" })}>{t("another_visit")}</button>
+        </div>
+      )}
 
       {state.phase === "error" && state.lastRequest && state.error?.kind !== "input" && (
         <button className="retry" onClick={() => { dispatch({ type: "RETRY" }); void send(state.lastRequest!); }}>{t("retry")}</button>
@@ -140,7 +146,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
       {state.visit && <Register visit={state.visit} activePath={state.next?.path} />}
 
       {state.lines.length > 0 && (
-        <details className="transcript" open>
+        <details className="transcript" open={state.phase !== "saved"}>
           <summary>{t("transcript_title")}</summary>
           <ol>
             {state.lines.map((line, i) => (
@@ -153,12 +159,6 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved }: {
         </details>
       )}
 
-      {state.phase === "saved" && (
-        <div className="saved" data-testid="saved">
-          <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>{t("visit_saved_title")}</div>
-          <button className="another" onClick={() => dispatch({ type: "RESET" })}>{t("another_visit")}</button>
-        </div>
-      )}
     </section>
   );
 }
