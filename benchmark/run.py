@@ -29,7 +29,7 @@ from benchmark.score import score  # noqa: E402
 def ollama_rss_mb() -> float | None:
     try:
         out = subprocess.run(["ps", "-axo", "rss,comm"], capture_output=True, text=True).stdout
-        return sum(int(line.split()[0]) for line in out.splitlines()[1:] if "ollama" in line) / 1024 or None
+        return sum(int(line.split()[0]) for line in out.splitlines()[1:] if "ollama" in line or "llama-server" in line) / 1024 or None
     except Exception:
         return None
 

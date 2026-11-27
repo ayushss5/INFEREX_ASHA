@@ -10,7 +10,8 @@ import time
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import Field as PField
 
 from app.engine.turn import interpret_turn_rules
 from app.lang.packs import load_registry
@@ -19,31 +20,41 @@ from app.providers.base import ProviderError
 from app.schemas import ENTRY_FIELDS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
 
 
+# Parsing is lenient (defaults), but the schema sent to the model marks every field as required
+# (serialization-mode schema with defaults required): with optional fields, constrained decoding
+# takes the shortest path and omits villages, names and evidence.
+_STRICT = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 class DraftField(BaseModel):
+    model_config = _STRICT
     value: str | int | None = None
     evidence: str = ""
     confidence: float = 0.0
 
 
 class DraftEntry(BaseModel):
+    model_config = _STRICT
     type: EntryType
-    person_name: DraftField | None = None
-    relation: DraftField | None = None
-    age_years: DraftField | None = None
-    vaccine: DraftField | None = None
-    count: DraftField | None = None
-    symptoms: DraftField | None = None
-    duration_days: DraftField | None = None
-    referred_to: DraftField | None = None
+    person_name: DraftField = PField(default_factory=DraftField)
+    relation: DraftField = PField(default_factory=DraftField)
+    age_years: DraftField = PField(default_factory=DraftField)
+    vaccine: DraftField = PField(default_factory=DraftField)
+    count: DraftField = PField(default_factory=DraftField)
+    symptoms: DraftField = PField(default_factory=DraftField)
+    duration_days: DraftField = PField(default_factory=DraftField)
+    referred_to: DraftField = PField(default_factory=DraftField)
 
 
 class ExtractionDraft(BaseModel):
-    village: DraftField | None = None
-    households_visited: DraftField | None = None
+    model_config = _STRICT
+    village: DraftField = PField(default_factory=DraftField)
+    households_visited: DraftField = PField(default_factory=DraftField)
     entries: list[DraftEntry] = []
 
 
 class DraftOp(BaseModel):
+    model_config = _STRICT
     op: Literal["set"] = "set"
     path: str
     value: str | int | None = None
@@ -51,6 +62,7 @@ class DraftOp(BaseModel):
 
 
 class TurnDraft(BaseModel):
+    model_config = _STRICT
     intent: Intent
     ops: list[DraftOp] = []
 
@@ -127,7 +139,7 @@ class OllamaExtractor:
         return ok
 
     async def _chat(self, system: str, user: str, schema: type[BaseModel]):
-        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(),
+        body = {"model": self.model, "stream": False, "think": False, "format": schema.model_json_schema(mode="serialization"),
                 "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         try:
             async with self._client(30.0) as c:

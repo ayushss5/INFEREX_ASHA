@@ -128,3 +128,14 @@ async def test_model_op_without_evidence_is_not_backfilled(hi):
     ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(reply)))
     r = await ex.interpret(v, "नहीं, घर तेरह थे।", {"kind": "confirm", "attempt": 0}, hi)
     assert r.ops[0].evidence is None
+
+
+async def test_schema_forces_every_field_to_be_decided(hi):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    schema = json.loads(seen[0].content)["format"]
+    assert set(schema["required"]) == {"village", "households_visited", "entries"}
+    field = schema["$defs"]["DraftField"]
+    assert set(field["required"]) == {"value", "evidence", "confidence"}
+    entry = schema["$defs"]["DraftEntry"]
+    assert set(entry["required"]) >= {"type", "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to"}
