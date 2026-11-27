@@ -27,6 +27,11 @@ UI_KEYS = [
     "status.confirmed", "status.needs_check", "status.missing", "save", "saved", "pending_sync",
     "sync_failed", "incentive_earned", "incentive_pending", "incentive_label", "incomplete_entries",
     "dont_know", "demo_data", "yes", "no", "retry",
+    "field.village", "field.households_visited", "field.person_name", "field.relation", "field.age_years",
+    "field.vaccine", "field.count", "field.symptoms", "field.duration_days", "field.referred_to",
+    "entry.sick_referral", "entry.vaccine_due", "entry.vaccine_given", "entry.home_visit",
+    "corrected_mark", "another_visit", "choose_clip", "listening", "processing", "change_language",
+    "today_register", "your_reply", "ok", "worker_name", "visit_saved_title", "speak", "stop",
 ]
 
 
