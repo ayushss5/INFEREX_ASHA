@@ -1,6 +1,6 @@
 # Bolo ASHA — बोलो आशा · বলো আশা
 
-**An ASHA worker records a household visit by speaking, in her own language.** Bolo ASHA turns what she says into a structured visit record. It asks one short spoken question at a time for anything missing or unclear, reads the record back for a yes or no, and saves it. It also shows an *illustrative* incentive estimate, and gives the ANM supervisor a desktop review with CSV export.
+**An ASHA worker records a household visit by speaking, in her own language.** Bolo ASHA turns what she says into a structured visit record. It asks one short question at a time for anything missing or unclear, reads the record back for a yes or no, and saves it. It also shows an *illustrative* incentive estimate, and gives the ANM supervisor a desktop review with CSV export.
 
 Hackathon prototype — Scaler × Wispr Flow, Round 2 (Healthcare access). One core flow, end to end.
 
@@ -12,51 +12,74 @@ Hackathon prototype — Scaler × Wispr Flow, Round 2 (Healthcare access). One c
 docker compose up --build
 ```
 
-Open **http://localhost:8080**. The ANM supervisor view is at **http://localhost:8080/supervisor**.
+Open **http://localhost:8080** for the ASHA worker app. The ANM supervisor view is at **http://localhost:8080/supervisor**.
 
-No API keys, no `.env` file and no model downloads are needed. The app starts in **scripted demo mode**. Requires Docker Compose v2.24 or later.
+No API keys, no `.env` file and no model downloads are needed. The app starts in **scripted demo mode** on local SQLite. Requires Docker Compose v2.24 or later.
 
 ## What works, and how
 
-| Capability | In the default demo | Optional live mode |
+| Capability | Default (no keys) | Live (optional, configured in `.env`) |
 |---|---|---|
-| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → Sarvam speech recognition *(interface ready, not enabled in this build)* |
-| Understanding | **Rule-based extraction** (deterministic, per-language rules) | Local open-weight LLM via Ollama (`OLLAMA_URL`) |
-| Speech out | Prerecorded clips where present; text is always on screen | Sarvam TTS *(interface ready, not enabled in this build)* |
-| Clarifying questions, read-back, yes/no, corrections | Real, in all modes | same |
-| Saving, offline queue, sync, incentives, supervisor CSV | Real, in all modes | same |
+| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → **AI4Bharat IndicConformer** sidecar (`asr/`), Hindi and Bengali |
+| Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama |
+| Storage | Local SQLite in a Docker volume | **Supabase / PostgreSQL** via `DATABASE_URL` |
+| Clarifying questions, read-back, yes/no, corrections, confirmation | Real, in all modes | same |
+| Offline queue and sync, incentives, supervisor review, CSV | Real, in all modes | same |
 
-The banner always says which mode is active (`DEMO MODE — scripted speech and rule-based extraction.`). If a live provider fails, that step falls back to the demo provider and the screen says so.
+The banner always shows which mode is active (`DEMO MODE — scripted speech and rule-based extraction.`). In live mode, each component shows its own status. If a live component fails, that step falls back to the demo component and the screen says so in the worker's language. If the database is unreachable at startup, the app keeps running on local SQLite and both screens say so; it never claims Supabase while on the fallback.
 
 ### The flow
 
 1. Choose a language. The choice persists, and English health words never switch it.
-2. Press **Bolo**, then describe the visit. In demo mode, tap a scripted sample line or type it; in live mode, speak. Example: *"आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा। दो बच्चों का measles का टीका बाकी है, नहीं, सिर्फ एक का।"*
+2. Press **Bolo**, then describe the visit. In demo mode, tap a scripted sample line or type it; with live speech, speak. Example: *"आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा। दो बच्चों का measles का टीका बाकी है, नहीं, सिर्फ एक का।"*
 3. The register fills in. The self-correction "two… no, only one" gives **1**, names are kept verbatim, and code-mixed terms (PHC, measles) are understood.
-4. Anything missing is asked for one question at a time (*"रमेश जी के बेटे की उम्र कितनी है?"*). After two unclear answers, a number pad or large choices appear, with a "don't know" option.
-5. The app reads the record back. "Yes" saves it. "No" or "yes, but…" asks what to change and patches only that field.
-6. Saved: the record stamp lands, the illustrative incentive ledger updates, and the record goes to the supervisor.
+4. Anything missing or unclear is asked for one question at a time (*"रमेश जी के बेटे की उम्र कितनी है?"*). After two unclear answers, a number pad or large choices appear, with a "don't know" option.
+5. The app reads the record back. "Yes" saves it. "No" or "yes, but…" asks what to change and patches only that field. Nothing is saved without a confirmation.
+6. Saved: the record stamp lands, the illustrative incentive ledger updates, and the record appears in the supervisor view.
+
+## Enabling the live components (optional)
+
+Copy `.env.example` to `.env` and set only what you need. `.env` is never committed.
+
+**Gemma 4 extraction.** Install [Ollama](https://ollama.com) **natively on the host** (Docker on macOS has no GPU access), then `ollama pull gemma4`. Set `OLLAMA_URL=http://host.docker.internal:11434` and `OLLAMA_MODEL=gemma4:latest`. The app loads the model when it first finds Ollama and keeps it loaded for 30 minutes.
+
+**AI4Bharat speech recognition.** See [`asr/README.md`](asr/README.md). You accept the model's terms on Hugging Face, put `HF_TOKEN` in `.env`, run the sidecar natively (about 2.4 GB download), and set `ASR_URL=http://host.docker.internal:8765`. The microphone then appears for Hindi and Bengali. English keeps scripted and typed input, because IndicConformer does not cover English.
+
+**Supabase.** See [`supabase/README.md`](supabase/README.md). Apply `supabase/migrations/20261127000000_init.sql`, then set `DATABASE_URL` to the project's Postgres connection string. Row-level security is enabled with no public policies, so the Supabase API keys cannot read the tables; only the server's own connection can.
+
+## What has been verified
+
+| Check | Result |
+|---|---|
+| `docker compose up --build` from a fresh clone, no `.env` | Healthy; main screen and supervisor load; 12 browser tests pass against the container; data survives a restart; no names in logs |
+| Gemma 4 live, from inside the container | Typed Hindi and Bengali visits: extraction, question, answer, read-back, confirmation and save, all through Gemma 4; the first visit after a cold start uses the model |
+| Extraction accuracy | Gemma 4: 0.927 field accuracy, 0 invented values confirmed, ~9 s per visit ([benchmark](benchmark/RESULTS.md)) |
+| PostgreSQL | 27 Postgres tests and the migration against Postgres 16 in Docker; RLS on all tables; anon/authenticated roles denied; container saves a visit and its entries; unreachable database → reported fallback |
+| AI4Bharat sidecar | 68 sidecar tests with the model replaced by a fake; the backend client works against a real sidecar process |
+| **Not yet verified** | Real IndicConformer transcription (needs a Hugging Face token); a real Supabase project (needs its connection string); native-speaker review of Hindi and Bengali wording |
 
 ## Languages
 
 | Language | Status |
 |---|---|
-| Hindi | Demo flow working end to end; copy awaiting native-speaker review |
-| Bengali | Demo flow working end to end; copy awaiting native-speaker review |
-| English | Demo flow working end to end |
+| Hindi | Demo flow working end to end; live Gemma 4 verified; copy awaiting native-speaker review |
+| Bengali | Demo flow working end to end; live Gemma 4 verified; copy awaiting native-speaker review |
+| English | Demo flow working end to end; live Gemma 4 verified; no live speech (not covered by IndicConformer) |
 | The other 20 scheduled languages | **Planned**: listed in the registry, not supported |
 
-Each language is a folder in `languages/<code>/`: UI strings, spoken prompts, yes/no and number vocabulary, rules, and test cases. The engine has no language-specific code. Adding a language means adding a pack and passing its tests. A pack is marked `verified` only after native-speaker review.
+Each language is a folder in `languages/<code>/`: UI strings, spoken prompts, yes/no and number vocabulary, rules, and test cases. The engine has no language-specific code. A pack is marked `verified` only after native-speaker review.
 
 ## How it is built
 
 ```
-Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLite
+Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLite (default) or Supabase / PostgreSQL
   conversation state, IndexedDB outbox      normalise → extract → validate → plan next question
-  WAV recorder (16 kHz), level-driven ring  providers: STT | extraction | TTS (demo + optional live)
+  WAV recorder (16 kHz), level-driven ring  providers: speech in | extraction | speech out (demo + live)
+                                                 │                  │
+                                    asr/ sidecar (host)     Ollama + Gemma 4 (host)
 ```
 
-- **The server never trusts a model blindly.** Every extracted field must quote evidence from the transcript. Names that were never said are removed. Low confidence, out-of-range values or contradictions mark a field "check this". Required fields never default.
+- **The server never trusts a model blindly.** Each extracted value must be supported by an exact quote from what the worker said. Names never said are removed, placeholders such as "N/A" count as not said, and low confidence, out-of-range numbers or contradictions mark a field "check this". Required fields never default.
 - **The next question is chosen by rules, not by the model**, and corrections are field-level patches with a visible history.
 - **Offline** means the app shell opens offline and confirmed visits queue in IndexedDB, then sync idempotently by UUID. Speech and understanding need the server; **no offline AI is claimed**.
 
@@ -65,59 +88,62 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 | Variable | Default | Purpose |
 |---|---|---|
 | `EXTRACTION_PROVIDER` | `auto` | `auto` uses Ollama if reachable, else rules · `rules` · `ollama` |
-| `OLLAMA_URL` | unset | e.g. `http://host.docker.internal:11434`. Run Ollama **natively on the host**: Docker on macOS has no GPU access |
-| `OLLAMA_MODEL` | `qwen3:8b` | Provisional default; `benchmark/` compares Qwen3-8B and Gemma 4 E4B, and has not been run on a model yet |
-| `SARVAM_API_KEY` | unset | Reserved for optional Sarvam speech. When used, audio is sent to Sarvam AI's servers |
-| `DATABASE_URL` | `sqlite:////data/bolo.db` | SQLite file (Docker volume `bolo-data`) |
-| `DEMO_SEED` | `true` | Seed clearly labelled synthetic workers and visits on first start |
-
-Copy `.env.example` to `.env` to set any of them.
+| `OLLAMA_URL` | unset | e.g. `http://host.docker.internal:11434` (Ollama runs natively on the host) |
+| `OLLAMA_MODEL` | `gemma4:latest` | Chosen by [benchmark](benchmark/RESULTS.md): Gemma 4 vs Qwen3-8B |
+| `ASR_URL` | unset | AI4Bharat sidecar, e.g. `http://host.docker.internal:8765` |
+| `ASR_TIMEOUT_S` | `45` | Speech recognition timeout (below the browser's 60 s limit) |
+| `HF_TOKEN` | unset | Read only by the `asr/` sidecar, to download the gated model |
+| `DATABASE_URL` | `sqlite:////data/bolo.db` | SQLite file (Docker volume `bolo-data`), or a Supabase/Postgres connection string |
+| `DEMO_SEED` | `true` | Seed clearly labelled synthetic visits on first start (the three demo workers always exist) |
+| `SARVAM_API_KEY` | unset | Not used in this build |
 
 ## Dependencies, costs, failure modes
 
 | Dependency | Licence / cost | If it fails |
 |---|---|---|
 | FastAPI, SQLAlchemy, Pydantic, httpx, uvicorn | MIT / BSD, free | — |
+| psycopg (PostgreSQL driver) | LGPL-3.0, used unmodified; free | — |
 | React, Vite, idb, Workbox | MIT, free | — |
 | Anek Devanagari / Bangla / Latin fonts | OFL-1.1, free, self-hosted | System fonts |
-| Ollama + Qwen3-8B or Gemma 4 E4B *(optional)* | Apache-2.0 weights; runs on the host, no per-request fee; ~6–7 GB RAM for an 8B model at 4-bit | 15 s timeout or error → rule-based extraction, with a visible notice |
-| Sarvam STT/TTS *(optional, not enabled here)* | Paid API with small free credit; external processing | Falls back to scripted speech; text always shown |
-| Render free plan *(hosted demo)* | Free; sleeps after 15 min idle, data resets on restart | Cold start ≈ 1 min; data re-seeds |
+| Gemma 4 via Ollama *(optional)* | Open weights; runs on the host, no per-request fee; ~4.2 GB memory | Timeout or error → rule-based extraction, with a visible notice |
+| AI4Bharat IndicConformer *(optional)* | MIT; ~2.4 GB, runs on the host's CPU; free Hugging Face account | Microphone hidden; scripted and typed input remain |
+| Supabase *(optional)* | Free tier available | Unreachable at startup → local SQLite fallback, shown on both screens; write errors → 503 and the visit stays queued |
+| Render free plan *(hosted demo)* | Free; sleeps after 15 min idle; data resets on restart | Cold start ≈ 1 min; data re-seeds |
 
-All licences are MIT-compatible. certifi (a transitive dependency) is MPL-2.0 and used unmodified. See `NOTICE`.
+See `NOTICE` for third-party licences.
 
 ## Privacy and safety
 
 - Demo data only. Every seeded record is `is_synthetic` and labelled "Demo data".
-- Logs carry record IDs, never transcripts or names. Speech URLs carry a hash, not text.
-- Uploaded audio is processed in memory and not stored.
+- Logs carry record IDs, never transcripts, names or database passwords. Speech URLs carry a hash, not text.
+- Uploaded audio is processed in memory and not stored. With the sidecar, audio goes to your own machine only.
 - No diagnosis fields. Symptoms and referrals are stored as the worker said them.
 - No regulatory compliance is claimed. This is a prototype.
-
-## Hosted demo
-
-`render.yaml` deploys the scripted demo only (rules, no Ollama, no keys). It does not depend on any laptop or GPU.
 
 ## Development
 
 ```bash
 # backend (Python 3.12)
 cd backend && uv venv .venv --python 3.12 && uv pip install -r requirements-dev.txt --python .venv/bin/python
-.venv/bin/pytest                                   # 141 tests
+.venv/bin/pytest                                   # Postgres tests skip unless TEST_DATABASE_URL is set
+scripts/test-postgres.sh                           # runs them against Postgres 16 in Docker
+# speech sidecar tests (no model download)
+cd asr && python -m pytest
 # frontend (Node 22+)
-cd frontend && npm ci && npm test                  # unit tests
-npx playwright install chromium && npx playwright test   # end-to-end: hi/bn/en flows, supervisor, offline, a11y
+cd frontend && npm ci && npm test
+npx playwright install chromium && npx playwright test   # Hindi/Bengali/English flows, supervisor, offline, accessibility
 # extraction benchmark
-backend/.venv/bin/python benchmark/run.py --provider rules
+backend/.venv/bin/python benchmark/run.py --provider rules --provider ollama:gemma4:latest
 ```
 
 ## Limitations
 
-- The demo's speech is scripted, and the rule-based extractor handles the scripted scenarios and close paraphrases only.
-- Live speech recognition and TTS are designed behind interfaces but not enabled in this build.
+- In the default demo, speech is scripted, and the rule-based extractor handles the scripted scenarios and close paraphrases only.
+- Real IndicConformer transcription and a real Supabase project have not been tested from this repository yet (see "What has been verified").
+- Visits saved while on the SQLite fallback stay on that server; they are not copied to Supabase later.
 - Hindi and Bengali wording still needs native-speaker review.
 - Supervisor access has no authentication (prototype).
 
 ## Licence
 
-MIT. See `LICENSE`. Fonts remain under OFL-1.1 (`NOTICE`).
+MIT. See `LICENSE`. Fonts remain under OFL-1.1, and third-party components keep their own licences (`NOTICE`).

@@ -7,4 +7,11 @@ Fonts (bundled via @fontsource-variable, SIL Open Font License 1.1):
 All demo names, villages and health records in this repository are synthetic.
 
 Python dependency certifi is licensed MPL-2.0 and is used unmodified.
+Python dependency psycopg / psycopg-binary (PostgreSQL driver) is licensed LGPL-3.0-only and is used unmodified,
+as an installed library; the binary wheel bundles libpq (PostgreSQL License) and OpenSSL (Apache-2.0).
 All other runtime dependencies are MIT, BSD, ISC or Apache-2.0 licensed.
+
+Optional components, not part of the Docker image:
+  - asr/ speech sidecar installs PyTorch and torchaudio (BSD-3-Clause), transformers and huggingface_hub (Apache-2.0)
+    and onnxruntime (MIT), and downloads AI4Bharat IndicConformer (MIT) from Hugging Face after the user accepts its terms.
+  - Gemma 4 model weights are downloaded by the user through Ollama and are subject to Google's Gemma licence terms.
