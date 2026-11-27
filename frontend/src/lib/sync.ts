@@ -9,7 +9,11 @@ let running: Promise<{ synced: number; failed: number; pending: number }> | null
 export function flush(put: Put = putVisit) {
   running ??= (async () => {
     let synced = 0, failed = 0, pending = 0;
-    for (const item of await outbox.list("PENDING_SYNC")) {
+    const tried = new Set<string>();
+    // keep going until nothing new is pending: visits saved while this flush runs are sent too
+    for (let batch = await outbox.list("PENDING_SYNC"); batch.some((i) => !tried.has(i.id)); batch = await outbox.list("PENDING_SYNC"))
+    for (const item of batch.filter((i) => !tried.has(i.id))) {
+      tried.add(item.id);
       try {
         await put(item.visit);
         await outbox.setState(item.id, "SYNCED");

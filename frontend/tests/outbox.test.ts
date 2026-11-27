@@ -61,3 +61,16 @@ test("synced records are not sent again", async () => {
   await flush(async (v) => { calls++; return { visit: v, created: false, is_complete: true }; });
   expect(calls).toBe(0);
 });
+
+test("a visit queued while a flush is running is still sent by that flush", async () => {
+  await outbox.put(visit("a"), "PENDING_SYNC");
+  const sent: string[] = [];
+  const r = await flush(async (v) => {
+    sent.push(v.id);
+    if (v.id === "a") await outbox.put(visit("b"), "PENDING_SYNC"); // saved mid-flush
+    return { visit: v, created: true, is_complete: true };
+  });
+  expect(sent.sort()).toEqual(["a", "b"]);
+  expect(r.synced).toBe(2);
+  expect((await outbox.get("b"))?.state).toBe("SYNCED");
+});
