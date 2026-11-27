@@ -128,3 +128,11 @@ def test_no_transcript_in_logs(client, caplog):
     caplog.set_level(logging.DEBUG)
     start(client, clip_id="visit_main")
     assert "रमेश" not in caplog.text and "रामपुर" not in caplog.text
+
+
+def test_malformed_expecting_is_rejected_not_500(client):
+    r = start(client, clip_id="visit_main").json()
+    bad = client.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "expecting": {"kind": "answer"}, "picker_value": 7})
+    assert bad.status_code == 422
+    bad = client.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "expecting": {"kind": "nonsense"}, "transcript": "हाँ"})
+    assert bad.status_code == 422

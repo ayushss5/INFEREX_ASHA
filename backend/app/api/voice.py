@@ -80,9 +80,16 @@ async def start_visit(body: StartBody, request: Request) -> dict:
             "provider": {"extraction": provider, "fell_back": fell_back}}
 
 
+def _check_expecting(expecting: dict) -> None:
+    kind = expecting.get("kind")
+    if kind not in {"answer", "confirm", "correction"} or (kind == "answer" and not expecting.get("path")):
+        raise HTTPException(status_code=422, detail="expecting must be answer (with path), confirm or correction")
+
+
 @router.post("/visit/turn")
 async def visit_turn(body: TurnBody, request: Request) -> dict:
     pack = _pack(body.lang)
+    _check_expecting(body.expecting)
     if body.visit.confirmed_at is not None:
         raise HTTPException(status_code=409, detail="visit already confirmed")
     now = datetime.now(timezone.utc)
