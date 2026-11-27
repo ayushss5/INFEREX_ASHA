@@ -152,6 +152,9 @@ def _canonicalise(visit: Visit, pack) -> Visit:
     return visit
 
 
+PROBE_TIMEOUT_S = 2.0
+PROBE_CACHE_OK_S = 30.0
+PROBE_CACHE_FAIL_S = 5.0
 KEEP_ALIVE = "30m"  # keep the model in memory between visits (Ollama's default unloads after 5 minutes)
 
 
@@ -169,10 +172,11 @@ class OllamaExtractor:
 
     async def available(self) -> bool:
         checked, ok = self._available
-        if time.monotonic() - checked < 30:
+        # success is cached for 30 s; a failure only for 5 s, so one network blip does not route visits to rules for long
+        if time.monotonic() - checked < (PROBE_CACHE_OK_S if ok else PROBE_CACHE_FAIL_S):
             return ok
         try:
-            async with self._client(1.0) as c:
+            async with self._client(PROBE_TIMEOUT_S) as c:
                 tags = (await c.get("/api/tags")).json()
             ok = any(m.get("name") == self.model or m.get("model") == self.model for m in tags.get("models", []))
         except Exception:

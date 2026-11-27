@@ -202,3 +202,26 @@ async def test_correction_paths_are_constrained_and_cleaned(hi):
     allowed = schema["$defs"]["DraftOp"]["properties"]["path"]["enum"]
     assert "households_visited" in allowed and f"entries/{v.entries[0].id}/age_years" in allowed
     assert all(not p.startswith("[") for p in allowed)
+
+
+async def test_a_failed_probe_is_retried_after_five_seconds_not_thirty(monkeypatch):
+    clock = {"t": 1000.0}
+    monkeypatch.setattr("app.providers.extract_ollama.time.monotonic", lambda: clock["t"])
+    state = {"up": False}
+
+    def handler(r):
+        if not state["up"]:
+            raise httpx.ConnectError("blip")
+        if r.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]})
+        return httpx.Response(200, json={})
+    ex, _ = make(handler)
+    assert await ex.available() is False
+    state["up"] = True
+    clock["t"] += 3
+    assert await ex.available() is False      # failure still cached briefly
+    clock["t"] += 3
+    assert await ex.available() is True       # re-probed after 5 s, not 30
+    state["up"] = False
+    clock["t"] += 20
+    assert await ex.available() is True       # success stays cached for 30 s
