@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     sarvam_api_key: str | None = None
     # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
     asr_url: str | None = None
-    asr_timeout_s: float = 60.0
+    asr_timeout_s: float = 45.0  # below the browser's 60 s limit so the fallback message reaches the worker
     # SQLite by default (no secrets needed). A postgres:// / postgresql:// URL (e.g. Supabase) switches to Postgres.
     database_url: str = "sqlite:////data/bolo.db"
     demo_seed: bool = True

@@ -68,7 +68,7 @@ export interface StepReply {
   provider: ProviderInfo;
 }
 
-export interface Capability { provider: string; live: boolean }
+export interface Capability { provider: string; live: boolean; languages?: string[] }
 export interface LanguageInfo { code: string; name_native: string; name_en: string; dir: "ltr" | "rtl"; status: "available" | "planned" }
 export interface Capabilities {
   mode: "demo" | "live" | "mixed";

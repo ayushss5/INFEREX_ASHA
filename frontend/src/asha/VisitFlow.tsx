@@ -70,6 +70,8 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
   }, [state.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = state.phase === "processing" || state.phase === "saving";
+  // live speech only where the speech service actually supports this language (e.g. not English for IndicConformer)
+  const liveMic = caps.stt.live && (caps.stt.languages ?? []).includes(pack.code) && !micError;
   const kind: TurnRequest["kind"] = state.visit ? "turn" : "start";
   const replyKey = !state.visit ? "start" : state.next?.kind ?? "start";
   const clips = (scenario?.replies[replyKey] ?? [])
@@ -151,7 +153,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
 
       {!["saved", "saving", "picker"].includes(state.phase) && (
         <div className="reply-area">
-          {caps.stt.live && !micError ? (
+          {liveMic ? (
             <BoloButton state={busy ? "processing" : mic} level={level} testId="mic"
               label={mic === "listening" ? t("stop") : t("speak")} onPress={() => void toggleMic()} />
           ) : (
