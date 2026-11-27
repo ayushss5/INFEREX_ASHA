@@ -136,7 +136,7 @@ async def test_schema_forces_every_field_to_be_decided(hi):
     schema = json.loads(seen[0].content)["format"]
     assert set(schema["required"]) == {"village", "households_visited", "entries"}
     field = schema["$defs"]["DraftField"]
-    assert set(field["required"]) == {"value", "evidence", "confidence"}
+    assert set(field["required"]) == {"value", "evidence", "confidence", "unknown"}
     entry = schema["$defs"]["DraftEntry"]
     assert set(entry["required"]) >= {"type", "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to"}
 
@@ -247,3 +247,15 @@ async def test_model_also_sees_number_words_as_digits(bn):
     user = json.loads(seen[0].content)["messages"][1]["content"]
     assert user.startswith("আজ সোনারপুরে নয়টা বাড়ি গেলাম।")      # the original report comes first, for evidence
     assert "9 বাড়ি" in user                                     # Gemma misread classifier numbers (নয়টা) as 1 without this
+
+
+async def test_model_can_mark_a_value_the_worker_said_she_does_not_know(hi):
+    draft = {"village": {"value": "रामपुर", "evidence": "रामपुर में", "confidence": 0.9},
+             "households_visited": {"value": 12, "evidence": "बारह घर", "confidence": 0.9},
+             "entries": [{"type": "sick_referral", "person_name": {"value": "रमेश जी", "evidence": "रमेश जी", "confidence": 0.9},
+                          "age_years": {"value": None, "unknown": True, "evidence": "उम्र मुझे नहीं पता", "confidence": 0.9}}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    v = await ex.extract("x", hi, "w")
+    assert v.entries[0].age_years.value is None and v.entries[0].age_years.source == "said_unknown"
+    schema = json.loads(seen[0].content)["format"]
+    assert "unknown" in schema["$defs"]["DraftField"]["required"]

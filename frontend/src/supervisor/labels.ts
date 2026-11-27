@@ -9,6 +9,7 @@ export const ENTRY_LABEL: Record<string, string> = {
 export const STATUS_LABEL: Record<string, string> = { confirmed: "Confirmed", needs_check: "Check", missing: "Missing" };
 export const SOURCE_LABEL: Record<string, string> = {
   extracted: "from speech", clarified: "answered a question", corrected: "corrected by worker", picker: "chosen on screen", seed: "seed data",
+  said_unknown: "worker said she does not know",
 };
 export const LANG_LABEL: Record<string, string> = { hi: "Hindi", bn: "Bengali", en: "English" };
 

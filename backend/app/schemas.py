@@ -7,7 +7,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field as PField
 
 FieldStatus = Literal["confirmed", "needs_check", "missing"]
-FieldSource = Literal["extracted", "clarified", "corrected", "picker", "seed"]
+FieldSource = Literal["extracted", "clarified", "corrected", "picker", "seed", "said_unknown"]
 EntryType = Literal["vaccine_due", "vaccine_given", "sick_referral", "home_visit"]
 Intent = Literal["confirm", "deny", "correct", "answer", "unclear", "dont_know"]
 

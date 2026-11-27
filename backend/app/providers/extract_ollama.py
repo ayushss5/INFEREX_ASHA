@@ -19,6 +19,7 @@ from app.lang.normalize import normalize
 from app.lang.packs import load_registry
 from app.lang.yesno import classify_short
 from app.providers.base import ProviderError
+from app.providers.registry import current_inference
 from app.schemas import ENTRY_FIELDS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
 
 
@@ -33,6 +34,7 @@ class DraftField(BaseModel):
     value: str | int | None = None
     evidence: str = ""
     confidence: float = 0.0
+    unknown: bool = False   # she explicitly said she does not know this value
 
 
 class DraftEntry(BaseModel):
@@ -79,6 +81,10 @@ Rules:
 - "evidence" must be an exact quote from the report that supports the value.
 - If the worker corrects herself ("two... no, only one"), use the LAST value she said.
 - Anything she did not say: value null, evidence "" (never "N/A" or "unknown"). Do not guess ages, counts or places.
+- If she explicitly says she does not know a value ("पता नहीं", "জানি না", "I don't know"): value null, unknown true,
+  evidence = her exact words. Otherwise unknown is false.
+- If she gives two different numbers for one thing without correcting herself ("दस-बारह", "seven or eight"), do not
+  pick one: give the value you think most likely, quote both numbers as evidence, confidence below 0.5.
 - relation is one of: son, daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
 - Facility names: PHC, CHC, or as spoken. Vaccines in lowercase English (measles, polio, bcg, dpt).
 - symptoms: as the worker said them. Never add a diagnosis.
@@ -109,6 +115,8 @@ PLACEHOLDERS = {"", "n/a", "na", "none", "null", "unknown", "not mentioned", "no
 
 def _to_field(d: DraftField | None) -> Field:
     if d is None or d.value is None or (isinstance(d.value, str) and d.value.strip().casefold() in PLACEHOLDERS):
+        if d is not None and d.unknown and d.evidence:
+            return Field(evidence=d.evidence, source="said_unknown")   # checked against her words by validate_visit
         return Field()
     return Field(value=d.value, evidence=d.evidence, confidence=d.confidence, source="extracted")
 
@@ -228,10 +236,27 @@ class OllamaExtractor:
                 "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         try:
             # generous transport limit; the app's policy timeout is GEMMA_TIMEOUT_S, applied by the provider registry
+            rec = current_inference.get()
             async with self._client(180.0) as c:
                 res = await c.post("/api/chat", json=body)
+            if rec:
+                rec.reached_ollama = True
             res.raise_for_status()
-            return schema.model_validate(json.loads(res.json()["message"]["content"]))
+            data = res.json()
+            content = data["message"]["content"]
+            if rec:
+                rec.inference_completed = True
+                rec.model_duration_ms = int(data["total_duration"] / 1_000_000) if data.get("total_duration") else None
+            try:
+                parsed = schema.model_validate(json.loads(content))
+            except (ValueError, ValidationError):
+                if rec:
+                    rec.schema_validation = "invalid"
+                raise
+            if rec:
+                rec.schema_validation = "ok"
+                rec.engine = "gemma" if self.model.startswith("gemma") else "ollama-model"
+            return parsed
         except (httpx.HTTPError, KeyError, ValueError, ValidationError) as exc:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
@@ -245,6 +270,8 @@ class OllamaExtractor:
 
     async def interpret(self, visit: Visit, utterance: str, expecting: dict, pack) -> TurnResult:
         if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
+            if rec := current_inference.get():
+                rec.engine = "deterministic-yes-no"   # decided locally; Gemma is not called and not credited
             return interpret_turn_rules(visit, utterance, expecting, pack)
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
         draft = await self._chat(system, _with_digits(utterance, pack), TurnDraft, json_schema=_turn_schema(visit))

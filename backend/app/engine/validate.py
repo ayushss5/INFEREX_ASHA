@@ -10,7 +10,14 @@ from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, RANGES, REQUIRED, Entry, F
 
 
 def _declared_unknown(field: Field) -> bool:
-    return field.value is None and field.source == "picker"
+    """The worker said she does not know (in her description, or with the "don't know" choice). Kept as unknown."""
+    return field.value is None and field.source in ("picker", "said_unknown")
+
+
+def _unknown_is_said(field: Field, said: str, pack) -> bool:
+    """A model may only mark a value as unknown if the quoted words are hers and contain a "don't know" phrase."""
+    ev = field.evidence or ""
+    return bool(ev) and contains(said, ev, pack) and any(contains(ev, p, pack) for p in pack.lexicon.dont_know)
 
 
 def _coerce_numeric(field: Field, pack) -> None:
@@ -22,8 +29,9 @@ def _value_supported(name: str, field: Field, pack) -> bool:
     """The value itself must be what the evidence says, not merely accompanied by some quote."""
     evidence = field.evidence or ""
     if name in NUMERIC_FIELDS:
-        said = apply_self_corrections(normalize(evidence, pack), pack).split()
-        return str(field.value) in said
+        # after self-corrections, the quote must contain exactly this one number: "दस-बारह घर" (10-12) is ambiguous
+        numbers = {t for t in apply_self_corrections(normalize(evidence, pack), pack).split() if t.isdigit()}
+        return numbers == {str(field.value)}
     if name == "relation":
         forms = [k for k, v in pack.lexicon.relations.items() if v == field.value] + [str(field.value)]
         return any(contains(evidence, form, pack) for form in forms)
@@ -35,6 +43,8 @@ def _status(name: str, field: Field, said: str, pack) -> Field:
     if name in NUMERIC_FIELDS:
         _coerce_numeric(field, pack)
     if field.value is None:
+        if field.source == "said_unknown" and not _unknown_is_said(field, said, pack):
+            field.source = "extracted"   # unsupported "unknown" claim: ask her instead
         field.status = "missing"
         return field
     if name == "person_name" and field.source != "picker" and not contains(said, str(field.value), pack):

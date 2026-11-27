@@ -1,5 +1,6 @@
 """Stateless voice API: the client sends the visit and what it was expecting; the server returns the next step."""
 
+import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,10 +17,11 @@ from app.lang.packs import list_demo_languages, load_pack, load_registry
 from app.providers.base import NoClip, ProviderError
 from app.providers.stt_indicconformer import InvalidAudio, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
-from app.schemas import Next, PatchOp, Visit
+from app.schemas import ENTRY_FIELDS, REQUIRED, Next, PatchOp, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
+inference_log = logging.getLogger("bolo.inference")
 SOURCE_FOR_INTENT = {"answer": "clarified", "correct": "corrected", "dont_know": "picker"}
 STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the visit or pick a demo clip"
 STT_NO_LANGUAGE = "live speech recognition does not support this language"
@@ -86,13 +88,31 @@ def _with_audio(request: Request, nxt: Next, lang: str) -> Next:
 async def start_visit(body: StartBody, request: Request) -> dict:
     pack = _pack(body.lang)
     text, source = _utterance(request, body, pack)
-    visit, provider, fell_back = await _providers(request).call_extraction("extract", text, pack, body.worker_id)
+    visit, rec = await _providers(request).call_extraction("extract", text, pack, body.worker_id)
     visit.worker_id, visit.language, visit.transcript = body.worker_id, body.lang, [text]
     visit = validate_visit(visit, pack)
     nxt = _with_audio(request, plan_next(visit, pack, None, None), body.lang)
-    log.info("visit %s started (%s, %s)", visit.id, source, provider)
-    return {"visit": visit, "next": nxt, "transcript": text, "source": source,
-            "provider": {"extraction": provider, "fell_back": fell_back}}
+    log.info("visit %s started (%s, %s)", visit.id, source, rec.provider_label)
+    return {"visit": visit, "next": nxt, "transcript": text, "source": source, "inference": _finish(rec, visit, body.lang),
+            "provider": {"extraction": rec.provider_label, "fell_back": rec.fallback}}
+
+
+def _field_counts(visit: Visit) -> dict:
+    """Outcome of the application's own validation: required fields plus any field that holds a value."""
+    counts = {"confirmed": 0, "needs_check": 0, "missing": 0}
+    fields = [visit.village, visit.households_visited]
+    for e in visit.entries:
+        fields += [getattr(e, f) for f in REQUIRED[e.type]]
+        fields += [getattr(e, f) for f in ENTRY_FIELDS if f not in REQUIRED[e.type] and getattr(e, f).value is not None]
+    for f in fields:
+        counts[f.status] += 1
+    return counts
+
+
+def _finish(rec, visit: Visit, lang: str) -> dict:
+    rec.lang, rec.fields = lang, _field_counts(visit)
+    inference_log.info("inference %s", json.dumps(rec.as_dict()))   # ids, engine and counts only: never patient text
+    return rec.as_dict()
 
 
 def _check_expecting(expecting: dict) -> None:
@@ -109,7 +129,7 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
         raise HTTPException(status_code=409, detail="visit already confirmed")
     now = datetime.now(timezone.utc)
     visit = body.visit.model_copy(deep=True)
-    provider, fell_back, text, source = "picker", False, None, "picker"
+    provider, fell_back, text, source, rec = "picker", False, None, "picker", None
     if body.expecting.get("kind") == "answer" and (body.picker_value is not None or body.dont_know):
         intent = "dont_know" if body.dont_know else "answer"
         ops = [PatchOp(op="set", path=body.expecting["path"], value=None if body.dont_know else body.picker_value)]
@@ -117,8 +137,9 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
     else:
         text, source = _utterance(request, body, pack)
         visit.transcript.append(text)
-        result, provider, fell_back = await _providers(request).call_extraction("interpret", visit, text, body.expecting, pack)
+        result, rec = await _providers(request).call_extraction("interpret", visit, text, body.expecting, pack)
         intent, ops = result.intent, result.ops
+        provider, fell_back = rec.provider_label, rec.fallback
         source_for_patch = SOURCE_FOR_INTENT.get(intent, "corrected")
     try:
         if ops:
@@ -129,6 +150,7 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
     nxt = _with_audio(request, plan_next(visit, pack, body.expecting, intent), body.lang)
     log.info("visit %s turn intent=%s (%s, %s)", visit.id, intent, source, provider)
     return {"visit": visit, "intent": intent, "next": nxt, "transcript": text, "source": source,
+            "inference": _finish(rec, visit, body.lang) if rec else None,
             "provider": {"extraction": provider, "fell_back": fell_back}}
 
 

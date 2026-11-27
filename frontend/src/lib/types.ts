@@ -1,6 +1,6 @@
 // Mirrors backend/app/schemas.py — snake_case keys over the wire.
 export type FieldStatus = "confirmed" | "needs_check" | "missing";
-export type FieldSource = "extracted" | "clarified" | "corrected" | "picker" | "seed";
+export type FieldSource = "extracted" | "clarified" | "corrected" | "picker" | "seed" | "said_unknown";
 export type EntryType = "vaccine_due" | "vaccine_given" | "sick_referral" | "home_visit";
 export type Intent = "confirm" | "deny" | "correct" | "answer" | "unclear" | "dont_know";
 

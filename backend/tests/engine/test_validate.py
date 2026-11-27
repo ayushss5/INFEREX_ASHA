@@ -102,3 +102,31 @@ def test_number_must_be_said_in_evidence(hi):
 def test_relation_canonical_matches_surface_form(hi):
     assert validate_visit(visit([sick(relation=f("son", "बेटे"))]), hi).entries[0].relation.status == "confirmed"
     assert validate_visit(visit([sick(relation=f("daughter", "बेटे"))]), hi).entries[0].relation.status == "needs_check"
+
+
+def test_two_different_numbers_in_the_evidence_are_ambiguous(hi):
+    v = visit(households_visited=f(10, "दस-बारह घर"), transcript=["आज रामपुर में दस-बारह घर गई।"])
+    assert validate_visit(v, hi).households_visited.status == "needs_check"
+    age = sick(age_years=f(7, "शायद सात या आठ साल", None, "clarified"))
+    v = validate_visit(visit([age], transcript=[TRANSCRIPT, "शायद सात या आठ साल"]), hi)
+    assert v.entries[0].age_years.status == "needs_check"
+
+
+def test_a_self_correction_is_not_ambiguous(hi):
+    v = visit(households_visited=f(11, "दस घर, नहीं, ग्यारह घर"), transcript=["आज रामपुर में दस घर, नहीं, ग्यारह घर गई।"])
+    assert validate_visit(v, hi).households_visited.status == "confirmed"
+
+
+def test_worker_saying_she_does_not_know_is_kept_as_unknown(hi):
+    said = TRANSCRIPT + " बेटे की उम्र मुझे नहीं पता।"
+    e = sick(age_years=Field(value=None, evidence="उम्र मुझे नहीं पता", source="said_unknown"))
+    v = validate_visit(visit([e], transcript=[said]), hi)
+    assert v.entries[0].age_years.status == "missing" and v.entries[0].age_years.source == "said_unknown"
+    assert missing_or_uncertain(v) == [] and not is_complete(v)
+
+
+def test_unknown_claim_without_a_dont_know_phrase_is_still_asked(hi):
+    e = sick(age_years=Field(value=None, evidence="बुखार है", source="said_unknown"))
+    v = validate_visit(visit([e]), hi)
+    assert v.entries[0].age_years.source == "extracted"
+    assert missing_or_uncertain(v) == [f"entries/{e.id}/age_years"]
