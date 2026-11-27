@@ -87,7 +87,7 @@ Entry types: vaccine_due (children still due a vaccine: vaccine, count), vaccine
 sick_referral (person_name, relation, age_years, symptoms, duration_days, referred_to), home_visit."""
 
 TURN_RULES = """You update an ASHA visit record from the worker's latest reply, in {language}.
-Current record (paths in brackets):
+Current record (field path = current value):
 {record}
 The app was expecting: {expecting}.
 Return intent and the field changes she asked for:
@@ -114,13 +114,24 @@ def _to_field(d: DraftField | None) -> Field:
 
 
 def _record_summary(visit: Visit) -> str:
-    lines = [f"[village] = {visit.village.value}", f"[households_visited] = {visit.households_visited.value}"]
+    lines = [f"- village = {visit.village.value}", f"- households_visited = {visit.households_visited.value}"]
     for e in visit.entries:
         for f in ENTRY_FIELDS:
             val = getattr(e, f).value
             if val is not None or f in ("age_years", "person_name"):
-                lines.append(f"[entries/{e.id}/{f}] ({e.type}) = {val}")
+                lines.append(f"- entries/{e.id}/{f} ({e.type}) = {val}")
     return "\n".join(lines)
+
+
+def _valid_paths(visit: Visit) -> list[str]:
+    return ["village", "households_visited"] + [f"entries/{e.id}/{f}" for e in visit.entries for f in ENTRY_FIELDS]
+
+
+def _turn_schema(visit: Visit) -> dict:
+    """The turn schema, with op paths limited to this visit's real fields (Gemma once copied display brackets)."""
+    schema = TurnDraft.model_json_schema(mode="serialization")
+    schema["$defs"]["DraftOp"]["properties"]["path"] = {"title": "Path", "type": "string", "enum": _valid_paths(visit)}
+    return schema
 
 
 CANONICAL_FIELDS = {"referred_to", "vaccine", "symptoms"}
@@ -198,11 +209,13 @@ class OllamaExtractor:
         except Exception:
             pass  # best effort: a cold first request still falls back to rules with a visible notice
 
-    async def _chat(self, system: str, user: str, schema: type[BaseModel]):
-        body = {"model": self.model, "stream": False, "think": False, "keep_alive": self.keep_alive, "format": schema.model_json_schema(mode="serialization"),
+    async def _chat(self, system: str, user: str, schema: type[BaseModel], json_schema: dict | None = None):
+        body = {"model": self.model, "stream": False, "think": False, "keep_alive": self.keep_alive,
+                "format": json_schema or schema.model_json_schema(mode="serialization"),
                 "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         try:
-            async with self._client(30.0) as c:
+            # generous transport limit; the app's policy timeout is GEMMA_TIMEOUT_S, applied by the provider registry
+            async with self._client(180.0) as c:
                 res = await c.post("/api/chat", json=body)
             res.raise_for_status()
             return schema.model_validate(json.loads(res.json()["message"]["content"]))
@@ -221,6 +234,6 @@ class OllamaExtractor:
         if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
             return interpret_turn_rules(visit, utterance, expecting, pack)
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
-        draft = await self._chat(system, utterance, TurnDraft)
-        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path, value=o.value, evidence=o.evidence or None)
-                                                    for o in draft.ops])
+        draft = await self._chat(system, utterance, TurnDraft, json_schema=_turn_schema(visit))
+        return TurnResult(intent=draft.intent, ops=[PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value,
+                                                            evidence=o.evidence or None) for o in draft.ops])

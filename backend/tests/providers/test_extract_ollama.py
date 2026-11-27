@@ -189,3 +189,16 @@ async def test_first_successful_probe_warms_the_model_once():
     warms = [r for r in seen if r.url.path == "/api/generate"]
     assert len(warms) == 1
     assert json.loads(warms[0].content) == {"model": "qwen3:8b", "keep_alive": "30m"}
+
+
+async def test_correction_paths_are_constrained_and_cleaned(hi):
+    from app.engine.rules import extract_rules
+    v = extract_rules(hi.scenario.step("visit_main").transcript, hi)
+    reply = {"intent": "correct", "ops": [{"op": "set", "path": "[households_visited]", "value": 9, "evidence": "घर नौ थे"}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(reply)))
+    r = await ex.interpret(v, "नहीं, घर नौ थे", {"kind": "confirm", "attempt": 0}, hi)
+    assert [(o.path, o.value) for o in r.ops] == [("households_visited", 9)]      # real Gemma output had brackets
+    schema = json.loads(seen[0].content)["format"]
+    allowed = schema["$defs"]["DraftOp"]["properties"]["path"]["enum"]
+    assert "households_visited" in allowed and f"entries/{v.entries[0].id}/age_years" in allowed
+    assert all(not p.startswith("[") for p in allowed)
