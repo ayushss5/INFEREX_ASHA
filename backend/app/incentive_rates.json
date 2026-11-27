@@ -1,0 +1,6 @@
+{
+  "label": "Illustrative sample rates — not official NHM/government rates",
+  "per_entry": {"vaccine_given": 100, "sick_referral": 50, "home_visit": 0},
+  "pending_per_entry": {"vaccine_due": 100},
+  "multiply_by_count": ["vaccine_given", "vaccine_due"]
+}
