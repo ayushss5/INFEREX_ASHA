@@ -14,21 +14,32 @@ def _val(field) -> object:
     return None if v in ("", None) else v
 
 
+def _confirmed(field) -> bool:
+    """A value nothing has checked (raw model output) counts as accepted; validated values carry a status."""
+    return not isinstance(field, dict) or field.get("status", "confirmed") == "confirmed"
+
+
 def _same(a, b) -> bool:
     return str(a).casefold().strip() == str(b).casefold().strip()
 
 
 def score(expected: dict, actual: dict | None) -> dict:
-    out = {"json_valid": actual is not None, "fields_expected": 0, "fields_correct": 0, "hallucinated": 0, "wrong": 0}
+    out = {"json_valid": actual is not None, "fields_expected": 0, "fields_correct": 0, "hallucinated": 0,
+           "hallucinated_confirmed": 0, "wrong": 0}
     actual = actual or {"entries": []}
 
-    def check(exp, got):
+    def hallucinated(field):
+        out["hallucinated"] += 1
+        out["hallucinated_confirmed"] += _confirmed(field)
+
+    def check(exp, field):
+        got = _val(field)
         out["fields_expected"] += 1
         if exp is None:
             if got is None:
                 out["fields_correct"] += 1
             else:
-                out["hallucinated"] += 1
+                hallucinated(field)
         elif got is not None:
             if _same(exp, got):
                 out["fields_correct"] += 1
@@ -36,7 +47,7 @@ def score(expected: dict, actual: dict | None) -> dict:
                 out["wrong"] += 1
 
     for name in ("village", "households_visited"):
-        check(expected.get(name), _val(actual.get(name, {})))
+        check(expected.get(name), actual.get(name, {}))
 
     remaining = list(actual.get("entries", []))
     for exp_entry in expected.get("entries", []):
@@ -46,11 +57,13 @@ def score(expected: dict, actual: dict | None) -> dict:
             continue
         remaining.remove(match)
         for f in ENTRY_FIELDS:
-            got = _val(match.get(f, {}))
+            field = match.get(f, {})
             if f in exp_entry:
-                check(exp_entry[f], got)
-            elif got is not None:
-                out["hallucinated"] += 1
+                check(exp_entry[f], field)
+            elif _val(field) is not None:
+                hallucinated(field)
     for extra in remaining:
-        out["hallucinated"] += sum(_val(extra.get(f, {})) is not None for f in ENTRY_FIELDS)
+        for f in ENTRY_FIELDS:
+            if _val(extra.get(f, {})) is not None:
+                hallucinated(extra[f])
     return out

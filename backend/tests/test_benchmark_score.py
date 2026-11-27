@@ -15,7 +15,7 @@ def visit(village="रामपुर", households=12, entries=None):
 
 def test_perfect():
     s = score(EXPECTED, visit())
-    assert s == {"json_valid": True, "fields_expected": 4, "fields_correct": 4, "hallucinated": 0, "wrong": 0}
+    assert s == {"json_valid": True, "fields_expected": 4, "fields_correct": 4, "hallucinated": 0, "hallucinated_confirmed": 0, "wrong": 0}
 
 
 def test_wrong_count_from_ignored_self_correction():
@@ -36,3 +36,12 @@ def test_missing_field_left_empty_is_correct():
 
 def test_invalid_output():
     assert score(EXPECTED, None)["json_valid"] is False
+
+
+def test_flagged_hallucination_is_not_counted_as_confirmed():
+    exp = {"village": None, "households_visited": 5, "entries": []}
+    flagged = {"village": {"value": "गढ़ी", "status": "needs_check"}, "households_visited": {"value": 5, "status": "confirmed"}, "entries": []}
+    s = score(exp, flagged)
+    assert s["hallucinated"] == 1 and s["hallucinated_confirmed"] == 0
+    raw = {"village": {"value": "गढ़ी"}, "households_visited": {"value": 5}, "entries": []}  # no status = nothing checked it
+    assert score(exp, raw)["hallucinated_confirmed"] == 1

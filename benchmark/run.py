@@ -53,13 +53,14 @@ async def run(provider_spec: str, url: str, langs: list[str]) -> dict:
             peak = max(peak, ollama_rss_mb() or 0.0)
             rows.append({"case": case.id, "kind": case.kind, **s, "raw_hallucinated": raw_score["hallucinated"], "seconds": round(latencies[-1], 2)})
             print(f"  {case.id:18} {s['fields_correct']}/{s['fields_expected']} correct, {s['wrong']} wrong, "
-                  f"{s['hallucinated']} halluc. (raw {raw_score['hallucinated']}), {latencies[-1]:.1f}s", flush=True)
+                  f"{s['hallucinated']} halluc. ({s['hallucinated_confirmed']} confirmed; raw {raw_score['hallucinated']}), {latencies[-1]:.1f}s", flush=True)
     total = lambda k: sum(r[k] for r in rows)  # noqa: E731
     return {
         "provider": provider_spec, "cases": rows,
         "summary": {"json_valid": f"{sum(r['json_valid'] for r in rows)}/{len(rows)}",
                     "accuracy": round(total("fields_correct") / max(1, total("fields_expected")), 3),
                     "wrong": total("wrong"), "hallucinated_after_validation": total("hallucinated"),
+                    "hallucinated_confirmed": total("hallucinated_confirmed"),
                     "hallucinated_raw": total("raw_hallucinated"),
                     "latency_p50_s": round(statistics.median(latencies), 2),
                     "latency_p95_s": round(sorted(latencies)[max(0, int(len(latencies) * 0.95) - 1)], 2),

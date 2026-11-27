@@ -73,7 +73,7 @@ Rules:
 - Copy people's names and village names exactly as spoken. Never translate or invent a name.
 - "evidence" must be an exact quote from the report that supports the value.
 - If the worker corrects herself ("two... no, only one"), use the LAST value she said.
-- Leave out anything she did not say. Do not guess ages, counts or places.
+- Anything she did not say: value null, evidence "" (never "N/A" or "unknown"). Do not guess ages, counts or places.
 - relation is one of: son, daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
 - Facility names: PHC, CHC, or as spoken. Vaccines in lowercase English (measles, polio, bcg, dpt).
 - symptoms: as the worker said them. Never add a diagnosis.
@@ -98,8 +98,12 @@ def _language_name(code: str) -> str:
     return next((lang.name_en for lang in load_registry() if lang.code == code), code)
 
 
+# small models often write a placeholder instead of null; none of these is something the worker said
+PLACEHOLDERS = {"", "n/a", "na", "none", "null", "unknown", "not mentioned", "not specified", "-", "?"}
+
+
 def _to_field(d: DraftField | None) -> Field:
-    if d is None or d.value in (None, ""):
+    if d is None or d.value is None or (isinstance(d.value, str) and d.value.strip().casefold() in PLACEHOLDERS):
         return Field()
     return Field(value=d.value, evidence=d.evidence, confidence=d.confidence, source="extracted")
 

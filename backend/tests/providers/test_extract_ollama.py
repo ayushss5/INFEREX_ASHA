@@ -139,3 +139,16 @@ async def test_schema_forces_every_field_to_be_decided(hi):
     assert set(field["required"]) == {"value", "evidence", "confidence"}
     entry = schema["$defs"]["DraftEntry"]
     assert set(entry["required"]) >= {"type", "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to"}
+
+
+async def test_placeholder_values_are_treated_as_not_said(hi):
+    draft = {"village": {"value": "N/A", "evidence": "N/A", "confidence": 1.0},
+             "households_visited": {"value": "unknown", "evidence": "", "confidence": 1.0},
+             "entries": [{"type": "vaccine_due", "vaccine": {"value": "measles", "evidence": "खसरे का टीका", "confidence": 1},
+                          "relation": {"value": "n/a", "evidence": "n/a", "confidence": 1}, "symptoms": {"value": "-", "evidence": "", "confidence": 1}}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    v = await ex.extract("आज दो बच्चों का खसरे का टीका बाकी है।", hi, "w")
+    assert v.village.value is None and v.households_visited.value is None
+    assert v.entries[0].relation.value is None and v.entries[0].symptoms.value is None
+    assert v.entries[0].vaccine.value == "measles"
+    assert "null" in json.loads(seen[0].content)["messages"][0]["content"]
