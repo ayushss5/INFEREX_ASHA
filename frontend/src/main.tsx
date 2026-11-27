@@ -6,6 +6,7 @@ import "@fontsource-variable/anek-latin/standard.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/register.css";
+import "./styles/supervisor.css";
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(

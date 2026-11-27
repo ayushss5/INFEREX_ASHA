@@ -23,3 +23,11 @@ for (const vp of [{ width: 360, height: 740 }, { width: 412, height: 915 }]) {
     if (overflow) throw new Error("horizontal scroll at " + vp.width);
   });
 }
+
+test("supervisor screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 860 });
+  await page.goto("/supervisor");
+  await page.locator(".sv-open").first().click();
+  await page.waitForSelector('[data-testid="visit-detail"]');
+  await page.screenshot({ path: `${out}/supervisor-1366.png` });
+});

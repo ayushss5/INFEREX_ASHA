@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ viewport: { width: 1366, height: 860 }, isMobile: false, hasTouch: false });
+
+async function recordCorrectedVisit(request: import("@playwright/test").APIRequestContext) {
+  const body = (b: object) => ({ data: { lang: "hi", worker_id: "demo-asha-2", ...b } });
+  let r = await (await request.post("/api/visit/start", body({ clip_id: "visit_main" }))).json();
+  r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: { kind: "answer", path: r.next.path, attempt: 0 }, clip_id: "answer_age" }))).json();
+  r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: { kind: "confirm", attempt: 0 }, clip_id: "correct_households" }))).json();
+  const visit = { ...r.visit, confirmed_at: new Date().toISOString() };
+  await request.put(`/api/visits/${visit.id}`, { data: visit });
+}
+
+test("supervisor filters, opens a corrected visit and exports CSV", async ({ page }) => {
+  await recordCorrectedVisit(page.request);
+  await page.goto("/supervisor");
+  await expect(page.getByText("All records here are synthetic demo data.", { exact: false })).toBeVisible();
+
+  await page.locator('[data-worker="demo-asha-1"]').click();
+  const rows = page.locator('[data-testid="visit-table"] tbody tr');
+  await expect(rows.first()).toBeVisible();
+  for (const name of await rows.locator("td:nth-child(2)").allInnerTexts()) expect(name).toBe("Sunita (Demo)");
+
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const before = await rows.count();
+  await page.getByTestId("date-from").fill(weekAgo);
+  await expect.poll(() => rows.count()).toBeLessThan(before);
+
+  await page.getByRole("button", { name: "All workers" }).click();
+  await page.getByTestId("date-from").fill("");
+  await page.getByText("Needs attention", { exact: true }).first().click();
+  await expect(page.locator('[data-testid="visit-table"] tbody tr[data-complete="true"]')).toHaveCount(0);
+  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+
+  await page.getByText("All", { exact: true }).click();
+  await page.locator('[data-worker="demo-asha-2"]').click();
+  await page.locator(".sv-open").first().click();
+  await expect(page.getByTestId("history")).toContainText("Houses visited: 12 → 13");
+
+  const csv = await (await page.request.get(await page.getByTestId("export").getAttribute("href") ?? "")).text();
+  expect(csv.split(/\r?\n/)[0].replace("﻿", "")).toBe(
+    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,is_synthetic");
+});
