@@ -57,3 +57,9 @@ def test_en_dialogue(visit, en):
     assert [(o.path, o.value) for o in r.ops] == [("households_visited", 13)]
     r = interpret_turn_rules(v, "Yes, but the age is eight.", {"kind": "confirm", "attempt": 0}, en)
     assert r.intent == "correct" and r.ops[0].value == 8
+
+
+def test_en_turn_self_correction(visit, en):
+    path = f"entries/{visit.entries[0].id}/age_years"
+    assert interpret_turn_rules(visit, "he is 5 no actually 6", {"kind": "answer", "path": path, "attempt": 0}, en).ops[0].value == 6
+    assert interpret_turn_rules(visit, "houses 10, no, 11", {"kind": "confirm", "attempt": 0}, en).ops[0].value == 11

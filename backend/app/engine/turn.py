@@ -1,5 +1,6 @@
 """Rule-based interpretation of a reply to a question, a read-back, or a request for corrections."""
 
+from app.engine.rules import apply_self_corrections
 from app.lang.normalize import normalize
 from app.lang.yesno import classify_short
 from app.schemas import NUMERIC_FIELDS, REQUIRED, PatchOp, TurnResult, Visit
@@ -9,8 +10,13 @@ def _field_name(path: str) -> str:
     return path.split("/")[-1]
 
 
+def _corrected(utterance: str, pack) -> str:
+    """Latest self-correction wins inside replies too: "5, no, 6" → "6"."""
+    return apply_self_corrections(normalize(utterance, pack), pack)
+
+
 def _answer_value(field: str, utterance: str, pack):
-    norm = normalize(utterance, pack)
+    norm = _corrected(utterance, pack)
     tokens = norm.split()
     if field in NUMERIC_FIELDS:
         digits = [t for t in tokens if t.isdigit()]
@@ -31,7 +37,7 @@ def _target_path(visit: Visit, field: str) -> str | None:
 
 
 def parse_correction(visit: Visit, utterance: str, pack) -> list[PatchOp]:
-    tokens = normalize(utterance, pack).split()
+    tokens = _corrected(utterance, pack).split()
     keywords = {normalize(k, pack): f for k, f in pack.lexicon.field_keywords.items()}
     numbers = [i for i, t in enumerate(tokens) if t.isdigit()]
     ops: dict[str, PatchOp] = {}

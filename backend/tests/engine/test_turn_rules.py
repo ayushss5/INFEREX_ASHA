@@ -66,3 +66,16 @@ def test_single_word_answers(visit, hi):
     name_path = f"entries/{visit.entries[0].id}/person_name"
     r = interpret_turn_rules(visit, "रमेश", {"kind": "answer", "path": name_path, "attempt": 0}, hi)
     assert r.intent == "answer" and r.ops[0].value == "रमेश"
+
+
+@pytest.mark.parametrize("utterance,expected", [("पांच साल, नहीं, छह साल", 6), ("5, नहीं, 6", 6)])
+def test_answer_self_correction_latest_wins(visit, hi, utterance, expected):
+    r = interpret_turn_rules(visit, utterance, {"kind": "answer", "path": age_path(visit), "attempt": 0}, hi)
+    assert r.ops[0].value == expected
+
+
+def test_correction_self_correction_latest_wins(visit, hi):
+    r = interpret_turn_rules(visit, "हाँ लेकिन उम्र पांच नहीं छह", {"kind": "confirm", "attempt": 0}, hi)
+    assert r.ops[0].value == 6
+    r = interpret_turn_rules(visit, "घर दस, नहीं, ग्यारह", {"kind": "correction"}, hi)
+    assert r.ops[0].value == 11
