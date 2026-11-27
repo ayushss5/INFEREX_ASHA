@@ -36,7 +36,7 @@ export async function syncSoon() {
   if (timer) { clearTimeout(timer); timer = null; }
   const r = await flush();
   if (r.pending > 0) {
-    timer = setTimeout(syncSoon, delay);
+    timer = setTimeout(syncQuietly, delay);
     delay = Math.min(delay * 2, 60_000);
   } else {
     delay = 2000;
@@ -44,9 +44,14 @@ export async function syncSoon() {
   return r;
 }
 
+/** Background sync must never crash the app (e.g. IndexedDB unavailable in some private modes). */
+function syncQuietly() {
+  syncSoon().catch(() => {});
+}
+
 export function startBackgroundSync() {
-  window.addEventListener("online", () => { delay = 2000; void syncSoon(); });
-  void syncSoon();
+  window.addEventListener("online", () => { delay = 2000; syncQuietly(); });
+  syncQuietly();
 }
 
 export { NetworkError };
