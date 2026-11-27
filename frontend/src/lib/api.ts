@@ -15,6 +15,8 @@ export class ServerError extends Error {
 }
 
 const TIMEOUT_MS = 20_000;
+// a turn may run live Gemma extraction (backend limit GEMMA_TIMEOUT_S, default 30 s) and then fall back to rules
+const TURN_TIMEOUT_MS = 45_000;
 
 export async function request<T>(url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
@@ -42,8 +44,8 @@ export const getScenario = (lang: string) => request<Scenario>(`/api/demo/${lang
 
 export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit?: Visit, expecting?: Expecting) {
   const { kind, source: _source, ...rest } = req;
-  if (kind === "start") return request<StepReply>("/api/visit/start", json("POST", { lang, worker_id: workerId, ...rest }));
-  return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest }));
+  if (kind === "start") return request<StepReply>("/api/visit/start", json("POST", { lang, worker_id: workerId, ...rest }), TURN_TIMEOUT_MS);
+  return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest }), TURN_TIMEOUT_MS);
 }
 
 export async function transcribe(lang: string, wav: Blob): Promise<string> {

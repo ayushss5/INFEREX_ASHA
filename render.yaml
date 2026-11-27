@@ -9,6 +9,8 @@ services:
     envVars:
       - key: EXTRACTION_PROVIDER
         value: rules          # no Ollama in the cloud; never depends on a laptop or GPU
+      - key: GEMMA_ENABLED
+        value: "false"
       - key: DEMO_SEED
         value: "true"
       - key: DATABASE_URL

@@ -105,9 +105,9 @@ def test_timeout_falls_back_to_rules(settings, monkeypatch):
         async def extract(self, *a):
             await asyncio.sleep(1)
 
-    monkeypatch.setattr(registry, "LIVE_TIMEOUT_S", 0.05)
     client = TestClient(create_app(settings))
     client.app.state.providers.extraction_live = Slow()
+    client.app.state.providers.live_timeout_s = 0.05
     r = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "w", "clip_id": "visit_main"}).json()
     assert r["provider"] == {"extraction": "rules", "fell_back": True}
 
@@ -115,9 +115,9 @@ def test_timeout_falls_back_to_rules(settings, monkeypatch):
 def test_resolve_uses_ollama_only_when_configured(settings):
     from app.config import Settings
     assert registry.resolve(settings).extraction_live is None
-    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="auto")
+    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="auto", gemma_enabled=True)
     assert registry.resolve(s).extraction_live.name == "ollama:gemma4:latest"
-    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="rules")
+    s = Settings(database_url="sqlite://", ollama_url="http://x:11434", extraction_provider="rules", gemma_enabled=True)
     assert registry.resolve(s).extraction_live is None
 
 

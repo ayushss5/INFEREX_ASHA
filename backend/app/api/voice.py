@@ -193,6 +193,16 @@ async def capabilities(request: Request) -> dict:
     }
 
 
+@router.get("/health/extraction")
+async def extraction_health(request: Request) -> dict:
+    """Is live Gemma extraction usable right now, and if not, why. The browser never talks to Ollama directly."""
+    live = _providers(request).extraction_live
+    if live is None:
+        return {"provider": "rules", "enabled": False, "live": False,
+                "detail": "Gemma is off (GEMMA_ENABLED=false or EXTRACTION_PROVIDER=rules): rule-based extraction"}
+    return await live.status()
+
+
 @router.get("/languages/{code}")
 def language(code: str) -> dict:
     pack = _pack(code)

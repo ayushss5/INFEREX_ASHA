@@ -244,7 +244,7 @@ def test_registry_asr_url_from_environment(monkeypatch):
 
 def test_registry_leaves_extraction_wiring_alone():
     providers = registry.resolve(Settings(database_url="sqlite://", demo_seed=False, asr_url=URL,
-                                          ollama_url="http://ollama:11434"))
+                                          ollama_url="http://ollama:11434", gemma_enabled=True))
     assert isinstance(providers.stt_live, IndicConformerSTT)
     assert providers.extraction_live is not None and providers.extraction_live.name.startswith("ollama:")
 

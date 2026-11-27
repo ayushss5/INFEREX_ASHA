@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,11 +14,19 @@ def _default_dir(name: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+    model_config = SettingsConfigDict(env_file=None, extra="ignore", populate_by_name=True)
 
     extraction_provider: Literal["auto", "rules", "ollama"] = "auto"
-    ollama_url: str | None = None
-    ollama_model: str = "gemma4:latest"  # chosen by benchmark/RESULTS.md (Gemma 4 vs Qwen3-8B)
+    # --- Gemma 4 through Ollama (runs natively on the host; never inside the image) ---
+    # On by default: if Ollama or the model is not there, a 1 s probe fails and the app stays in labelled demo mode.
+    gemma_enabled: bool = Field(True, validation_alias=AliasChoices("GEMMA_ENABLED", "gemma_enabled"))
+    # Native development talks to localhost; docker-compose.yml sets http://host.docker.internal:11434.
+    ollama_url: str | None = Field(
+        "http://localhost:11434", validation_alias=AliasChoices("OLLAMA_BASE_URL", "OLLAMA_URL", "ollama_url"))
+    # chosen by benchmark/RESULTS.md (Gemma 4 vs Qwen3-8B); must match `ollama list`
+    ollama_model: str = Field("gemma4:latest", validation_alias=AliasChoices("GEMMA_MODEL", "OLLAMA_MODEL", "ollama_model"))
+    gemma_timeout_s: float = Field(30.0, validation_alias=AliasChoices("GEMMA_TIMEOUT_S", "gemma_timeout_s"))
+    gemma_keep_alive: str = Field("30m", validation_alias=AliasChoices("GEMMA_KEEP_ALIVE", "gemma_keep_alive"))
     sarvam_api_key: str | None = None
     # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
     asr_url: str | None = None

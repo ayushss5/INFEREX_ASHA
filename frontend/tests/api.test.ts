@@ -28,3 +28,18 @@ test("timeout is a NetworkError", async () => {
 test("ServerError is exported", () => {
   expect(new ServerError(500, "x").status).toBe(500);
 });
+
+test("conversation turns wait longer than the backend's 30 s Gemma limit", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => {
+    init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+  })));
+  const { sendTurn } = await import("../src/lib/api");
+  let settled = false;
+  const p = sendTurn("hi", "w", { kind: "start", transcript: "x" }).catch((e) => { settled = true; throw e; });
+  await vi.advanceTimersByTimeAsync(35_000);
+  expect(settled).toBe(false); // still waiting for Gemma (or the backend's own fallback)
+  await vi.advanceTimersByTimeAsync(15_000);
+  await expect(p).rejects.toBeInstanceOf(NetworkError);
+  vi.useRealTimers();
+});

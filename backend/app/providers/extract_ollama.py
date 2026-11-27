@@ -147,8 +147,8 @@ KEEP_ALIVE = "30m"  # keep the model in memory between visits (Ollama's default 
 class OllamaExtractor:
     live = True
 
-    def __init__(self, url: str, model: str, transport: httpx.AsyncBaseTransport | None = None):
-        self.url, self.model, self.transport = url.rstrip("/"), model, transport
+    def __init__(self, url: str, model: str, transport: httpx.AsyncBaseTransport | None = None, keep_alive: str = KEEP_ALIVE):
+        self.url, self.model, self.transport, self.keep_alive = url.rstrip("/"), model, transport, keep_alive
         self.name = f"ollama:{model}"
         self._available: tuple[float, bool] = (0.0, False)
         self.warm_up_task: asyncio.Task | None = None
@@ -172,15 +172,34 @@ class OllamaExtractor:
             self.warm_up_task = asyncio.create_task(self._warm_up())
         return ok
 
+    async def status(self) -> dict:
+        """Health of the live extraction provider, in plain words (no secrets; the base URL is local)."""
+        out = {"provider": "ollama", "enabled": True, "base_url": self.url, "model": self.model, "reachable": False,
+               "model_installed": False, "loaded": False, "installed_gemma_models": [], "live": False, "detail": None}
+        try:
+            async with self._client(2.0) as c:
+                installed = [m.get("name") for m in (await c.get("/api/tags")).json().get("models", [])]
+                running = [m.get("name") for m in (await c.get("/api/ps")).json().get("models", [])]
+        except Exception:
+            out["detail"] = f"Ollama is not reachable at {self.url}"
+            return out
+        gemmas = [n for n in installed if n and n.startswith("gemma")]
+        out.update(reachable=True, model_installed=self.model in installed, loaded=self.model in running,
+                   installed_gemma_models=gemmas)
+        out["live"] = out["model_installed"]
+        if not out["model_installed"]:
+            out["detail"] = f"model {self.model} is not installed in Ollama (installed Gemma models: {', '.join(gemmas) or 'none'})"
+        return out
+
     async def _warm_up(self) -> None:
         try:
             async with self._client(120.0) as c:
-                await c.post("/api/generate", json={"model": self.model, "keep_alive": KEEP_ALIVE})
+                await c.post("/api/generate", json={"model": self.model, "keep_alive": self.keep_alive})
         except Exception:
             pass  # best effort: a cold first request still falls back to rules with a visible notice
 
     async def _chat(self, system: str, user: str, schema: type[BaseModel]):
-        body = {"model": self.model, "stream": False, "think": False, "keep_alive": KEEP_ALIVE, "format": schema.model_json_schema(mode="serialization"),
+        body = {"model": self.model, "stream": False, "think": False, "keep_alive": self.keep_alive, "format": schema.model_json_schema(mode="serialization"),
                 "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         try:
             async with self._client(30.0) as c:

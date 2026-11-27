@@ -22,3 +22,9 @@ def bn():
 @pytest.fixture
 def en():
     return load_pack("en")
+
+
+@pytest.fixture(autouse=True)
+def _no_live_gemma(monkeypatch):
+    """Tests are hermetic: never reach a real Ollama on the developer's machine unless a test enables it explicitly."""
+    monkeypatch.setenv("GEMMA_ENABLED", "false")

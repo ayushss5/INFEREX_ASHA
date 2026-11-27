@@ -11,7 +11,6 @@ from app.providers.stt_scripted import ScriptedSTT
 from app.providers.tts_prerecorded import PrerecordedTTS
 
 log = logging.getLogger("bolo.providers")
-LIVE_TIMEOUT_S = 15.0
 
 
 @dataclass
@@ -22,6 +21,7 @@ class Providers:
     stt_live: object | None = None
     extraction_live: object | None = None
     tts_live: object | None = None
+    live_timeout_s: float = 30.0
     recent_speech: "OrderedDict[str, tuple[str, str]]" = field(default_factory=OrderedDict)
 
     async def call_extraction(self, method: str, *args):
@@ -32,7 +32,7 @@ class Providers:
         if live is not None:
             try:
                 fn = getattr(self.extraction_live, method)
-                return await asyncio.wait_for(fn(*args), LIVE_TIMEOUT_S), self.extraction_live.name, False
+                return await asyncio.wait_for(fn(*args), self.live_timeout_s), self.extraction_live.name, False
             except Exception as exc:  # any live failure must not break the flow
                 log.warning("live extraction failed (%s); using rules", type(exc).__name__)
                 return await getattr(self.rules, method)(*args), self.rules.name, True
@@ -45,11 +45,13 @@ class Providers:
 
 
 def resolve(settings: Settings) -> Providers:
-    providers = Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir))
-    if settings.extraction_provider in ("auto", "ollama") and settings.ollama_url:
+    providers = Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir),
+                          live_timeout_s=settings.gemma_timeout_s)
+    if settings.gemma_enabled and settings.extraction_provider in ("auto", "ollama") and settings.ollama_url:
         from app.providers.extract_ollama import OllamaExtractor
 
-        providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model)
+        providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model,
+                                                    keep_alive=settings.gemma_keep_alive)
     if settings.asr_url:
         from app.providers.stt_indicconformer import IndicConformerSTT
 
