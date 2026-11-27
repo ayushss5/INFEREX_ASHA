@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     extraction_provider: Literal["auto", "rules", "ollama"] = "auto"
     # --- Gemma 4 through Ollama (runs natively on the host; never inside the image) ---
-    # On by default: if Ollama or the model is not there, a 1 s probe fails and the app stays in labelled demo mode.
+    # On by default: if Ollama or the model is not there, a 2 s probe fails and the app stays in labelled demo mode.
     gemma_enabled: bool = Field(True, validation_alias=AliasChoices("GEMMA_ENABLED", "gemma_enabled"))
     # Native development talks to localhost; docker-compose.yml sets http://host.docker.internal:11434.
     ollama_url: str | None = Field(

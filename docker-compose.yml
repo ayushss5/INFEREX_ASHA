@@ -10,11 +10,12 @@ services:
       - path: .env
         required: false
     environment:
-      # Gemma 4 runs in Ollama natively on the host (never in this image). If it is not there, a 1 s probe fails
+      # Gemma 4 runs in Ollama natively on the host (never in this image). If it is not there, a 2 s probe fails
       # and the app stays in labelled demo mode, so judges need nothing installed.
+      # The older OLLAMA_URL / OLLAMA_MODEL names are still honoured.
       GEMMA_ENABLED: ${GEMMA_ENABLED:-true}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-      GEMMA_MODEL: ${GEMMA_MODEL:-gemma4:latest}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-${OLLAMA_URL:-http://host.docker.internal:11434}}
+      GEMMA_MODEL: ${GEMMA_MODEL:-${OLLAMA_MODEL:-gemma4:latest}}
     extra_hosts:
       # lets the optional Ollama provider reach Ollama running natively on the host
       - "host.docker.internal:host-gateway"
