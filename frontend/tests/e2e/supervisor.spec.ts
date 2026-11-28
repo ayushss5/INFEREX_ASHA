@@ -6,9 +6,11 @@ async function recordCorrectedVisit(request: import("@playwright/test").APIReque
   const body = (b: object) => ({ data: { lang: "hi", worker_id: "demo-asha-2", ...b } });
   let r = await (await request.post("/api/visit/start", body({ clip_id: "visit_main" }))).json();
   r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: { kind: "answer", path: r.next.path, attempt: 0 }, clip_id: "answer_age" }))).json();
-  r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: { kind: "confirm", attempt: 0 }, clip_id: "correct_households" }))).json();
-  const visit = { ...r.visit, confirmed_at: new Date().toISOString() };
-  await request.put(`/api/visits/${visit.id}`, { data: visit });
+  const confirm = (next: { readback_token: string }) => ({ kind: "confirm", attempt: 0, readback: next.readback_token });
+  r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: confirm(r.next), clip_id: "correct_households" }))).json();
+  r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: confirm(r.next), clip_id: "confirm_yes" }))).json();
+  expect(r.next.kind).toBe("ready_to_save");
+  await request.put(`/api/visits/${r.visit.id}`, { data: r.visit }); // confirmed and stamped by the server, as the app saves it
 }
 
 test("supervisor filters, opens a corrected visit and exports CSV", async ({ page }) => {
@@ -40,5 +42,5 @@ test("supervisor filters, opens a corrected visit and exports CSV", async ({ pag
 
   const csv = await (await page.request.get(await page.getByTestId("export").getAttribute("href") ?? "")).text();
   expect(csv.split(/\r?\n/)[0].replace("﻿", "")).toBe(
-    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,is_synthetic");
+    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,flagged_fields,is_synthetic");
 });

@@ -47,6 +47,22 @@
     "i'm not sure",
     "no idea"
   ],
+  "hedges": [
+    "maybe",
+    "probably",
+    "perhaps",
+    "i think",
+    "not sure",
+    "i don't remember exactly"
+  ],
+  "number_hedges": [
+    "about",
+    "around",
+    "approximately",
+    "roughly",
+    "nearly",
+    "almost"
+  ],
   "number_words": {
     "zero": 0,
     "one": 1,
@@ -185,7 +201,11 @@
     "mother": "mother",
     "father": "father",
     "grandson": "grandson",
-    "granddaughter": "granddaughter"
+    "granddaughter": "granddaughter",
+    "self": "self",
+    "himself": "self",
+    "herself": "self",
+    "daughter in law": "daughter_in_law"
   },
   "choices": {
     "referred_to": [
@@ -203,6 +223,18 @@
     "yes_no": [
       "Yes",
       "No"
+    ],
+    "relation": [
+      "self",
+      "son",
+      "daughter",
+      "wife",
+      "husband",
+      "mother",
+      "father",
+      "grandson",
+      "granddaughter",
+      "daughter in law"
     ]
   }
 }

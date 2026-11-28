@@ -14,8 +14,8 @@ def turn(client, visit, expecting, **body):
 def expect_for(nxt, prev=None):
     if nxt["kind"] in ("ask",):
         return {"kind": "answer", "path": nxt["path"], "attempt": 0}
-    if nxt["kind"] == "readback":
-        return {"kind": "confirm", "attempt": 0}
+    if nxt["kind"] == "readback":   # the client sends the read-back token back with the yes
+        return {"kind": "confirm", "attempt": 0, "readback": nxt["readback_token"]}
     if nxt["kind"] == "ask_correction":
         return {"kind": "correction"}
     if nxt["kind"] == "repeat":
@@ -100,11 +100,10 @@ def test_live_failure_falls_back_to_rules(client):
     assert r["next"]["kind"] == "ask"
 
 
-def test_speak_unknown_404_and_no_text_in_url(client):
+def test_no_voice_means_no_audio_link_and_unknown_keys_are_404(client):
     r = start(client, clip_id="visit_main").json()
-    url = r["next"]["audio_url"]
-    assert "रमेश" not in url and "%" not in url
-    assert client.get(url).status_code == 404
+    assert r["next"]["audio_url"] is None          # no prerecorded clip and no live voice: never a dead link
+    assert client.get("/api/speak/hi/0123456789abcdef").status_code == 404
 
 
 def test_scenario_endpoint(client):

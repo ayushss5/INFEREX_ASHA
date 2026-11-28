@@ -24,6 +24,12 @@ Record in a quiet room on a phone, natural pace, as an ASHA worker would speak. 
 - Question: **रमेश जी के बेटे की उम्र कितनी है?**
 - Read-back: **आपने रामपुर में 12 घर देखे। 1 बच्चे का measles का टीका बाकी है। रमेश जी के बेटे को 3 दिन से बुखार है, PHC भेजा। उम्र 7 साल। क्या सब सही है?**
 
+New in this round (each line is what the app produced in its tests):
+
+- Who is sick, when she names someone but not who is ill (*"सीता को तीन दिन से बुखार है"*): **बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?**
+- If she does not know who is sick, the app asks nothing more about the patient, and the read-back names the household instead: **रमेश जी के परिवार के मरीज़ को 3 दिन से बुखार है, PHC भेजा।**
+- After an unsure answer (*"शायद सात साल"*): **ठीक-ठीक बताइए — रमेश जी के बेटे की उम्र कितनी है? पक्का न पता हो तो 'पता नहीं' कहिए।**
+
 | Key | Text |
 |---|---|
 | `welcome` | नमस्ते! बोलो आशा में आपका स्वागत है। |
@@ -37,9 +43,11 @@ Record in a quiet room on a phone, natural pace, as an ASHA worker would speak. 
 | `ask.referred_to` | {who} को कहाँ भेजा? |
 | `ask.age_years` | {who} की उम्र कितनी है? |
 | `ask.duration_days` | {who} को कितने दिन से तकलीफ़ है? |
+| `ask.relation` | बीमार कौन है — {person_name} खुद, या उनके परिवार में कोई और? |
 | `who.relation` | {person_name} {relation} |
 | `who.self` | {person_name} |
 | `who.unknown` | मरीज़ |
+| `who.household` | {person_name} के परिवार के मरीज़ |
 | `rel.son` | के बेटे |
 | `rel.daughter` | की बेटी |
 | `rel.wife` | की पत्नी |
@@ -63,9 +71,33 @@ Record in a quiet room on a phone, natural pace, as an ASHA worker would speak. 
 | `readback.question` | क्या सब सही है? |
 | `repeat_prefix` | माफ़ कीजिए, समझ नहीं आया। |
 | `repeat_yes_no` | माफ़ कीजिए, समझ नहीं आया। कृपया हाँ या नहीं बोलिए। |
+| `repeat_unsure` | ठीक-ठीक बताइए — {question} पक्का न पता हो तो 'पता नहीं' कहिए। |
 | `ask_correction` | क्या बदलना है? बताइए। |
 | `ask_which` | किसके बारे में? थोड़ा और बताइए। |
 | `too_short` | आवाज़ साफ़ नहीं आई। कृपया फिर से बोलिए। |
 | `saved` | विज़िट सेव हो गई। धन्यवाद! |
 | `picker_hint` | नीचे से चुनिए। |
 | `network_retry` | इंटरनेट नहीं मिल रहा। दोबारा कोशिश कीजिए। |
+
+## C. New screen text, and words the app listens for
+
+The app reads these from `languages/hi/ui.json` and `languages/hi/lexicon.json`.
+
+| Key | Text | Where it appears |
+|---|---|---|
+| `stt_unavailable` | बोलकर पहचान अभी काम नहीं कर रही है। कृपया नीचे लिखकर बताइए। | the speech service is down; typing still works |
+| `recording_unusable` | रिकॉर्डिंग इस्तेमाल नहीं हो सकी। कृपया फिर से रिकॉर्ड कीजिए। | a silent or unusable recording |
+| `spoken_tag` | बोला गया | label on a transcript line she spoke (beside "scripted" and "typed") |
+| `rel.self` | खुद | the relation row of her register when the named person is the patient |
+
+- **Choices for "who is sick"** (large buttons after two unclear answers): खुद · बेटा · बेटी · पत्नी · पति · माँ · पिता · पोता · पोती · बहू
+- **Words taken to mean "that person themself":** खुद · ख़ुद · स्वयं
+- **Words that make an answer unsure** (the value is not taken as fact, and the app asks again):
+  - anywhere in the answer: शायद · अंदाज़न · अंदाजन · मुझे लगता है · लगता है · पक्का नहीं · ठीक से याद नहीं · ठीक से पता नहीं
+  - only right before a number: लगभग · करीब · क़रीब · तकरीबन (because "करीब" also means "near": "PHC के करीब" is not unsure)
+
+Questions for the reviewer:
+1. "बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?" — natural? Would an ASHA worker rather hear "वही" than "खुद"?
+2. "रमेश जी के परिवार के मरीज़" — acceptable when she does not know who in the family is ill?
+3. "ठीक-ठीक बताइए — … पक्का न पता हो तो 'पता नहीं' कहिए।" — polite and clear enough?
+4. Which other words do workers use when unsure of an age or a count? Is "सात साल होगी" (presumptive) usually unsure? The app does not treat "होगा/होगी" alone as unsure, because "PHC भेजना होगा" is not.

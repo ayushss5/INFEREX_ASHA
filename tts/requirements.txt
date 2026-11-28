@@ -1,0 +1,19 @@
+# Text-to-speech sidecar (optional; runs natively on the host, not in the demo Docker image). Python 3.12.
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+numpy>=1.26
+torch>=2.4
+# coqui-tts refuses to import without torchaudio (TTS/__init__.py checks for both).
+torchaudio>=2.4
+# The maintained fork of Coqui TTS (idiap/coqui-ai-TTS, MPL-2.0; supports Python 3.10-3.14). It loads the
+# AI4Bharat Indic-TTS FastPitch + HiFi-GAN checkpoints with TTS.utils.synthesizer.Synthesizer, the call that
+# AI4Bharat's own inference/sample.py uses. Pinned: the loader was checked against this version.
+# The `codec` extra adds torchcodec, which `import TTS` insists on with torch >= 2.9 (it is never called here:
+# audio is written with the standard library, so FFmpeg is not needed).
+coqui-tts[codec]==0.28.0
+# Imported by coqui-tts 0.28.0 (TTS/tts/utils/text/punctuation.py) but not declared as its dependency.
+six
+# AI4Bharat's number-to-words for Indian languages (MIT, pure Python): digits in Hindi/Bengali text -> words.
+indic-numtowords==1.1.0
+# Numbers -> words for English (already a coqui-tts dependency; pinned here because tts/normalize.py calls it).
+num2words>=0.5.14

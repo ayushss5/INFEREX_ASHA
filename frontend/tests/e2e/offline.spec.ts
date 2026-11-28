@@ -24,14 +24,16 @@ test("a visit saved while the network is down queues locally and syncs exactly o
 });
 
 test("the app shell opens offline after one online visit", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.waitForSelector('[data-testid="start-visit"]');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload(); // let the SW control the page and cache data responses
+  await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.waitForSelector('[data-testid="start-visit"]');
   await context.setOffline(true);
   await page.reload();
+  await page.getByRole("button", { name: /हिन्दी/ }).click();
   await expect(page.getByTestId("start-visit")).toBeVisible();
   await expect(page.getByText("बोलो आशा")).toBeVisible();
   // voice turns need the server: the app says so instead of pretending

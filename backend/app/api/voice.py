@@ -2,22 +2,25 @@
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy import text as sql
 
 from app.engine.patch import PatchError, apply_patch
 from app.engine.planner import plan_next
 from app.engine.validate import validate_visit
 from app.lang.normalize import normalize
 from app.lang.packs import list_demo_languages, load_pack, load_registry
+from app.lang.yesno import classify_short
 from app.providers.base import NoClip, ProviderError
-from app.providers.stt_indicconformer import InvalidAudio, UnsupportedLanguage
+from app.providers.stt_indicconformer import InvalidAudio, TranscriptionFailed, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
-from app.schemas import ENTRY_FIELDS, REQUIRED, Next, PatchOp, Visit
+from app.schemas import ENTRY_FIELDS, REQUIRED, Next, PatchOp, UtteranceSource, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
@@ -25,6 +28,7 @@ inference_log = logging.getLogger("bolo.inference")
 SOURCE_FOR_INTENT = {"answer": "clarified", "correct": "corrected", "dont_know": "picker"}
 STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the visit or pick a demo clip"
 STT_NO_LANGUAGE = "live speech recognition does not support this language"
+SPEECH_UNAVAILABLE = "speech output is unavailable right now; read the text on screen"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # the browser sends at most 30 s of 16 kHz mono PCM16 (~0.96 MB)
 
 
@@ -33,6 +37,8 @@ class StartBody(BaseModel):
     worker_id: str
     transcript: str | None = None
     clip_id: str | None = None
+    source: UtteranceSource | None = None  # how the transcript was given; older clients send none ("typed")
+    demo: bool = False                     # the worker chose demo mode: everything recorded is demo data
 
 
 class TurnBody(StartBody):
@@ -41,6 +47,11 @@ class TurnBody(StartBody):
     expecting: dict
     picker_value: str | int | None = None
     dont_know: bool = False
+
+
+class SpeechBody(BaseModel):
+    lang: str
+    text: str = Field(min_length=1, max_length=1000)
 
 
 def _providers(request: Request):
@@ -73,14 +84,39 @@ def _utterance(request: Request, body: StartBody, pack) -> tuple[str, str]:
     text = (body.transcript or "").strip()
     if not normalize(text, pack):
         raise HTTPException(status_code=422, detail="empty transcript")
-    return text, "typed"
+    return text, body.source if body.source in ("live", "typed", "picker") else "typed"
 
 
-def _with_audio(request: Request, nxt: Next, lang: str) -> Next:
+def _add_utterance(visit: Visit, text: str, source: str) -> None:
+    sources = visit.transcript_sources + [None] * (len(visit.transcript) - len(visit.transcript_sources))
+    visit.transcript.append(text)
+    visit.transcript_sources = sources[: len(visit.transcript) - 1] + [source]
+
+
+async def _with_audio(request: Request, nxt: Next, lang: str) -> Next:
+    """Link the question's audio only if it can really be produced (a prerecorded clip, or the live voice is up and
+    speaks this language), and start synthesising it now. Never a dead link."""
     if nxt.text:
-        key = speech_key(nxt.text, lang)
-        _providers(request).remember_speech(key, nxt.text, lang)
-        nxt.audio_url = f"/api/speak/{lang}/{key}"
+        nxt.audio_url = await _prepare_speech(request, nxt.text, lang)
+    return nxt
+
+
+async def _prepare_speech(request: Request, text: str, lang: str) -> str | None:
+    p = _providers(request)
+    key = speech_key(text, lang)
+    if p.prerecorded.clip_path(key, lang):
+        return f"/api/speak/{lang}/{key}"
+    if not await p.can_speak(lang):
+        return None
+    p.remember_speech(key, text, lang)
+    p.prefetch_speech(key)
+    return f"/api/speak/{lang}/{key}"
+
+
+def _signed(request: Request, nxt: Next, visit: Visit) -> Next:
+    """A read-back carries the server's token for exactly the fields read back; the yes must bring it back."""
+    if nxt.kind == "readback":
+        nxt.readback_token = request.app.state.confirmations.readback_token(visit)
     return nxt
 
 
@@ -89,9 +125,10 @@ async def start_visit(body: StartBody, request: Request) -> dict:
     pack = _pack(body.lang)
     text, source = _utterance(request, body, pack)
     visit, rec = await _providers(request).call_extraction("extract", text, pack, body.worker_id)
-    visit.worker_id, visit.language, visit.transcript = body.worker_id, body.lang, [text]
+    visit.worker_id, visit.language, visit.transcript, visit.transcript_sources = body.worker_id, body.lang, [text], [source]
+    visit.is_synthetic = body.demo or source == "scripted"   # real typed or spoken visits are real data
     visit = validate_visit(visit, pack)
-    nxt = _with_audio(request, plan_next(visit, pack, None, None), body.lang)
+    nxt = _signed(request, await _with_audio(request, plan_next(visit, pack, None, None), body.lang), visit)
     log.info("visit %s started (%s, %s)", visit.id, source, rec.provider_label)
     return {"visit": visit, "next": nxt, "transcript": text, "source": source, "inference": _finish(rec, visit, body.lang),
             "provider": {"extraction": rec.provider_label, "fell_back": rec.fallback}}
@@ -115,6 +152,18 @@ def _finish(rec, visit: Visit, lang: str) -> dict:
     return rec.as_dict()
 
 
+def _settled_intent(intent: str, ops: list, text: str, expecting: dict, pack) -> str:
+    """Only a plain yes, recognised by the local yes/no classifier while a read-back is open, confirms a visit.
+
+    A model's "confirm" never authorises a save: with field changes it is a correction (the record is read back
+    again), without them the app asks for a plain yes or no again."""
+    if intent != "confirm":
+        return intent
+    if not ops and expecting.get("kind") == "confirm" and classify_short(text, pack) == "yes":
+        return "confirm"
+    return "correct" if ops else "unclear"
+
+
 def _check_expecting(expecting: dict) -> None:
     kind = expecting.get("kind")
     if kind not in {"answer", "confirm", "correction"} or (kind == "answer" and not expecting.get("path")):
@@ -136,18 +185,28 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
         source_for_patch = "picker"
     else:
         text, source = _utterance(request, body, pack)
-        visit.transcript.append(text)
+        _add_utterance(visit, text, source)
+        if body.demo or source == "scripted":
+            visit.is_synthetic = True                          # once demo, always demo
         result, rec = await _providers(request).call_extraction("interpret", visit, text, body.expecting, pack)
-        intent, ops = result.intent, result.ops
+        intent, ops = _settled_intent(result.intent, result.ops, text, body.expecting, pack), result.ops
         provider, fell_back = rec.provider_label, rec.fallback
         source_for_patch = SOURCE_FOR_INTENT.get(intent, "corrected")
+    confirmations = request.app.state.confirmations
+    planned = intent
+    if intent == "confirm" and not confirmations.readback_ok(body.visit, body.expecting.get("readback")):
+        # a yes counts only for fields this server just read back (not after a correction, not unread): read back now
+        intent, planned = "unclear", None
     try:
         if ops:
             visit = apply_patch(visit, ops, source_for_patch, now)
     except PatchError:
-        intent = "unclear"
+        intent = planned = "unclear"
     visit = validate_visit(visit, pack)
-    nxt = _with_audio(request, plan_next(visit, pack, body.expecting, intent), body.lang)
+    nxt = plan_next(visit, pack, body.expecting, planned)
+    if nxt.kind == "ready_to_save":
+        visit = confirmations.confirm(visit, now)
+    nxt = _signed(request, await _with_audio(request, nxt, body.lang), visit)
     log.info("visit %s turn intent=%s (%s, %s)", visit.id, intent, source, provider)
     return {"visit": visit, "intent": intent, "next": nxt, "transcript": text, "source": source,
             "inference": _finish(rec, visit, body.lang) if rec else None,
@@ -172,12 +231,23 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
             raise HTTPException(status_code=422, detail=STT_NO_LANGUAGE)
         except InvalidAudio:
             raise HTTPException(status_code=422, detail="the recording could not be used; please record again")
+        except TranscriptionFailed:
+            log.warning("live speech recognition failed on one recording")
+            raise HTTPException(status_code=502, detail="speech recognition failed on this recording; try again or type")
         except ProviderError as exc:  # sidecar down, model not loaded, timeout: the client falls back to typing / clips
             log.warning("live speech recognition failed (%s)", type(exc).__name__)
             raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
         return {"transcript": text, "provider": stt.name}
     finally:
         await audio.close()  # audio is processed in memory and never kept
+
+
+@router.post("/speech/prepare")
+async def prepare_speech(body: SpeechBody, request: Request) -> dict:
+    pack = _pack(body.lang)
+    if not normalize(body.text, pack):
+        raise HTTPException(status_code=422, detail="empty speech text")
+    return {"audio_url": await _prepare_speech(request, body.text, body.lang)}
 
 
 @router.get("/speak/{lang}/{key}")
@@ -187,11 +257,28 @@ async def speak(lang: str, key: str, request: Request):
     if path:
         return FileResponse(path, media_type="audio/mpeg")
     remembered = providers.recent_speech.get(key)
-    if providers.tts_live is not None and remembered:
-        audio = await providers.tts_live.speak(*remembered)
-        if audio:
-            return Response(audio, media_type="audio/wav")
-    raise HTTPException(status_code=404)
+    if providers.tts_live is None or remembered is None or remembered[1] != lang:
+        raise HTTPException(status_code=404)
+    try:
+        audio = await providers.speech(key)
+    except ProviderError as exc:  # the question stays on screen; the visit goes on
+        log.warning("speech synthesis failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail=SPEECH_UNAVAILABLE)
+    if audio is None:
+        raise HTTPException(status_code=404)
+    headers = {"cache-control": "private, max-age=3600", "accept-ranges": "bytes"}
+    requested = request.headers.get("range")
+    if not requested:
+        return Response(audio, media_type="audio/wav", headers=headers)
+    # WebKit can probe audio with a two-byte request before fetching the WAV.
+    match = re.fullmatch(r"bytes=([0-9]{0,19})-([0-9]{0,19})", requested)
+    if match and (match[1] or match[2]):
+        start = int(match[1]) if match[1] else max(0, len(audio) - int(match[2]))
+        end = min(int(match[2]), len(audio) - 1) if match[1] and match[2] else len(audio) - 1
+        if start <= end:
+            headers["content-range"] = f"bytes {start}-{end}/{len(audio)}"
+            return Response(audio[start:end + 1], 206, headers=headers, media_type="audio/wav")
+    return Response(status_code=416, headers={"content-range": f"bytes */{len(audio)}"})
 
 
 @router.get("/capabilities")
@@ -203,6 +290,7 @@ async def capabilities(request: Request) -> dict:
 
     stt, ext, tts = await cap(p.stt_live, "scripted"), await cap(p.extraction_live, "rules"), await cap(p.tts_live, "prerecorded")
     stt["languages"] = _stt_languages(p.stt_live) if stt["live"] else []  # the frontend shows the mic only for these
+    tts["languages"] = _speech_languages(p.tts_live) if tts["live"] else []
     lives = [c["live"] for c in (stt, ext, tts)]
     available = set(list_demo_languages())
     return {
@@ -210,9 +298,65 @@ async def capabilities(request: Request) -> dict:
         "stt": stt, "extraction": ext, "tts": tts,
         "external_audio": any(getattr(x, "external", False) for x in (p.stt_live, p.tts_live) if x),
         "storage": request.app.state.storage.as_dict(),
+        "services": await _services(request),
         "languages": [{"code": l.code, "name_native": l.name_native, "name_en": l.name_en, "dir": l.dir,
                        "status": "available" if l.code in available else "planned"} for l in load_registry()],
     }
+
+
+def _speech_languages(tts) -> list[str]:
+    langs = getattr(tts, "supported_languages", None)
+    available = list_demo_languages()
+    return list(available) if langs is None else [code for code in langs if code in available]
+
+
+def _database(request: Request) -> dict:
+    storage = request.app.state.storage.as_dict()
+    try:
+        with request.app.state.sessions() as session:
+            session.execute(sql("SELECT 1"))
+        ok, detail = True, storage.get("detail")
+    except Exception as exc:  # never the URL or password: only what kind of failure
+        ok, detail = False, f"the database did not answer ({type(exc).__name__})"
+    return {"ok": ok, "provider": storage["provider"], "backend": storage["backend"], "fallback": storage["fallback"],
+            "detail": detail}
+
+
+async def _services(request: Request) -> dict:
+    """Each service from a real check (a health call, a model list, a query), never from configuration alone."""
+    p = _providers(request)
+    stt = p.stt_live
+    if stt is None:
+        asr = {"ok": False, "configured": False, "provider": None, "languages": [],
+               "detail": "not configured: start the speech recognition service and set ASR_URL"}
+    else:
+        ok = await _up(stt)
+        detail = None if ok else ((await stt.status()).get("detail") if hasattr(stt, "status") else "not available")
+        asr = {"ok": ok, "configured": True, "provider": stt.name, "languages": _stt_languages(stt) if ok else [],
+               "detail": detail}
+    live = p.extraction_live
+    if live is None:
+        off = "Gemma is off (GEMMA_ENABLED=false or EXTRACTION_PROVIDER=rules)"
+        ollama = {"ok": False, "configured": False, "url": None, "detail": off}
+        gemma = {"ok": False, "configured": False, "model": None, "installed": False, "loaded": False, "detail": off}
+    else:
+        st = await live.status()
+        reachable, installed = bool(st.get("reachable")), bool(st.get("reachable") and st.get("model_installed"))
+        ollama = {"ok": reachable, "configured": True, "url": st.get("base_url"),
+                  "detail": None if reachable else st.get("detail")}
+        gemma = {"ok": installed, "configured": True, "model": st.get("model"), "installed": installed,
+                 "loaded": bool(st.get("loaded")), "detail": None if installed else st.get("detail")}
+    tts = p.tts_live
+    if tts is None:
+        speech = {"ok": False, "configured": False, "provider": None, "model": None, "languages": [],
+                  "detail": "not configured: start the text-to-speech service and set TTS_URL"}
+    else:
+        st = await tts.status() if hasattr(tts, "status") else {"ok": await _up(tts)}
+        ok = bool(st.get("ok"))
+        speech = {"ok": ok, "configured": True, "provider": tts.name, "model": st.get("model"),
+                  "languages": _speech_languages(tts) if ok else [], "detail": None if ok else st.get("detail")}
+    return {"api": {"ok": True}, "database": _database(request), "asr": asr, "ollama": ollama, "gemma": gemma,
+            "tts": speech}
 
 
 @router.get("/health/extraction")

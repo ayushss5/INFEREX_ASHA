@@ -27,11 +27,11 @@ def test_identical_put_is_idempotent(client, confirmed):
     assert len(client.get("/api/visits").json()) == 1
 
 
-def test_different_payload_same_id_conflicts(client, confirmed):
+def test_different_payload_same_id_conflicts(client, confirmed, reconfirm):
     v = confirmed()
     put(client, v)
     v.village.value = "अन्य"
-    assert put(client, v).status_code == 409
+    assert put(client, reconfirm(v)).status_code == 409
 
 
 def test_unconfirmed_rejected(client, confirmed):
@@ -129,10 +129,11 @@ def test_worker_removed_mid_save_is_422(client, confirmed, monkeypatch):
     assert r.status_code == 422 and "unknown worker_id" in r.json()["detail"]
 
 
-def test_duplicate_entry_ids_rejected(client, confirmed):
+def test_duplicate_entry_ids_rejected(client, confirmed, reconfirm):
     v = confirmed()
     v.entries[1].id = v.entries[0].id
-    assert put(client, v).status_code == 422
+    r = put(client, reconfirm(v))
+    assert r.status_code == 422 and "entry ids" in r.json()["detail"]
 
 
 def _race(client, monkeypatch, winner):
@@ -192,12 +193,12 @@ def test_entries_flag_missing_information(client, confirmed):
     assert sick.age_years is None and sick.needs_attention is True
 
 
-def test_conflicting_save_leaves_entries_untouched(client, confirmed):
+def test_conflicting_save_leaves_entries_untouched(client, confirmed, reconfirm):
     v = confirmed()
     put(client, v)
     changed = v.model_copy(deep=True)
     changed.entries[0].person_name.value = "कोई और"
-    assert put(client, changed).status_code == 409
+    assert put(client, reconfirm(changed)).status_code == 409
     assert _entry_rows(client, v.id)[0].person_name == "रमेश जी"
 
 

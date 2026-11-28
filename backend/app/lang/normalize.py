@@ -91,14 +91,17 @@ def parse_int(text: str, pack) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def contains(haystack: str, needle: str, pack) -> bool:
-    """Token-aware containment. In languages with case endings (pack.lexicon.case_suffixes), the last
-    needle token may carry one configured ending: "রহিম ভাই" is found in "রহিম ভাইয়ের"."""
-    n, h = normalize(needle, pack).split(), normalize(haystack, pack).split()
+def occurrences(haystack: list[str], needle: list[str], pack) -> list[int]:
+    """Start positions of the needle in the haystack, both already normalised into tokens. In languages with case
+    endings (pack.lexicon.case_suffixes), the last needle token may carry one configured ending."""
+    n, h = needle, haystack
     if not n:
-        return False
+        return []
     endings = [""] + [unicodedata.normalize("NFC", s).casefold() for s in pack.lexicon.case_suffixes]
-    for i in range(len(h) - len(n) + 1):
-        if h[i : i + len(n) - 1] == n[:-1] and any(h[i + len(n) - 1] == n[-1] + e for e in endings):
-            return True
-    return False
+    return [i for i in range(len(h) - len(n) + 1)
+            if h[i : i + len(n) - 1] == n[:-1] and any(h[i + len(n) - 1] == n[-1] + e for e in endings)]
+
+
+def contains(haystack: str, needle: str, pack) -> bool:
+    """Token-aware containment: "রহিম ভাই" is found in "রহিম ভাইয়ের" (a case ending on the last token)."""
+    return bool(occurrences(normalize(haystack, pack).split(), normalize(needle, pack).split(), pack))

@@ -42,8 +42,8 @@ export function expectingFor(next: Next, prev: Expecting | undefined): Expecting
   switch (next.kind) {
     case "ask":
       return { kind: "answer", path: next.path!, attempt: 0 };
-    case "readback":
-      return { kind: "confirm", attempt: 0 };
+    case "readback": // the server's token for exactly what was read back goes back with the yes
+      return { kind: "confirm", attempt: 0, readback: next.readback_token ?? undefined };
     case "ask_correction":
       return { kind: "correction" };
     case "repeat":

@@ -21,7 +21,7 @@ from app.config import Settings
 from app.db import normalize_url
 from app.main import create_app
 from app.orm import Base, VisitEntryRow, VisitRow
-from tests.api.conftest import confirmed  # noqa: F401  (fixture)
+from tests.api.conftest import confirmed, reconfirm  # noqa: F401  (fixtures)
 from tests.api.test_visits import (  # noqa: F401  (collected again here, against PostgreSQL)
     test_concurrent_conflicting_save_is_409,
     test_concurrent_identical_save_is_idempotent,

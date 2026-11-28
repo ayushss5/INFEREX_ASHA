@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { expectingFor, initialState, reduce, type ConvState } from "../src/lib/conversation";
-import { loadDraft, saveDraft, getSavedLanguage, saveLanguage } from "../src/lib/lang";
+import { clearDraft, loadDraft, saveDraft } from "../src/lib/lang";
 import type { Next, StepReply, Visit } from "../src/lib/types";
 
 const visit = { id: "v1", worker_id: "w", language: "hi", entries: [], transcript: [], history: [] } as unknown as Visit;
@@ -52,15 +52,12 @@ test("expectingFor increments attempts on repeat and picker", () => {
   expect(expectingFor(next("ask_correction"), { kind: "confirm", attempt: 0 })).toEqual({ kind: "correction" });
 });
 
-beforeEach(() => localStorage.clear());
+beforeEach(clearDraft);
 
-test("draft and language survive reload", () => {
-  // Review Focus 5
-  saveLanguage("hi");
+test("an in-progress visit is kept as a draft while the page is open", () => {
   let s = reduce(initialState("hi"), { type: "START" });
   s = reduce(s, { type: "SERVER_REPLY", reply: reply(next("ask", "p")) });
   saveDraft(s);
-  expect(getSavedLanguage()).toBe("hi");
   const d = loadDraft();
   expect(d?.lang).toBe("hi");
   expect(d?.visit?.id).toBe("v1");
@@ -90,4 +87,20 @@ test("switching language does not delete another language's draft", () => {
   expect(loadDraft()?.lang).toBe("hi");
   saveDraft(initialState("hi")); // same-language reset still clears it
   expect(loadDraft()).toBeNull();
+});
+
+test("the read-back token goes back with the yes, also after asking again", () => {
+  const readback = { ...next("readback"), readback_token: "T1" } as Next;
+  const exp = expectingFor(readback, undefined);
+  expect(exp).toEqual({ kind: "confirm", attempt: 0, readback: "T1" });
+  expect(expectingFor(next("repeat"), exp)).toEqual({ kind: "confirm", attempt: 1, readback: "T1" });
+});
+
+test("the server's confirmation stamp is kept as it is, never re-stamped by the browser", () => {
+  const stamped = { ...visit, confirmed_at: "2026-11-28T01:00:00.123456Z", confirmation_token: "C1" } as Visit;
+  let s = reduce(initialState("hi"), { type: "START" });
+  s = reduce(s, { type: "SERVER_REPLY", reply: { ...reply(next("ready_to_save")), visit: stamped } });
+  expect(s.phase).toBe("saving");
+  expect(s.visit?.confirmed_at).toBe("2026-11-28T01:00:00.123456Z");
+  expect(s.visit?.confirmation_token).toBe("C1");
 });

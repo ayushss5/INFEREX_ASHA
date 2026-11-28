@@ -3,8 +3,8 @@
 The LLM never decides what to ask. Wording comes only from the language pack's prompt templates.
 """
 
-from app.engine.validate import _declared_unknown, missing_or_uncertain
-from app.schemas import NUMERIC_FIELDS, Entry, Intent, Next, Visit
+from app.engine.validate import _declared_unknown, hedged, missing_or_uncertain
+from app.schemas import NUMERIC_FIELDS, SELF, Entry, Intent, Next, Visit
 
 MAX_ATTEMPTS = 2
 
@@ -25,12 +25,16 @@ def render(pack, key: str, **params) -> str:
 
 
 def _who(entry: Entry, pack) -> str:
-    name, relation = entry.person_name.value, entry.relation.value
-    if name and relation:
-        return render(pack, "who.relation", person_name=name, relation=pack.prompts.get(f"rel.{relation}", relation))
-    if name:
+    name, relation = entry.person_name.value, entry.relation
+    if not name:
+        return pack.prompts["who.unknown"]
+    if relation.value == SELF or (relation.value is None and entry.type != "sick_referral"):
         return render(pack, "who.self", person_name=name)
-    return pack.prompts["who.unknown"]
+    if relation.value is not None and (relation.status == "confirmed" or entry.type != "sick_referral"):
+        return render(pack, "who.relation", person_name=name,
+                      relation=pack.prompts.get(f"rel.{relation.value}", relation.value))
+    # sick, but who is sick was not established: "the patient in X's family", never X as the patient
+    return render(pack, "who.household", person_name=name)
 
 
 def _entry_for(visit: Visit, path: str) -> Entry | None:
@@ -41,7 +45,7 @@ def _entry_for(visit: Visit, path: str) -> Entry | None:
 def _question(visit: Visit, path: str, pack) -> str:
     field = path.split("/")[-1]
     entry = _entry_for(visit, path)
-    params = {"who": _who(entry, pack), "vaccine": entry.vaccine.value} if entry else {}
+    params = {"who": _who(entry, pack), "vaccine": entry.vaccine.value, "person_name": entry.person_name.value} if entry else {}
     return render(pack, f"ask.{field}", **params)
 
 
@@ -96,7 +100,12 @@ def _retry(visit: Visit, pack, expecting: dict) -> Next:
         return _picker(visit, pack, expecting)
     if expecting.get("kind") == "answer":
         path = expecting["path"]
-        return _next(pack, kind="repeat", path=path, text=f"{pack.prompts['repeat_prefix']} {_question(visit, path, pack)}")
+        question = _question(visit, path, pack)
+        entry = _entry_for(visit, path)
+        field = getattr(entry, path.split("/")[-1]) if entry else getattr(visit, path, None)
+        if field is not None and hedged(field, visit.transcript, pack):   # she answered, but sounded unsure
+            return _next(pack, kind="repeat", path=path, text=render(pack, "repeat_unsure", question=question))
+        return _next(pack, kind="repeat", path=path, text=f"{pack.prompts['repeat_prefix']} {question}")
     if expecting.get("kind") == "correction":
         return _next(pack, kind="ask_correction", text=f"{pack.prompts['repeat_prefix']} {pack.prompts['ask_correction']}")
     return _next(pack, kind="repeat", text=pack.prompts["repeat_yes_no"])

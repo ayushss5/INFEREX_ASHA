@@ -1,31 +1,22 @@
 import type { ConvState } from "./conversation";
+import type { AppMode } from "./mode";
 
-const LANG_KEY = "bolo.lang";
-const DRAFT_KEY = "bolo.draft";
+const drafts = new Map<AppMode, ConvState>();
+let draftMode: AppMode = "live";
 
-export const getSavedLanguage = (): string | null => localStorage.getItem(LANG_KEY);
-export const saveLanguage = (code: string) => localStorage.setItem(LANG_KEY, code);
-export const clearLanguage = () => localStorage.removeItem(LANG_KEY);
+export function setDraftMode(mode: AppMode) {
+  draftMode = mode;
+}
 
-/** Keep an in-progress visit across reloads (LOCAL_DRAFT). Finished or empty states are not drafts. */
+/** Keep separate in-progress drafts while this page is open. */
 export function saveDraft(state: ConvState) {
   if (!state.visit || state.phase === "saved" || state.phase === "idle") {
-    if (loadDraft()?.lang === state.lang) localStorage.removeItem(DRAFT_KEY); // never wipe another language's draft
+    if (loadDraft()?.lang === state.lang) clearDraft();
     return;
   }
   const { phase, lang, visit, next, expecting, lines } = state;
-  localStorage.setItem(DRAFT_KEY, JSON.stringify({ phase: phase === "processing" || phase === "error" ? "asking" : phase, lang, visit, next, expecting, lines }));
+  drafts.set(draftMode, { phase: phase === "processing" || phase === "error" ? "asking" : phase, lang, visit, next, expecting, lines });
 }
 
-export function loadDraft(): ConvState | null {
-  const raw = localStorage.getItem(DRAFT_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as ConvState;
-  } catch {
-    localStorage.removeItem(DRAFT_KEY);
-    return null;
-  }
-}
-
-export const clearDraft = () => localStorage.removeItem(DRAFT_KEY);
+export const loadDraft = (): ConvState | null => drafts.get(draftMode) ?? null;
+export const clearDraft = () => { drafts.delete(draftMode); };

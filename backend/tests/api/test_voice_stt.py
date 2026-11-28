@@ -59,13 +59,20 @@ def test_sidecar_400_is_422_bad_recording(settings):
     assert r.status_code == 422 and "record again" in r.json()["detail"]
 
 
-def test_sidecar_failure_is_503_and_not_logged(settings, caplog):
+def test_sidecar_failure_is_reported_and_not_logged(settings, caplog):
     caplog.set_level(logging.DEBUG)
-    r = post(client_with(settings, transcribe_status=500))
-    assert r.status_code == 503
+    assert post(client_with(settings, transcribe_status=500)).status_code == 502   # failed on this recording
+    assert post(client_with(settings, transcribe_status=503)).status_code == 503   # the service is unavailable
     assert SECRET_TEXT not in caplog.text
 
 
 def test_capabilities_expose_stt_languages(settings):
     caps = client_with(settings).get("/api/capabilities").json()
     assert caps["stt"] == {"provider": "ai4bharat-indicconformer", "live": True, "languages": ["hi", "bn"]}
+
+
+def test_a_failure_on_this_recording_is_502_not_unavailable(settings):
+    c = client_with(settings, transcribe_status=500)
+    r = post(c)
+    assert r.status_code == 502 and "try again" in r.json()["detail"]
+    assert c.get("/api/capabilities").json()["services"]["asr"]["ok"] is True   # the service itself is still up

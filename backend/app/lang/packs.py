@@ -15,15 +15,16 @@ from app.config import Settings
 PROMPT_KEYS = [
     "welcome", "press_to_speak",
     "ask.village", "ask.households_visited", "ask.vaccine", "ask.count", "ask.person_name",
-    "ask.symptoms", "ask.referred_to", "ask.age_years", "ask.duration_days",
+    "ask.symptoms", "ask.referred_to", "ask.age_years", "ask.duration_days", "ask.relation", "who.household",
     "readback.header", "readback.households", "readback.vaccine_due", "readback.vaccine_given",
     "readback.sick_referral", "readback.home_visit", "readback.question",
-    "repeat_yes_no", "ask_correction", "too_short", "saved", "picker_hint", "network_retry",
+    "repeat_yes_no", "repeat_unsure", "ask_correction", "too_short", "saved", "picker_hint", "network_retry",
 ]
 
 UI_KEYS = [
     "app_name", "demo_banner", "live_chip", "external_audio_notice", "choose_language", "coming_later",
-    "start_visit", "scripted_tag", "typed_tag", "type_instead", "send", "mic_unavailable", "transcript_title",
+    "start_visit", "scripted_tag", "typed_tag", "spoken_tag", "type_instead", "send", "mic_unavailable",
+    "stt_unavailable", "recording_unusable", "transcript_title",
     "status.confirmed", "status.needs_check", "status.missing", "save", "saved", "pending_sync",
     "sync_failed", "incentive_earned", "incentive_pending", "incentive_label", "incomplete_entries",
     "dont_know", "demo_data", "yes", "no", "retry",
@@ -32,6 +33,7 @@ UI_KEYS = [
     "entry.sick_referral", "entry.vaccine_due", "entry.vaccine_given", "entry.home_visit",
     "corrected_mark", "another_visit", "choose_clip", "listening", "processing", "change_language",
     "today_register", "your_reply", "ok", "worker_name", "visit_saved_title", "speak", "stop", "delete", "fell_back", "storage_fallback",
+    "leave_demo", "setup_title", "setup_name", "setup_village", "setup_continue", "setup_failed", "mic_denied", "mic_policy", "mic_insecure", "mic_unsupported", "mic_no_device", "mic_busy", "mic_failed", "mic_retry", "recording_silent", "recording_too_long", "stt_failed", "stt_no_language", "heard_title", "heard_hint", "record_again", "speak_again", "speak_stop", "speech_preparing", "speech_failed", "my_visits", "no_visits", "visit_complete", "visit_needs_check",
 ]
 
 
@@ -51,6 +53,8 @@ class Lexicon(BaseModel):
     tag_particles: list[str] = []
     correction_markers: list[str] = []
     dont_know: list[str] = []
+    hedges: list[str] = []           # she is unsure of the value ("शायद", "মনে হয়"): it stays to be checked
+    number_hedges: list[str] = []    # unsure only right before a number ("about 7", "करीब 7"; "करीब" also means "near")
     number_words: dict[str, int] = {}
     number_suffixes: list[str] = []   # classifiers glued to numbers, e.g. bn "বারোটা" → 12
     case_suffixes: list[str] = []     # case endings glued to names, e.g. bn "ভাইয়ের"

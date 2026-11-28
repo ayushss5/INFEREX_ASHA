@@ -6,4 +6,5 @@ frontend/dist
 .superpowers
 .env
 *.db
+**/bolo-confirmation.key
 docs

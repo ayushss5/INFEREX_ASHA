@@ -206,3 +206,10 @@ def test_requests_are_serialised_through_the_model():
         for t in threads:
             t.join()
     assert peak[0] == 1
+
+
+def test_silence_is_rejected_before_the_model(client, engine):
+    from asr.tests.test_audio import wav_of
+    r = post(client, audio=wav_of(np.zeros(16000)))
+    assert r.status_code == 400 and "no speech" in r.json()["detail"]
+    assert engine.calls == []

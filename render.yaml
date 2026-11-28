@@ -1,17 +1,25 @@
 # Render Blueprint — hosted demo (scripted speech + rule-based extraction only).
-# Free plan: 512 MB RAM, sleeps after 15 min idle (~1 min cold start), local files reset on redeploy/restart.
+# The SQLite database and the confirmation key must survive restarts and redeploys, so they live on a persistent disk.
+# Render attaches disks only to paid instance types: this uses the smallest one, 0.5c-512mb (it costs money; the free
+# plan has no disk). With a disk the service runs as one instance and has a few seconds of downtime on each deploy.
 services:
   - type: web
     name: bolo-asha-demo
     runtime: docker
-    plan: free
+    plan: 0.5c-512mb
     healthCheckPath: /api/health
+    disk:
+      name: bolo-data
+      mountPath: /data          # visits (bolo.db) are kept here across restarts and redeploys
+      sizeGB: 1
     envVars:
       - key: EXTRACTION_PROVIDER
-        value: rules          # no Ollama in the cloud; never depends on a laptop or GPU
+        value: rules            # no Ollama in the cloud; never depends on a laptop or GPU
       - key: GEMMA_ENABLED
         value: "false"
       - key: DEMO_SEED
-        value: "true"
+        value: "true"           # synthetic demo visits, seeded once into the empty database
       - key: DATABASE_URL
-        value: sqlite:////tmp/bolo.db   # ephemeral: synthetic demo data re-seeds on each start
+        value: sqlite:////data/bolo.db
+      - key: CONFIRMATION_SECRET
+        generateValue: true     # created once by Render and then kept: signs every read-back and confirmation

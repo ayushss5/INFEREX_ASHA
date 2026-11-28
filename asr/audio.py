@@ -15,6 +15,11 @@ MAX_SECONDS = 30.0
 MIN_SECONDS = 0.1
 MAX_BYTES = 2 * 1024 * 1024
 RATE_RANGE = (8000, 192000)
+# Silence gate: if even the loudest 30 ms of the recording is below -50 dBFS, nothing was said (the model would
+# otherwise invent a syllable). Much lower than the browser's own check (whole-recording RMS 0.01, about -40 dBFS),
+# so quiet speech that the app accepts is never rejected here.
+SILENCE_DBFS = -50.0
+FRAME_SECONDS = 0.03
 
 
 class AudioError(ValueError):
@@ -65,7 +70,18 @@ def decode_wav(data: bytes) -> tuple[np.ndarray, int]:
     samples = _pcm_to_float(frames[:usable], width)
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1, dtype=np.float32)
+    if loudest_frame_dbfs(samples, rate) < SILENCE_DBFS:
+        raise AudioError("no speech in the recording (it is silent)")
     return np.ascontiguousarray(samples, dtype=np.float32), rate
+
+
+def loudest_frame_dbfs(samples: np.ndarray, rate: int) -> float:
+    """Level of the loudest 30 ms frame, in dB relative to full scale (-inf for digital silence)."""
+    frame = max(1, int(rate * FRAME_SECONDS))
+    whole = len(samples) // frame * frame
+    frames = samples[:whole].reshape(-1, frame) if whole else samples.reshape(1, -1)
+    loudest = float(np.sqrt(np.mean(np.square(frames, dtype=np.float64), axis=1)).max())
+    return -np.inf if loudest == 0 else 20 * np.log10(loudest)
 
 
 def resample(samples: np.ndarray, rate: int) -> np.ndarray:

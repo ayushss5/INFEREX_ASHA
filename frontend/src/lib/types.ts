@@ -35,9 +35,11 @@ export interface Visit {
   households_visited: Field;
   entries: Entry[];
   transcript: string[];
+  transcript_sources?: (UtteranceSource | null)[]; // one per transcript line, set by the server
   history: HistoryItem[];
   is_synthetic: boolean;
   confirmed_at: string | null;
+  confirmation_token?: string | null; // issued by the server with ready_to_save; saving needs it
 }
 
 export type NextKind = "ask" | "readback" | "repeat" | "picker" | "ask_correction" | "ready_to_save";
@@ -48,11 +50,12 @@ export interface Next {
   audio_url: string | null;
   picker: "number" | "choice" | "text" | null;
   choices: string[] | null;
+  readback_token?: string | null;
 }
 
 export type Expecting =
   | { kind: "answer"; path: string; attempt: number }
-  | { kind: "confirm"; attempt: number }
+  | { kind: "confirm"; attempt: number; readback?: string }
   | { kind: "correction"; attempt?: number };
 
 export type UtteranceSource = "scripted" | "typed" | "live" | "picker";
@@ -69,6 +72,21 @@ export interface StepReply {
 }
 
 export interface Capability { provider: string; live: boolean; languages?: string[] }
+/** One service, from a real check on the server (a health call, a model list, a database query). */
+export interface ServiceState {
+  ok: boolean;
+  configured?: boolean;
+  detail?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  languages?: string[];
+  installed?: boolean;
+  loaded?: boolean;
+  url?: string | null;
+  backend?: string;
+  fallback?: boolean;
+}
+export interface Services { api: ServiceState; database: ServiceState; asr: ServiceState; ollama: ServiceState; gemma: ServiceState; tts: ServiceState }
 export interface LanguageInfo { code: string; name_native: string; name_en: string; dir: "ltr" | "rtl"; status: "available" | "planned" }
 export interface Capabilities {
   mode: "demo" | "live" | "mixed";
@@ -78,6 +96,7 @@ export interface Capabilities {
   external_audio: boolean;
   languages: LanguageInfo[];
   storage?: { backend: "postgres" | "sqlite"; provider: "supabase" | "postgres" | "sqlite"; fallback: boolean; detail: string | null };
+  services?: Services;
 }
 
 export interface LanguagePackInfo {
@@ -105,4 +124,4 @@ export interface IncentiveSummary {
 }
 
 export interface VisitListItem { visit: Visit; is_complete: boolean; worker_name: string }
-export interface Worker { id: string; display_name: string; village: string; language: string; total: number; incomplete: number }
+export interface Worker { id: string; display_name: string; village: string; language: string; total: number; incomplete: number; is_demo?: boolean }

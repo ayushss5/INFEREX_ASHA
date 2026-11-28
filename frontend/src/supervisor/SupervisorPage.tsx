@@ -18,15 +18,21 @@ export function SupervisorPage() {
   const [error, setError] = useState(false);
   const [storage, setStorage] = useState<Capabilities["storage"] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const filters = useMemo(() => ({ worker_id: workerId || undefined, date_from: from || undefined, date_to: to || undefined, complete: complete || undefined }),
-    [workerId, from, to, complete]);
+  // demo records (sample data, or anything recorded in demo mode) only when asked for: ?demo=1 or the switch
+  const [showDemo, setShowDemo] = useState(() => new URLSearchParams(location.search).get("demo") === "1");
+  const filters = useMemo(() => ({ worker_id: workerId || undefined, date_from: from || undefined, date_to: to || undefined,
+    complete: complete || undefined, include_synthetic: showDemo ? undefined : "false" }),
+    [workerId, from, to, complete, showDemo]);
 
   useEffect(() => {
     document.documentElement.lang = "en";
     document.documentElement.dir = "ltr";
-    listWorkers().then(setWorkers).catch(() => setError(true));
     getCapabilities().then((c) => setStorage(c.storage ?? null)).catch(() => setStorage(null));
   }, []);
+  useEffect(() => {
+    listWorkers(showDemo).then(setWorkers).catch(() => setError(true));
+    if (!showDemo && workerId.startsWith("demo-")) setWorkerId("");
+  }, [showDemo]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = JSON.stringify(filters);
   useEffect(() => {
     let current = true;
@@ -40,10 +46,10 @@ export function SupervisorPage() {
     <div className="sv">
       <header className="sv-head">
         <h1>Bolo ASHA <span>Supervisor review</span></h1>
-        <p className="sv-banner">All records here are synthetic demo data. Incentive figures use illustrative sample rates, not NHM rates.</p>
+        <p className="sv-banner">Incentive figures use illustrative sample rates, not NHM rates.{showDemo && " Demo records are shown, each marked Demo."}</p>
         {storage && (storage.fallback
           ? <p className="sv-storage sv-error" role="alert">Database unavailable: {storage.detail ?? "using local storage"}. New visits are kept on this server only.</p>
-          : <p className="sv-storage">Records stored in {storage.provider === "supabase" ? "Supabase (PostgreSQL)" : storage.provider === "postgres" ? "PostgreSQL" : "local SQLite (demo)"}</p>)}
+          : <p className="sv-storage">Records stored in {storage.provider === "supabase" ? "Supabase (PostgreSQL)" : storage.provider === "postgres" ? "PostgreSQL" : "local SQLite"}</p>)}
       </header>
       <div className="sv-body">
         <nav className="sv-workers" aria-label="ASHA workers">
@@ -72,10 +78,13 @@ export function SupervisorPage() {
                 </label>
               ))}
             </fieldset>
+            <label className="sv-demo-toggle">
+              <input type="checkbox" checked={showDemo} onChange={(e) => setShowDemo(e.target.checked)} data-testid="show-demo" /> Include demo data
+            </label>
             <a className="sv-export" href={csvUrl(filters)} download data-testid="export">Export CSV</a>
           </form>
           {error && <p className="sv-error" role="alert">Could not load records. Check the connection and reload.</p>}
-          {items && items.length === 0 && <p className="sv-muted">No visits match these filters. Widen the dates or choose all workers.</p>}
+          {items && items.length === 0 && <p className="sv-muted">No visits match these filters. Widen the dates, choose all workers{showDemo ? "" : ", or include demo data"}.</p>}
           {items && items.length > 0 && (
             <table className="sv-table" data-testid="visit-table">
               <caption className="visually-hidden">Confirmed visits, newest first</caption>

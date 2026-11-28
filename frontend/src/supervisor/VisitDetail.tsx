@@ -30,7 +30,7 @@ export function VisitDetail({ item, onClose }: { item: VisitListItem; onClose: (
             <tr key={e.id} className="sv-entry"><th scope="row">#{i + 1} {ENTRY_LABEL[e.type]}</th>
               <td>
                 <table className="sv-subfields"><tbody>
-                  {ENTRY_FIELDS.filter((f) => e[f].value !== null || e[f].status !== "missing" || ["age_years", "person_name"].includes(f) && e.type === "sick_referral")
+                  {ENTRY_FIELDS.filter((f) => e[f].value !== null || e[f].status !== "missing" || ["age_years", "person_name", "relation"].includes(f) && e.type === "sick_referral")
                     .map((f) => <tr key={f}><th scope="row">{FIELD_LABEL[f]}</th><Cell status={e[f].status} value={e[f].value} lang={v.language} /></tr>)}
                 </tbody></table>
               </td>

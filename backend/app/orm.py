@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
-from app.schemas import REQUIRED, Entry, Visit
+from app.schemas import ENTRY_FIELDS, REQUIRED, Entry, Field, Visit
 
 INT32 = range(-(2**31), 2**31)
 
@@ -92,10 +92,23 @@ class VisitEntryRow(Base):
     needs_attention: Mapped[bool] = mapped_column(Boolean)
 
 
+def _unresolved(field: Field) -> bool:
+    """Something was recorded or said for this field, and it is still not confirmed."""
+    return field.status != "confirmed" and (field.value is not None or bool(field.evidence))
+
+
+def flagged_fields(visit: Visit, entry: Entry | None) -> list[str]:
+    """What the supervisor should look at: any required field not confirmed, and any other field left unresolved
+    (a value still to be checked, an unsupported relation, something she said she does not know)."""
+    out = [name for name in ("village", "households_visited") if getattr(visit, name).status != "confirmed"]
+    if entry is not None:
+        out += [f for f in ENTRY_FIELDS if getattr(entry, f).status != "confirmed"
+                and (f in REQUIRED[entry.type] or _unresolved(getattr(entry, f)))]
+    return out
+
+
 def needs_attention(visit: Visit, entry: Entry | None) -> bool:
-    """A visit-level or required entry field is not confirmed yet (the supervisor should look)."""
-    fields = [visit.village, visit.households_visited] + ([getattr(entry, f) for f in REQUIRED[entry.type]] if entry else [])
-    return any(f.status != "confirmed" for f in fields)
+    return bool(flagged_fields(visit, entry))
 
 
 def _text(value) -> str | None:

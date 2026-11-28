@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 .env
 *.db
+# the server's signing key, kept beside a SQLite database (backend/app/engine/confirmation.py)
+bolo-confirmation.key
 backend/static/
 .superpowers/
 .pytest_cache/

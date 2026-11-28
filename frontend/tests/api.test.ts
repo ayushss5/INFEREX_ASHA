@@ -44,3 +44,16 @@ test("conversation turns wait longer than the backend's 30 s Gemma limit", async
   expect(outcome).toBeInstanceOf(NetworkError);
   vi.useRealTimers();
 });
+
+test("how the worker gave each utterance travels to the server with it", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    bodies.push(JSON.parse(init.body as string));
+    return new Response(JSON.stringify({}), { status: 200 });
+  }));
+  const { sendTurn } = await import("../src/lib/api");
+  const visit = { id: "v" } as never;
+  await sendTurn("hi", "w", { kind: "start", transcript: "आज…", source: "live" });
+  await sendTurn("hi", "w", { kind: "turn", transcript: "सात साल", source: "typed" }, visit, { kind: "answer", path: "p", attempt: 0 });
+  expect(bodies.map((b) => b.source)).toEqual(["live", "typed"]);
+});

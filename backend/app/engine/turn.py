@@ -1,6 +1,7 @@
 """Rule-based interpretation of a reply to a question, a read-back, or a request for corrections."""
 
 from app.engine.rules import apply_self_corrections
+from app.engine.validate import relation_codes
 from app.lang.normalize import normalize
 from app.lang.yesno import classify_short
 from app.schemas import NUMERIC_FIELDS, REQUIRED, PatchOp, TurnResult, Visit
@@ -15,18 +16,38 @@ def _corrected(utterance: str, pack) -> str:
     return apply_self_corrections(normalize(utterance, pack), pack)
 
 
+NAME_LIKE = {"village", "person_name", "referred_to"}  # names of places, people and facilities
+
+
 def _answer_value(field: str, utterance: str, pack):
+    """The value her reply gives for the field asked about, or None when the reply does not fit that field:
+    "सात साल" (seven years) is an age, not a village or a number of houses."""
     norm = _corrected(utterance, pack)
     tokens = norm.split()
+    if field == "relation":  # who is sick: exactly one relation named ("उनकी बेटी", "নিজে"), else not an answer
+        codes = relation_codes(utterance, pack)
+        return codes.pop() if len(codes) == 1 else None
+    keywords = {normalize(k, pack): f for k, f in pack.lexicon.field_keywords.items()}
+    named = {keywords[t] for t in tokens if t in keywords}   # fields her words point to ("साल" → age_years)
     if field in NUMERIC_FIELDS:
-        digits = [t for t in tokens if t.isdigit()]
-        return int(digits[0]) if digits else None
+        digits = {t for t in tokens if t.isdigit()}
+        if len(digits) != 1:                                   # no number, or two different ones ("दस बारह")
+            return None
+        if named & NUMERIC_FIELDS and field not in named:     # a number of something else
+            return None
+        return int(digits.pop())
     for choice in pack.lexicon.choices.get(field, []):
         if f" {normalize(choice, pack)} " in f" {norm} ":
             return choice
+    if field in pack.lexicon.choices and field not in NAME_LIKE:   # a closed list (vaccines): one of them or nothing
+        return None
     fillers = {normalize(f, pack) for f in pack.lexicon.fillers}
     words = [t for t in tokens if t not in fillers]
-    return " ".join(words) or None
+    if field in NAME_LIKE and (any(t.isdigit() for t in words) or named - {field}):
+        return None
+    if all(t.isdigit() or t in keywords for t in words):      # only numbers and field words: no symptom, no name
+        return None
+    return " ".join(words)
 
 
 def _target_path(visit: Visit, field: str) -> str | None:

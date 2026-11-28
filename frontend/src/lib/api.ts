@@ -41,11 +41,14 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const getCapabilities = () => request<Capabilities>("/api/capabilities");
 export const getLanguage = (code: string) => request<LanguagePackInfo>(`/api/languages/${code}`);
 export const getScenario = (lang: string) => request<Scenario>(`/api/demo/${lang}/scenario`);
+export const prepareSpeech = (lang: string, text: string) =>
+  request<{ audio_url: string | null }>("/api/speech/prepare", json("POST", { lang, text }));
 
-export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit?: Visit, expecting?: Expecting) {
-  const { kind, source: _source, ...rest } = req;
-  if (kind === "start") return request<StepReply>("/api/visit/start", json("POST", { lang, worker_id: workerId, ...rest }), TURN_TIMEOUT_MS);
-  return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest }), TURN_TIMEOUT_MS);
+export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit?: Visit, expecting?: Expecting, demo = false) {
+  const { kind, ...rest } = req; // rest keeps `source`: the server stores how each utterance was given
+  const mode = demo ? { demo: true } : {};   // demo-mode visits are marked as demo data by the server
+  if (kind === "start") return request<StepReply>("/api/visit/start", json("POST", { lang, worker_id: workerId, ...rest, ...mode }), TURN_TIMEOUT_MS);
+  return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest, ...mode }), TURN_TIMEOUT_MS);
 }
 
 export async function transcribe(lang: string, wav: Blob): Promise<string> {
@@ -64,5 +67,7 @@ export function listVisits(filters: Record<string, string | undefined> = {}) {
 }
 export const csvUrl = (filters: Record<string, string | undefined> = {}) =>
   `/api/visits.csv?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][])}`;
-export const listWorkers = () => request<Worker[]>("/api/workers");
+export const listWorkers = (includeDemo = true) => request<Worker[]>(`/api/workers${includeDemo ? "" : "?include_demo=false"}`);
+export const registerWorker = (display_name: string, village: string, language: string) =>
+  request<Worker>("/api/workers", json("POST", { display_name, village, language }));
 export const getIncentives = (workerId: string) => request<IncentiveSummary>(`/api/incentives?worker_id=${encodeURIComponent(workerId)}`);

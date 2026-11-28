@@ -22,6 +22,12 @@ Generated examples from the demo visit:
 - Question: **রহিম ভাই-এর মেয়ের বয়স কত?**
 - Read-back: **আপনি সোনারপুর-এ 12টা বাড়ি গিয়েছেন। রহিম ভাই-এর মেয়ের 3 দিন ধরে জ্বর, PHC-তে পাঠানো হয়েছে। বয়স 7 বছর। 1টা বাচ্চার measles-এর টিকা বাকি। সব ঠিক আছে?**
 
+New in this round (each line is what the app produced in its tests):
+
+- Who is sick, when it is not clear. The speech recogniser heard "রহিম ভাইয়ের মেয়ের" as "রহিম ভাইজের মেজের", and the app asked instead of guessing: **অসুস্থ কে — রহিম ভাইজ নিজে, নাকি ওঁর পরিবারের অন্য কেউ?**
+- If she does not know who is sick, the app asks nothing more about the patient, and the read-back names the household instead: **রহিম ভাই-এর পরিবারের রোগীর 3 দিন ধরে জ্বর, PHC-তে পাঠানো হয়েছে।**
+- After an unsure answer (*"মনে হয় সাত বছর"*): **ঠিক করে বলুন — রহিম ভাই-এর মেয়ের বয়স কত? নিশ্চিত না হলে 'জানি না' বলুন।**
+
 | Key | Text |
 |---|---|
 | `welcome` | নমস্কার! বলো আশা-য় আপনাকে স্বাগত। |
@@ -35,9 +41,11 @@ Generated examples from the demo visit:
 | `ask.referred_to` | {who} ক্ষেত্রে কোথায় পাঠিয়েছেন? |
 | `ask.age_years` | {who} বয়স কত? |
 | `ask.duration_days` | {who} কত দিন ধরে সমস্যা? |
+| `ask.relation` | অসুস্থ কে — {person_name} নিজে, নাকি ওঁর পরিবারের অন্য কেউ? |
 | `who.relation` | {person_name}-এর {relation} |
 | `who.self` | {person_name}-এর |
 | `who.unknown` | রোগীর |
+| `who.household` | {person_name}-এর পরিবারের রোগীর |
 | `rel.son` | ছেলের |
 | `rel.daughter` | মেয়ের |
 | `rel.wife` | স্ত্রীর |
@@ -61,6 +69,7 @@ Generated examples from the demo visit:
 | `readback.question` | সব ঠিক আছে? |
 | `repeat_prefix` | মাফ করবেন, বুঝতে পারিনি। |
 | `repeat_yes_no` | মাফ করবেন, বুঝতে পারিনি। দয়া করে হ্যাঁ বা না বলুন। |
+| `repeat_unsure` | ঠিক করে বলুন — {question} নিশ্চিত না হলে 'জানি না' বলুন। |
 | `ask_correction` | কী বদলাতে হবে? বলুন। |
 | `ask_which` | কার কথা বলছেন? একটু বলুন। |
 | `too_short` | আওয়াজ পরিষ্কার আসেনি। আবার বলুন। |
@@ -68,8 +77,30 @@ Generated examples from the demo visit:
 | `picker_hint` | নিচ থেকে বেছে নিন। |
 | `network_retry` | ইন্টারনেট পাওয়া যাচ্ছে না। আবার চেষ্টা করুন। |
 
+## C. New screen text, and words the app listens for
+
+The app reads these from `languages/bn/ui.json` and `languages/bn/lexicon.json`.
+
+| Key | Text | Where it appears |
+|---|---|---|
+| `stt_unavailable` | কথা শুনে লেখার ব্যবস্থা এখন কাজ করছে না। দয়া করে নিচে লিখে জানান। | the speech service is down; typing still works |
+| `recording_unusable` | রেকর্ডিংটি ব্যবহার করা যায়নি। দয়া করে আবার রেকর্ড করুন। | a silent or unusable recording |
+| `spoken_tag` | বলা হয়েছে | label on a transcript line she spoke (beside "scripted" and "typed") |
+| `rel.self` | নিজে | the relation row of her register when the named person is the patient |
+
+- **Choices for "who is sick"** (large buttons after two unclear answers): নিজে · ছেলে · মেয়ে · বউ · স্বামী · মা · বাবা · নাতি · নাতনি · বউমা
+- **Words taken to mean "that person themself":** নিজে · নিজেই
+- **Words that make an answer unsure** (the value is not taken as fact, and the app asks again):
+  - anywhere in the answer: মনে হয় · সম্ভবত · হয়তো · বোধহয় · আনুমানিক · ঠিক মনে নেই · ঠিক জানি না
+  - only right before a number: প্রায়
+- **Facility words written as one word** (the speech recogniser wrote "পিএইচসিতে"): পিএইচসিতে → PHC · সিএইচসিতে → CHC
+
 Questions for the reviewer:
 1. Is "ভিজিট" natural, or "পরিদর্শন" / "বাড়ি যাওয়া"?
 2. Do ASHA workers say "PHC" in English, or "প্রাথমিক স্বাস্থ্য কেন্দ্র"?
 3. The app builds "রহিম ভাই-এর" automatically from a name. Acceptable, or should it always try "ভাইয়ের"?
 4. "{who} ক্ষেত্রে কোথায় পাঠিয়েছেন?" — natural?
+5. "অসুস্থ কে — রহিম ভাই নিজে, নাকি ওঁর পরিবারের অন্য কেউ?" — natural? "ওঁর" or "ওনার"?
+6. "রহিম ভাই-এর পরিবারের রোগীর" — acceptable when she does not know who in the family is ill?
+7. "ঠিক করে বলুন — … নিশ্চিত না হলে 'জানি না' বলুন।" — polite and clear enough?
+8. Which other words do workers use when unsure of an age or a count? Is "সাত বছর হবে" on its own usually unsure? The app does not treat "হবে" alone as unsure, because "পাঠাতে হবে" is not.

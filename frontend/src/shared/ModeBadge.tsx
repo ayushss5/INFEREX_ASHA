@@ -1,33 +1,26 @@
 import type { Capabilities } from "../lib/types";
 import { useI18n } from "./i18n";
 
-export const DEMO_BANNER = "DEMO MODE — scripted speech and rule-based extraction.";
+export const DEMO_BANNER = "DEMO MODE — sample lines and sample data; nothing here is a real visit.";
 
-export function ModeBadge({ caps, fellBack }: { caps: Capabilities; fellBack?: boolean }) {
+/** The demo banner (only when demo mode was chosen) and the warnings the worker must see in her own language. */
+export function ModeBadge({ caps, fellBack, demo = caps.mode === "demo", onLeaveDemo }: {
+  caps: Capabilities; fellBack?: boolean; demo?: boolean; onLeaveDemo?: () => void;
+}) {
   const { t } = useI18n();
-  const fallback = caps.storage?.fallback ? <span className="storage-warning">{t("storage_fallback")}</span> : null;
-  if (caps.mode === "demo") {
+  const storage = caps.storage?.fallback ? <span className="storage-warning">{t("storage_fallback")}</span> : null;
+  const fell = fellBack ? <span className="chip chip-warn" role="alert">{t("fell_back")}</span> : null;
+  if (demo) {
     return (
-      <div className="mode-badge mode-demo" role="status">
+      <div className="mode-badge mode-demo" role="status" data-testid="demo-banner">
         <strong lang="en">{DEMO_BANNER}</strong>
         <span>{t("demo_banner")}</span>
-        {fallback}
+        {onLeaveDemo && <button className="leave-demo" onClick={onLeaveDemo}>{t("leave_demo")}</button>}
+        {fell}
+        {storage}
       </div>
     );
   }
-  const chips = [
-    ["STT", caps.stt], ["Extraction", caps.extraction], ["TTS", caps.tts],
-  ] as const;
-  return (
-    <div className="mode-badge mode-live" role="status">
-      {chips.map(([label, c]) => (
-        <span key={label} className={c.live ? "chip chip-live" : "chip"} lang="en">
-          {label}: {c.live ? `${t("live_chip")} · ${c.provider}` : `demo · ${c.provider}`}
-        </span>
-      ))}
-      {fellBack && <span className="chip chip-warn">{t("fell_back")}</span>}
-      {caps.external_audio && <span className="external-notice">{t("external_audio_notice")}</span>}
-      {fallback}
-    </div>
-  );
+  if (!fell && !storage) return null;
+  return <div className="mode-badge mode-live" role="status">{fell}{storage}</div>;
 }

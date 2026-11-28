@@ -1,9 +1,10 @@
+import { classifyMicError, micPrecheck, type MicProblem } from "./mic";
 import { trackLevel } from "./level";
 import { MAX_SECONDS, TARGET_RATE, downsample } from "./wav";
 
 export class MicUnavailable extends Error {
   name = "MicUnavailable";
-  constructor(public reason: "denied" | "insecure" | "no_device") {
+  constructor(public reason: MicProblem) {
     super(reason);
   }
 }
@@ -12,38 +13,63 @@ export interface Recording {
   stop(): Promise<Float32Array>; // 16 kHz mono samples
 }
 
+/** Start capturing the real microphone. Every failure is a MicUnavailable with a reason the worker can act on;
+ * nothing is left running after a failure (the stream and the audio context are released). */
 export async function startRecording(onLevel: (level: number) => void, onAutoStop?: () => void): Promise<Recording> {
-  if (typeof window !== "undefined" && window.isSecureContext === false) throw new MicUnavailable("insecure");
-  if (!navigator.mediaDevices?.getUserMedia) throw new MicUnavailable("no_device");
-  let stream: MediaStream;
+  const pre = micPrecheck();
+  if (pre) throw new MicUnavailable(pre);
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContext();
+  } catch (e) {
+    throw new MicUnavailable(classifyMicError(e));
+  }
+  // Start resuming while the tap still counts as user activation. Permission can take several seconds.
+  const resumed = ctx.resume().then(() => true, () => false);
+  let stream: MediaStream | undefined;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    if (!await resumed) throw new MicUnavailable("failed");
+    await ctx.audioWorklet.addModule("/pcm-worklet.js");
+    return capture(ctx, stream, onLevel, onAutoStop);
   } catch (e) {
-    throw new MicUnavailable(e instanceof DOMException && e.name === "NotAllowedError" ? "denied" : "no_device");
+    stream?.getTracks().forEach((t) => t.stop());
+    void ctx.close().catch(() => {});
+    throw e instanceof MicUnavailable ? e : new MicUnavailable(classifyMicError(e));
   }
-  const ctx = new AudioContext();
-  await ctx.audioWorklet.addModule("/pcm-worklet.js");
-  const source = ctx.createMediaStreamSource(stream);
-  const tap = new AudioWorkletNode(ctx, "pcm-tap");
+}
+
+function capture(context: AudioContext, stream: MediaStream, onLevel: (level: number) => void, onAutoStop?: () => void): Recording {
+  const source = context.createMediaStreamSource(stream);
+  const tap = new AudioWorkletNode(context, "pcm-tap");
+  const mute = context.createGain();
+  mute.gain.value = 0;                                   // pulled by the destination in every browser, but silent
   const chunks: Float32Array[] = [];
   tap.port.onmessage = (e: MessageEvent<Float32Array>) => chunks.push(e.data);
   source.connect(tap);
-  const stopLevel = trackLevel(ctx, source, onLevel);
+  tap.connect(mute).connect(context.destination);
+  const stopLevel = trackLevel(context, source, onLevel);
   const timer = setTimeout(() => onAutoStop?.(), MAX_SECONDS * 1000);
+  const track = stream.getAudioTracks()[0];
+  track?.addEventListener("ended", () => onAutoStop?.(), { once: true });   // unplugged, or taken by the system
 
+  let stopped: Promise<Float32Array> | null = null;
   return {
-    async stop() {
-      clearTimeout(timer);
-      stopLevel();
-      source.disconnect();
-      tap.disconnect();
-      stream.getTracks().forEach((t) => t.stop());
-      const rate = ctx.sampleRate;
-      await ctx.close();
-      const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-      let o = 0;
-      for (const c of chunks) { all.set(c, o); o += c.length; }
-      return downsample(all, rate, TARGET_RATE);
+    stop() {
+      stopped ??= (async () => {
+        clearTimeout(timer);
+        stopLevel();
+        source.disconnect();
+        tap.disconnect();
+        stream.getTracks().forEach((t) => t.stop());
+        const rate = context.sampleRate;
+        await context.close().catch(() => {});
+        const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+        let o = 0;
+        for (const c of chunks) { all.set(c, o); o += c.length; }
+        return downsample(all, rate, TARGET_RATE);
+      })();
+      return stopped;
     },
   };
 }

@@ -16,6 +16,12 @@ services:
       GEMMA_ENABLED: ${GEMMA_ENABLED:-true}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-${OLLAMA_URL:-http://host.docker.internal:11434}}
       GEMMA_MODEL: ${GEMMA_MODEL:-${OLLAMA_MODEL:-gemma4:latest}}
+      # Visits and the confirmation signing key are kept on the bolo-data volume (/data), so both survive restarts,
+      # `docker compose down` and image rebuilds; every app container using the volume shares the same key.
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/bolo.db}
+      DATA_DIR: /data
+      # Optional: one shared secret instead of the key file (needed for PostgreSQL across several hosts)
+      CONFIRMATION_SECRET: ${CONFIRMATION_SECRET:-}
     extra_hosts:
       # lets the optional Ollama provider reach Ollama running natively on the host
       - "host.docker.internal:host-gateway"

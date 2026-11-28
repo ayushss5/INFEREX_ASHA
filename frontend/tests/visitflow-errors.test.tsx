@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function start() {
   render(<I18nContext.Provider value={makeI18n(pack)}>
-    <VisitFlow caps={caps} scenario={scenario} workerId="w" draft={null} onSaved={() => {}} />
+    <VisitFlow caps={caps} scenario={scenario} workerId="w" draft={null} mode="demo" onSaved={() => {}} />
   </I18nContext.Provider>);
   fireEvent.click(screen.getByTestId("start-visit"));
   fireEvent.click(screen.getByText("आज…"));

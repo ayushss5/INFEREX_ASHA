@@ -7,7 +7,6 @@ completed and its output passed schema validation; a step that silently fell bac
 Synthetic demo content only.
 """
 import os
-from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,8 +84,9 @@ def sick(visit):
 
 def save(client, body):
     visit = body["visit"]
-    assert client.put(f"/api/visits/{visit['id']}", json=visit).status_code == 422   # no confirmation stamp, no save
-    visit["confirmed_at"] = datetime.now(timezone.utc).isoformat()
+    assert visit["confirmed_at"] and visit["confirmation_token"]              # stamped by the server with ready_to_save
+    forged = {**visit, "confirmation_token": None}
+    assert client.put(f"/api/visits/{visit['id']}", json=forged).status_code == 422   # a stamp alone does not save
     saved = client.put(f"/api/visits/{visit['id']}", json=visit)
     assert saved.status_code == 200 and saved.json()["created"] is True
     assert visit["id"] in {v["visit"]["id"] for v in client.get("/api/visits").json()}
@@ -108,7 +108,7 @@ def run_visit(client, lang, worker, transcript, answers, correction, corrected, 
         assert len(asked) <= 4, "clarification did not converge"
     assert body["next"]["kind"] == "readback", body["next"]
     before = body["visit"]
-    body = gemma_step(turn(client, lang, body, correction, {"kind": "confirm", "attempt": 0}))
+    body = gemma_step(turn(client, lang, body, correction, confirm_after(body)))
     assert body["intent"] == "correct", body
     path, value = corrected
     after = body["visit"]
@@ -118,9 +118,14 @@ def run_visit(client, lang, worker, transcript, answers, correction, corrected, 
     # every other field is unchanged by the correction
     assert after["village"] == before["village"]
     assert [{k: v for k, v in e.items()} for e in after["entries"]] == before["entries"]
-    body = local_step(turn(client, lang, body, confirm, {"kind": "confirm", "attempt": 0}))
+    body = local_step(turn(client, lang, body, confirm, confirm_after(body)))
     assert body["next"]["kind"] == "ready_to_save"
     return asked, save(client, body)
+
+
+def confirm_after(body):
+    """What the browser expects after a read-back: a yes or a correction, with the server's read-back token."""
+    return {"kind": "confirm", "attempt": 0, "readback": body["next"]["readback_token"]}
 
 
 def test_health_reports_the_real_model(client):
@@ -224,7 +229,7 @@ def test_dont_know_answer_keeps_the_field_unknown(client):
     assert age["value"] is None and age["status"] == "missing"
 
 
-# --- Gemma's own uncertainty drives clarification (no deterministic rule can flag a single, quoted number) ---
+# --- A hedged value is asked again: Gemma rates it unsure, and the app's own hedge check flags it too ---
 
 @pytest.mark.parametrize("lang,transcript,answer", [
     ("hi", "आज रामपुर में शायद बारह घर गई, ठीक से याद नहीं। रमेश जी के बेटे को तीन दिन से बुखार है, उसकी उम्र सात साल है, पी एच सी भेजा।", "बारह घर"),
@@ -234,9 +239,67 @@ def test_hedged_value_is_asked_because_gemma_is_unsure(client, lang, transcript,
     body = start(client, lang, "demo-asha-1", transcript)
     houses = body["visit"]["households_visited"]
     # Gemma must not assert the hedged count: either it gives 12 with confidence < 0.7, or it declines (null).
-    # A deterministic rule cannot cause this here: the quote holds a single number and is in the transcript.
+    # (the app's hedge check also keeps it unconfirmed; the confidence assertion is about Gemma itself)
     assert houses["status"] != "confirmed", houses
     assert (houses["value"] == 12 and houses["confidence"] < 0.7) or houses["value"] is None, houses
     assert body["next"]["kind"] == "ask" and body["next"]["path"] == "households_visited", body["next"]
     body = gemma_step(turn(client, lang, body, answer, {"kind": "answer", "path": "households_visited", "attempt": 0}))
     assert body["visit"]["households_visited"]["status"] == "confirmed"
+
+
+# --- Who is sick is asked about, never assumed or invented (real Gemma) ---
+
+def test_a_patient_named_directly_is_asked_about_not_assumed(client):
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। सीता को तीन दिन से बुखार है, पी एच सी भेजा।")
+    entry = sick(body["visit"])
+    assert entry["relation"]["status"] != "confirmed", entry["relation"]
+    assert body["next"]["path"] == f"entries/{entry['id']}/relation", body["next"]
+    assert body["next"]["text"] == "बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?"
+    body = gemma_step(turn(client, "hi", body, "सीता खुद", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
+    rel = sick(body["visit"])["relation"]
+    assert (rel["value"], rel["status"]) == ("self", "confirmed"), rel
+    assert body["next"]["text"] == "सीता की उम्र कितनी है?", body["next"]
+
+
+def test_a_misheard_relation_is_asked_about_not_invented(client):
+    heard = "আজ সোনারোপুরে বারোটা বাড়ি গেলাম রহিম ভাইজের মেজের তিন দিন ধরে জ্বর পিএইচসিতে পাঠিয়ে যেছি"  # real IndicConformer output
+    body = start(client, "bn", "demo-asha-3", heard)
+    entry = sick(body["visit"])
+    assert entry["relation"]["status"] != "confirmed", entry["relation"]
+    assert entry["referred_to"]["status"] == "confirmed", entry["referred_to"]     # "পিএইচসিতে" is PHC
+    assert body["next"]["path"] == f"entries/{entry['id']}/relation" and body["next"]["text"].startswith("অসুস্থ কে — ")
+    body = gemma_step(turn(client, "bn", body, "ওঁর মেয়ে", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
+    rel = sick(body["visit"])["relation"]
+    assert (rel["value"], rel["status"]) == ("daughter", "confirmed"), rel
+    assert "মেয়ের" in body["next"]["text"], body["next"]          # the next question names Rahim's daughter
+
+
+def test_when_she_does_not_know_who_is_sick_nothing_about_the_patient_is_asked(client):
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। रमेश जी के मेजर को तीन दिन से बुखार है, पी एच सी भेजा।")
+    path = body["next"]["path"]
+    assert path.endswith("/relation"), body["next"]
+    r = client.post("/api/visit/turn", json={"lang": "hi", "visit": body["visit"], "picker_value": None, "dont_know": True,
+                                             "expecting": {"kind": "answer", "path": path, "attempt": 2}})
+    assert r.status_code == 200, r.text
+    nxt = r.json()["next"]
+    assert nxt["kind"] == "readback" and "रमेश जी के परिवार के मरीज़" in nxt["text"] and "उम्र" not in nxt["text"], nxt
+
+
+# --- A hedged answer to a question is asked again in its own words; a sure one is then read back (real Gemma) ---
+
+@pytest.mark.parametrize("lang,worker,transcript,unsure,sure,prefix", [
+    ("hi", "demo-asha-1", "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा।",
+     "शायद सात साल", "सात साल", "ठीक-ठीक बताइए — "),
+    ("bn", "demo-asha-3", "আজ সোনারপুরে বারোটা বাড়ি গেলাম। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, পি এইচ সি-তে পাঠিয়েছি।",
+     "মনে হয় সাত বছর", "সাত বছর", "ঠিক করে বলুন — "),
+])
+def test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back(client, lang, worker, transcript, unsure, sure, prefix):
+    body = start(client, lang, worker, transcript)
+    path = body["next"]["path"]
+    assert path.endswith("/age_years"), body["next"]
+    body = gemma_step(turn(client, lang, body, unsure, {"kind": "answer", "path": path, "attempt": 0}))
+    age = sick(body["visit"])["age_years"]
+    assert age["status"] != "confirmed", age
+    assert body["next"]["kind"] == "repeat" and body["next"]["text"].startswith(prefix), body["next"]
+    body = gemma_step(turn(client, lang, body, sure, {"kind": "answer", "path": path, "attempt": 1}))
+    assert sick(body["visit"])["age_years"]["status"] == "confirmed" and body["next"]["kind"] == "readback", body["next"]

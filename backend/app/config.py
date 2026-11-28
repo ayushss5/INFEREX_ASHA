@@ -31,8 +31,15 @@ class Settings(BaseSettings):
     # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
     asr_url: str | None = None
     asr_timeout_s: float = 45.0  # below the browser's 60 s limit so the fallback message reaches the worker
+    # AI4Bharat text-to-speech sidecar (tts/), run natively on the host; unset = questions are shown, not spoken
+    tts_url: str | None = None
+    tts_timeout_s: float = 120.0  # a long read-back is synthesised sentence by sentence on the host's CPU/GPU
     # SQLite by default (no secrets needed). A postgres:// / postgresql:// URL (e.g. Supabase) switches to Postgres.
     database_url: str = "sqlite:////data/bolo.db"
+    # Signs read-backs and confirmations (engine/confirmation.py). Unset: a key file beside the SQLite database, or
+    # in DATA_DIR (the container's persistent volume). Set it for PostgreSQL, Render, or more than one host.
+    confirmation_secret: str | None = Field(None, validation_alias=AliasChoices("CONFIRMATION_SECRET", "confirmation_secret"))
+    data_dir: str = Field("/data", validation_alias=AliasChoices("DATA_DIR", "data_dir"))
     demo_seed: bool = True
     static_dir: str = "/app/static"
     languages_dir: str = _default_dir("languages")

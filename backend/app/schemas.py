@@ -10,15 +10,21 @@ FieldStatus = Literal["confirmed", "needs_check", "missing"]
 FieldSource = Literal["extracted", "clarified", "corrected", "picker", "seed", "said_unknown"]
 EntryType = Literal["vaccine_due", "vaccine_given", "sick_referral", "home_visit"]
 Intent = Literal["confirm", "deny", "correct", "answer", "unclear", "dont_know"]
+# how an utterance reached the app, as the client declared it: spoken into the mic, typed, a demo clip, a tap on screen
+UtteranceSource = Literal["live", "typed", "scripted", "picker"]
 
 ENTRY_FIELDS = ["person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to"]
 NUMERIC_FIELDS = {"households_visited", "age_years", "count", "duration_days"}
 RANGES = {"age_years": (0, 120), "duration_days": (0, 365), "households_visited": (0, 200), "count": (1, 50)}
+# Who the sick person is to the named person. No other relation is recorded: anything else stays unresolved.
+RELATIONS = ("son", "daughter", "wife", "husband", "mother", "father", "grandson", "granddaughter", "daughter_in_law")
+SELF = "self"  # the named person is the patient, recorded only when she says so
 REQUIRED: dict[str, list[str]] = {
     "visit": ["village", "households_visited"],
     "vaccine_due": ["vaccine", "count"],
     "vaccine_given": ["vaccine", "count"],
-    "sick_referral": ["person_name", "symptoms", "referred_to", "age_years"],
+    # relation right after the name: every later question and the read-back say who the patient is
+    "sick_referral": ["person_name", "relation", "symptoms", "referred_to", "age_years"],
     "home_visit": [],
 }
 
@@ -64,9 +70,11 @@ class Visit(BaseModel):
     households_visited: Field = PField(default_factory=Field)
     entries: list[Entry] = []
     transcript: list[str] = []
+    transcript_sources: list[UtteranceSource | None] = []  # one per transcript line; None for lines from older clients
     history: list[HistoryItem] = []
     is_synthetic: bool = True
     confirmed_at: datetime | None = None
+    confirmation_token: str | None = None  # issued by the server with ready_to_save; a save needs it (engine/confirmation)
 
 
 class PatchOp(BaseModel):
@@ -88,3 +96,4 @@ class Next(BaseModel):
     audio_url: str | None = None
     picker: Literal["number", "choice", "text"] | None = None
     choices: list[str] | None = None
+    readback_token: str | None = None  # with a read-back: the client sends it back with the yes

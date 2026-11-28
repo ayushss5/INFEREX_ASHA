@@ -20,7 +20,7 @@ from app.lang.packs import load_registry
 from app.lang.yesno import classify_short
 from app.providers.base import ProviderError
 from app.providers.registry import current_inference
-from app.schemas import ENTRY_FIELDS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
+from app.schemas import ENTRY_FIELDS, RELATIONS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
 
 
 # Parsing is lenient (defaults), but the schema sent to the model marks every field as required
@@ -106,6 +106,8 @@ Return intent and the field changes she asked for:
 - confirm / deny: plain yes / no with nothing to change.
 - dont_know: she does not know the answer.
 - unclear: you cannot tell. Never guess.
+relation (who the sick person is to the named person) is one of: self (the named person is the patient), son,
+daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
 Numbers as integers. "evidence" is an exact quote from her reply."""
 
 
@@ -130,7 +132,7 @@ def _record_summary(visit: Visit) -> str:
     for e in visit.entries:
         for f in ENTRY_FIELDS:
             val = getattr(e, f).value
-            if val is not None or f in ("age_years", "person_name"):
+            if val is not None or f in ("age_years", "person_name") or (f == "relation" and e.type == "sick_referral"):
                 lines.append(f"- entries/{e.id}/{f} ({e.type}) = {val}")
     return "\n".join(lines)
 
@@ -162,8 +164,13 @@ TYPE_FIELDS = {
 def _extraction_schema() -> dict:
     schema = ExtractionDraft.model_json_schema(mode="serialization")
     field = {"$ref": "#/$defs/DraftField"}
+    # relation can only be one of the relations the app records (or null): Gemma once answered "nephew"
+    relation = json.loads(json.dumps(schema["$defs"]["DraftField"]))
+    relation["properties"]["value"] = {"anyOf": [{"type": "string", "enum": list(RELATIONS)}, {"type": "null"}], "title": "Value"}
+    schema["$defs"]["DraftRelation"] = relation
     schema["properties"]["entries"]["items"] = {"anyOf": [
-        {"type": "object", "properties": {"type": {"const": t}, **{f: field for f in fs}}, "required": ["type", *fs]}
+        {"type": "object", "required": ["type", *fs], "properties": {
+            "type": {"const": t}, **{f: {"$ref": "#/$defs/DraftRelation"} if f == "relation" else field for f in fs}}}
         for t, fs in TYPE_FIELDS.items()]}
     return schema
 

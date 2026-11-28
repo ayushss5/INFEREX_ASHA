@@ -20,12 +20,13 @@ export default defineConfig({
         runtimeCaching: [
           { urlPattern: ({ url }) => /^\/api\/(capabilities|languages\/|demo\/|incentives|workers|visits$)/.test(url.pathname),
             handler: "NetworkFirst", options: { cacheName: "bolo-data", networkTimeoutSeconds: 4 } },
-          { urlPattern: ({ url }) => url.pathname.startsWith("/demo-audio/") || url.pathname.startsWith("/api/speak/"),
+          { urlPattern: ({ url, request }) => !request.headers.has("range") &&
+              (url.pathname.startsWith("/demo-audio/") || url.pathname.startsWith("/api/speak/")),
             handler: "CacheFirst", options: { cacheName: "bolo-audio", expiration: { maxEntries: 200 } } },
         ],
       },
     }),
   ],
-  server: { proxy: { "/api": "http://localhost:8080", "/demo-audio": "http://localhost:8080" } },
-  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"] },
+  server: { proxy: { "/api": "http://127.0.0.1:8080", "/demo-audio": "http://127.0.0.1:8080" } },
+  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"], setupFiles: ["tests/setup.ts"] },
 });

@@ -74,13 +74,30 @@ test("unclear twice leads to a number picker, and don't-know saves an incomplete
   await expect(page.getByTestId("saved")).toBeVisible();
 });
 
-test("reload mid-visit resumes the draft in Hindi", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /हिन्दी/ }).click();
+test("reloading an unfinished visit returns to language selection", async ({ page }) => {
+  await page.goto("/?demo=1");
+  const hindi = page.getByRole("button", { name: /हिन्दी/ });
+  await hindi.click();
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();
   await expect(page.getByTestId("prompt")).toHaveText("रमेश जी के बेटे की उम्र कितनी है?");
   await page.reload();
-  await expect(page.getByTestId("prompt")).toHaveText("रमेश जी के बेटे की उम्र कितनी है?");
-  await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await expect(hindi).toBeVisible();
+  await hindi.click();
+  await expect(page.getByTestId("start-visit")).toBeVisible();
+});
+
+test("refresh asks for worker setup again in live mode", async ({ page }) => {
+  await page.goto("/");
+  const hindi = page.getByRole("button", { name: /हिन्दी/ });
+  await hindi.click();
+  await page.getByTestId("setup-name").fill("Fictional Worker");
+  await page.getByTestId("setup-village").fill("Test Village");
+  await page.getByTestId("setup-continue").click();
+  await expect(page.getByTestId("start-visit")).toBeVisible();
+  await page.reload();
+  await expect(hindi).toBeVisible();
+  await hindi.click();
+  await expect(page.getByTestId("setup-name")).toHaveValue("");
+  await expect(page.getByTestId("setup-village")).toHaveValue("");
 });

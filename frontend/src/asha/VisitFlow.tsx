@@ -1,46 +1,95 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { NetworkError, ServerError, sendTurn, transcribe } from "../lib/api";
+import { NetworkError, ServerError, prepareSpeech, sendTurn, transcribe } from "../lib/api";
 import { trackElementLevel } from "../lib/audio/level";
+import type { MicProblem } from "../lib/audio/mic";
 import { MicUnavailable, type Recording, startRecording } from "../lib/audio/recorder";
 import { TARGET_RATE, encodeWav, isUsable } from "../lib/audio/wav";
 import { type ConvState, type TurnRequest, initialState, reduce } from "../lib/conversation";
 import { clearDraft, saveDraft } from "../lib/lang";
+import type { AppMode } from "../lib/mode";
 import { outbox } from "../lib/outbox";
 import { syncSoon } from "../lib/sync";
 import type { Capabilities, Scenario, ScenarioStep, Visit } from "../lib/types";
-import { playUrl } from "../shared/audio";
+import { playUrl, speech } from "../shared/audio";
 import { useI18n } from "../shared/i18n";
 import { BoloButton } from "./BoloButton";
 import { ClipPicker } from "./ClipPicker";
 import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
+import { SpeechControl } from "./SpeechControl";
 import { TypeInstead } from "./TypeInstead";
 
-export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack }: {
-  caps: Capabilities; scenario: Scenario | null; workerId: string; draft: ConvState | null; onSaved: (v: Visit) => void;
+const SOURCE_TAG: Record<string, string> = { scripted: "scripted_tag", typed: "typed_tag", live: "spoken_tag" };
+// problems no retry in this window can fix: the mic button is hidden and typing offered
+const MIC_BLOCKED: MicProblem[] = ["insecure", "unsupported", "policy"];
+
+export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSaved, onFellBack, onSpeechUnavailable, onMicProblem }: {
+  caps: Capabilities; scenario: Scenario | null; workerId: string; draft: ConvState | null; mode?: AppMode;
+  onSaved: (v: Visit) => void;
   onFellBack?: (fellBack: boolean) => void;
+  onSpeechUnavailable?: () => void; // the speech service failed: the app re-checks capabilities until it is back
+  onMicProblem?: (p: MicProblem) => void;
 }) {
   const { t, pack } = useI18n();
+  const demo = mode === "demo";
   const [state, dispatch] = useReducer(reduce, draft ?? initialState(pack.code));
   const stateRef = useRef(state);
   stateRef.current = state;
   const [level, setLevel] = useState(0);
-  const [mic, setMic] = useState<"idle" | "listening" | "processing">("idle");
-  const [micError, setMicError] = useState(false);
+  const [mic, setMic] = useState<"idle" | "starting" | "listening" | "processing">("idle");
+  const [micProblem, setMicProblem] = useState<MicProblem | null>(null);
+  const [sttDown, setSttDown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [heard, setHeard] = useState<{ text: string; original: string } | null>(null);
   const recording = useRef<Recording | null>(null);
+  const mounted = useRef(false);
+  const openingPlayback = useRef(false);
+  const restoredNext = useRef(draft?.next);
+  const [preparedSpeech, setPreparedSpeech] = useState<{ text: string; url: string } | null>(null);
+
+  const asr = caps.services?.asr ?? { ok: caps.stt.live, languages: caps.stt.languages ?? [] };
+  const asrForLang = Boolean(asr.ok) && (asr.languages ?? []).includes(pack.code);
+  const ttsForLang = caps.tts.live && (caps.tts.languages ?? []).includes(pack.code);
+  const opening = state.phase === "listening" && !state.visit && !demo;
+  const openingText = t(asrForLang ? "press_to_speak" : "visit_intro_typed");
+  const restored = state.next && state.next === restoredNext.current;
+  const speechText = opening ? openingText : restored ? state.next?.text : undefined;
 
   useEffect(() => saveDraft(state), [state]);
+  // after a speech-service failure the mic stays off until fresh capabilities (re-checked by the app) say it is back
+  useEffect(() => { if (asrForLang) setSttDown(false); }, [caps]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onFellBack?.(Boolean(state.fellBack)), [state.fellBack]); // eslint-disable-line react-hooks/exhaustive-deps
+  // leaving the screen releases the microphone and silences any question still being spoken
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; void recording.current?.stop(); recording.current = null; speech.stop(); };
+  }, []);
+  useEffect(() => {
+    if (!speechText || !ttsForLang) return;
+    let current = true;
+    void prepareSpeech(pack.code, speechText).then(({ audio_url }) => {
+      if (!current || !audio_url) return;
+      setPreparedSpeech({ text: speechText, url: audio_url });
+      if (opening && openingPlayback.current) {
+        openingPlayback.current = false;
+        void speech.play(audio_url);
+      }
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [opening, pack.code, speechText, ttsForLang]);
 
   async function send(req: TurnRequest) {
+    openingPlayback.current = false;
+    speech.stop();
     setNotice(null);
+    setHeard(null);
     const s = stateRef.current;
     dispatch({ type: "UTTERANCE_SENT", request: req });
     try {
-      const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting);
+      const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting, demo);
       dispatch({ type: "SERVER_REPLY", reply });
-      void playUrl(reply.next.audio_url);
+      if (reply.next.kind === "ready_to_save") speech.clear();
+      else void speech.play(reply.next.audio_url);   // the new question replaces anything still being spoken
     } catch (e) {
       // only an empty utterance is the worker's to repeat; anything else is ours, so offer a retry
       const kind = e instanceof NetworkError ? "network"
@@ -64,19 +113,17 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
         dispatch({ type: "SAVED", visit });
         clearDraft();
         onSaved(visit);
-        void playUrl(null);
+        speech.clear();
       })
       .catch(() => dispatch({ type: "FAILED", error: { kind: "network", message: t("network_retry") } }));
   }, [state.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = state.phase === "processing" || state.phase === "saving";
-  // live speech only where the speech service actually supports this language (e.g. not English for IndicConformer)
-  const liveMic = caps.stt.live && (caps.stt.languages ?? []).includes(pack.code) && !micError;
   const kind: TurnRequest["kind"] = state.visit ? "turn" : "start";
   const replyKey = !state.visit ? "start" : state.next?.kind ?? "start";
-  const clips = (scenario?.replies[replyKey] ?? [])
+  const clips = demo ? (scenario?.replies[replyKey] ?? [])
     .map((id) => scenario!.steps.find((s) => s.id === id))
-    .filter((s): s is ScenarioStep => Boolean(s));
+    .filter((s): s is ScenarioStep => Boolean(s)) : [];
 
   async function pickClip(step: ScenarioStep) {
     let stop = () => {};
@@ -85,37 +132,73 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
     void send({ kind, clip_id: step.id, source: "scripted" });
   }
 
-  async function toggleMic() {
-    if (mic === "listening" && recording.current) {
-      setMic("processing");
-      const samples = await recording.current.stop();
-      recording.current = null;
-      const usable = isUsable(samples, TARGET_RATE);
-      if (!usable.ok) { setMic("idle"); setNotice(t("too_short")); return; }
-      try {
-        const text = await transcribe(pack.code, encodeWav(samples));
-        setMic("idle");
-        if (!text.trim()) { setNotice(t("too_short")); return; }
-        void send({ kind, transcript: text, source: "live" });
-      } catch {
-        setMic("idle");
-        setNotice(t("network_retry"));
-      }
-      return;
-    }
+  async function finishRecording() {
+    const rec = recording.current;
+    if (!rec) return;
+    recording.current = null;
+    setMic("processing");
+    const samples = await rec.stop();
+    const usable = isUsable(samples, TARGET_RATE);
+    if (!usable.ok) { setMic("idle"); setNotice(usable.reason === "too_quiet" ? t("recording_silent") : t("too_short")); return; }
     try {
-      setNotice(null);
-      recording.current = await startRecording(setLevel, () => void toggleMic());
-      setMic("listening");
+      const text = (await transcribe(pack.code, encodeWav(samples))).trim();
+      setMic("idle");
+      if (!text) { setNotice(t("too_short")); return; }
+      setHeard({ text, original: text });          // shown to her first: she can correct it before it is used
     } catch (e) {
-      if (e instanceof MicUnavailable) { setMicError(true); setNotice(t("mic_unavailable")); }
+      setMic("idle");
+      if (e instanceof NetworkError) {
+        setNotice(t("network_retry"));                                   // no connection to our server
+      } else if (e instanceof ServerError && e.status === 413) {
+        setNotice(t("recording_too_long"));
+      } else if (e instanceof ServerError && e.status === 422 && /does not support/.test(e.message)) {
+        setSttDown(true);
+        setNotice(t("stt_no_language"));
+        onSpeechUnavailable?.();
+      } else if (e instanceof ServerError && (e.status === 422 || e.status === 400)) {
+        setNotice(t("recording_unusable"));                              // this recording: record again
+      } else if (e instanceof ServerError && e.status === 502) {
+        setNotice(t("stt_failed"));                                      // failed on this recording; the service is up
+      } else {                                                           // the speech service is down (503)
+        setSttDown(true);
+        setNotice(t("stt_unavailable"));
+        onSpeechUnavailable?.();
+      }
     }
   }
 
+  async function startMic() {
+    openingPlayback.current = false;
+    speech.stop();
+    setNotice(null);
+    setHeard(null);
+    setMicProblem(null);
+    setMic("starting");
+    try {
+      const started = await startRecording(setLevel, () => void finishRecording());
+      if (!mounted.current) {
+        await started.stop();
+        return;
+      }
+      recording.current = started;
+      setMic("listening");
+    } catch (e) {
+      if (!mounted.current) return;
+      setMic("idle");
+      const problem: MicProblem = e instanceof MicUnavailable ? e.reason : "failed";
+      setMicProblem(problem);
+      onMicProblem?.(problem);
+    }
+  }
+
+  const toggleMic = () => (recording.current ? finishRecording() : startMic());
+
   const prompt =
-    notice ? notice
-    : state.phase === "idle" ? t("press_to_speak")
-    : state.phase === "listening" ? t("press_to_speak")
+    mic === "starting" ? t("mic_starting")
+    : mic === "listening" ? t("listening")
+    : mic === "processing" ? t("processing")
+    : notice ? notice
+    : state.phase === "listening" ? (demo ? t("press_to_speak") : openingText)
     : state.phase === "processing" ? t("processing")
     : state.phase === "saved" ? t("saved")
     : state.phase === "error" ? state.error?.message ?? t("network_retry")
@@ -124,19 +207,31 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
   if (state.phase === "idle") {
     return (
       <section className="visit-flow is-idle">
-        <p className="prompt" aria-live="polite">{prompt}</p>
-        <BoloButton state="idle" level={level} label={t("start_visit")} testId="start-visit" onPress={() => dispatch({ type: "START" })} />
+        <BoloButton state="idle" level={level} label={t("start_visit")} testId="start-visit"
+          onPress={() => { openingPlayback.current = true; speech.unlock(); dispatch({ type: "START" }); }} />
       </section>
     );
   }
 
+  const showMic = !demo && asrForLang && !sttDown && !(micProblem && MIC_BLOCKED.includes(micProblem));
+  const inputNote = demo ? null
+    : !asrForLang && asr.ok ? t("stt_no_language")
+    : !asrForLang || sttDown ? t("stt_unavailable")
+    : null;
+  const speaking = mic !== "idle" || notice || busy ? null
+    : speechText ? (preparedSpeech?.text === speechText ? preparedSpeech.url : null)
+    : state.phase === "asking" || state.phase === "readback" ? state.next?.audio_url : null;
+
   return (
     <section className={`visit-flow phase-${state.phase}`} data-phase={state.phase}>
-      <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
+      <div className="prompt-row">
+        <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
+        <SpeechControl url={speaking} />
+      </div>
       {state.phase === "saved" && (
         <div className="saved" data-testid="saved">
           <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>{t("visit_saved_title")}</div>
-          <button className="another" onClick={() => dispatch({ type: "RESET" })}>{t("another_visit")}</button>
+          <button className="another" onClick={() => { speech.clear(); dispatch({ type: "RESET" }); }}>{t("another_visit")}</button>
         </div>
       )}
 
@@ -153,13 +248,37 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
 
       {!["saved", "saving", "picker"].includes(state.phase) && (
         <div className="reply-area">
-          {liveMic ? (
-            <BoloButton state={busy ? "processing" : mic} level={level} testId="mic"
-              label={mic === "listening" ? t("stop") : t("speak")} onPress={() => void toggleMic()} />
+          {heard ? (
+            <form className="heard" data-testid="heard" onSubmit={(e) => {
+              e.preventDefault();
+              const text = heard.text.trim();
+              if (text) void send({ kind, transcript: text, source: text === heard.original ? "live" : "typed" });
+            }}>
+              <p className="heard-title">{t("heard_title")}</p>
+              <textarea lang={pack.code} dir={pack.dir} rows={3} value={heard.text} data-testid="heard-text"
+                onChange={(e) => setHeard({ ...heard, text: e.target.value })} disabled={busy} />
+              <p className="heard-hint">{t("heard_hint")}</p>
+              <div className="heard-actions">
+                <button type="submit" disabled={busy || !heard.text.trim()} data-testid="heard-send">{t("send")}</button>
+                <button type="button" disabled={busy} onClick={() => void startMic()} data-testid="record-again">{t("record_again")}</button>
+              </div>
+            </form>
           ) : (
-            <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />
+            <>
+              {showMic && (
+                <BoloButton state={busy || mic === "starting" ? "processing" : mic} level={level} testId="mic"
+                  label={mic === "listening" ? t("stop") : t("speak")} onPress={() => void toggleMic()} />
+              )}
+              {micProblem && (
+                <p className="mic-problem" role="alert" data-testid="mic-problem" data-problem={micProblem}>
+                  {t(`mic_${micProblem}`)}
+                </p>
+              )}
+              {inputNote && !notice && <p className="input-note" data-testid="input-note">{inputNote}</p>}
+              {demo && <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />}
+            </>
           )}
-          <TypeInstead disabled={busy} onSend={(text) => send({ kind, transcript: text, source: "typed" })} />
+          {!heard && <TypeInstead disabled={busy || mic !== "idle"} onSend={(text) => send({ kind, transcript: text, source: "typed" })} />}
         </div>
       )}
 
@@ -172,13 +291,12 @@ export function VisitFlow({ caps, scenario, workerId, draft, onSaved, onFellBack
             {state.lines.map((line, i) => (
               <li key={i} className={`line line-${line.who}`}>
                 <span>{line.text}</span>
-                {line.source && <span className="line-source">{t(line.source === "scripted" ? "scripted_tag" : line.source === "typed" ? "typed_tag" : line.source, line.source)}</span>}
+                {line.source && <span className="line-source">{t(SOURCE_TAG[line.source] ?? line.source, line.source)}</span>}
               </li>
             ))}
           </ol>
         </details>
       )}
-
     </section>
   );
 }

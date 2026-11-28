@@ -1,3 +1,5 @@
+import pytest
+
 from app.lang.packs import PROMPT_KEYS, UI_KEYS, list_demo_languages, load_pack, load_registry
 
 SCHEDULED = "as bn brx doi gu hi kn ks kok mai ml mni mr ne or pa sa sat sd ta te ur".split()
@@ -33,3 +35,10 @@ def test_hindi_scenario_has_seven_worker_lines():
     pack = load_pack("hi")
     ids = [step.id for step in pack.scenario.steps]
     assert ids == ["visit_main", "answer_age", "answer_dont_know", "correct_households", "yes_but", "confirm_yes", "unclear"]
+
+
+@pytest.mark.parametrize("code", ["hi", "bn", "en"])
+def test_every_demo_pack_has_every_prompt_and_ui_key(code):
+    pack = load_pack(code)
+    assert set(PROMPT_KEYS) - set(pack.prompts) == set()
+    assert set(UI_KEYS) - set(pack.ui) == set()

@@ -4,6 +4,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.engine.rules import extract_rules
 from app.engine.validate import validate_visit
 from app.main import create_app
 from app.providers import registry
@@ -271,7 +272,34 @@ async def test_each_entry_type_only_carries_its_own_fields(hi):
     assert by_type["vaccine_due"] == by_type["vaccine_given"] == {"type", "vaccine", "count", "person_name", "age_years"}
     assert by_type["home_visit"] == {"type", "person_name", "relation"}
     for i in items:   # every listed field is a required object, never nullable (nullable made Gemma return all-null)
-        assert all(v == {"$ref": "#/$defs/DraftField"} for k, v in i["properties"].items() if k != "type")
+        assert all(v in ({"$ref": "#/$defs/DraftField"}, {"$ref": "#/$defs/DraftRelation"})
+                   for k, v in i["properties"].items() if k != "type")
+
+
+async def test_relation_can_only_be_a_relation_the_app_records(hi):
+    # Gemma once returned "nephew" for a misheard "মেয়ের": the output format itself now rules that out
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", hi, "w")
+    fmt = json.loads(seen[0].content)["format"]
+    value = fmt["$defs"]["DraftRelation"]["properties"]["value"]["anyOf"]
+    assert {"type": "null"} in value
+    assert next(a["enum"] for a in value if "enum" in a) == [
+        "son", "daughter", "wife", "husband", "mother", "father", "grandson", "granddaughter", "daughter_in_law"]
+    for item in fmt["properties"]["entries"]["items"]["anyOf"]:
+        if "relation" in item["properties"]:
+            assert item["properties"]["relation"] == {"$ref": "#/$defs/DraftRelation"}
+
+
+async def test_turn_prompt_names_the_relations_including_the_patient_themself(hi):
+    seen_system = []
+
+    def handler(r):
+        seen_system.append(json.loads(r.content)["messages"][0]["content"])
+        return httpx.Response(200, json=chat_reply({"intent": "unclear", "ops": []}))
+    ex, _ = make(handler)
+    visit = validate_visit(extract_rules(hi.scenario.step("visit_main").transcript, hi), hi)
+    await ex.interpret(visit, "ओह पता है वो", {"kind": "answer", "path": f"entries/{visit.entries[0].id}/relation", "attempt": 0}, hi)
+    assert "self (the named person is the patient)" in seen_system[0] and "daughter_in_law" in seen_system[0]
 
 
 async def test_prompt_asks_for_the_shortest_supporting_quote(hi):

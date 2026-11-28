@@ -104,7 +104,7 @@ def test_saves_work_on_the_fallback(tmp_path, monkeypatch, hi):
     monkeypatch.setattr(db, "FALLBACK_DIRS", (tmp_path / "data",))
     c = _client(tmp_path, f"postgresql://bolo:pw@127.0.0.1:{_closed_port()}/bolo", demo_seed=False)
     v = extract_rules(hi.scenario.step("visit_main").transcript, hi, worker_id="demo-asha-1")
-    v.confirmed_at = datetime.now(timezone.utc)
+    v = c.app.state.confirmations.confirm(v, datetime.now(timezone.utc))
     assert put(c, v).json()["created"] is True
 
 

@@ -61,6 +61,8 @@ class Providers:
     tts_live: object | None = None
     live_timeout_s: float = 30.0
     recent_speech: "OrderedDict[str, tuple[str, str]]" = field(default_factory=OrderedDict)
+    speech_audio: "OrderedDict[str, bytes]" = field(default_factory=OrderedDict)   # synthesised WAVs, by speech key
+    speech_jobs: dict = field(default_factory=dict)                                # key -> running synthesis task
 
     async def call_extraction(self, method: str, *args) -> tuple[object, InferenceRecord]:
         """Try the live extractor (if any) with a timeout; fall back to rules. Returns (result, InferenceRecord)."""
@@ -100,6 +102,45 @@ class Providers:
         while len(self.recent_speech) > 500:
             self.recent_speech.popitem(last=False)
 
+    async def can_speak(self, lang: str) -> bool:
+        """The live voice is up and speaks this language (cached health check: cheap)."""
+        tts = self.tts_live
+        if tts is None or (hasattr(tts, "available") and not await tts.available()):
+            return False
+        langs = getattr(tts, "supported_languages", None)
+        return langs is None or lang in langs
+
+    def prefetch_speech(self, key: str) -> None:
+        """Start synthesising a question as soon as it is planned, so its audio is ready sooner. Runs once per key."""
+        if key in self.speech_audio or key in self.speech_jobs or key not in self.recent_speech or self.tts_live is None:
+            return
+        job = self.speech_jobs[key] = asyncio.create_task(self._synthesise(key))
+        job.add_done_callback(lambda t: t.cancelled() or t.exception())  # a failed prefetch is retried on request
+
+    async def _synthesise(self, key: str) -> bytes:
+        text, lang = self.recent_speech[key]
+        try:
+            audio = await self.tts_live.speak(text, lang)
+            self.speech_audio[key] = audio
+            while len(self.speech_audio) > 64:
+                self.speech_audio.popitem(last=False)
+            return audio
+        finally:
+            self.speech_jobs.pop(key, None)
+
+    async def speech(self, key: str) -> bytes | None:
+        """Audio for a remembered question: cached, being synthesised, or synthesised now. None if the key is unknown.
+        Raises ProviderError if synthesis fails (the text stays on screen; the visit goes on)."""
+        if key in self.speech_audio:
+            self.speech_audio.move_to_end(key)
+            return self.speech_audio[key]
+        if key not in self.recent_speech or self.tts_live is None:
+            return None
+        job = self.speech_jobs.get(key)
+        if job is None or job.get_loop() is not asyncio.get_running_loop():
+            job = self.speech_jobs[key] = asyncio.create_task(self._synthesise(key))
+        return await asyncio.shield(job)
+
 
 def resolve(settings: Settings) -> Providers:
     providers = Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir),
@@ -113,4 +154,8 @@ def resolve(settings: Settings) -> Providers:
         from app.providers.stt_indicconformer import IndicConformerSTT
 
         providers.stt_live = IndicConformerSTT(settings.asr_url, settings.asr_timeout_s)
+    if settings.tts_url:
+        from app.providers.tts_ai4bharat import AI4BharatTTS
+
+        providers.tts_live = AI4BharatTTS(settings.tts_url, settings.tts_timeout_s)
     return providers

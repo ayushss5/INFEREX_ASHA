@@ -10,6 +10,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from app.api import visits, voice
 from app.config import Settings
 from app.db import open_storage
+from app.engine.confirmation import Confirmations, load_key
 from app.providers.registry import resolve
 from app.seed import ensure_workers, seed_if_empty
 
@@ -39,6 +40,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ensure_workers(sessions)
 
     app.state.sessions, app.state.storage = open_storage(settings.database_url, prepare)
+    with app.state.sessions() as session:
+        database = session.get_bind().url  # the database actually in use, after any fallback
+    key, source = load_key(settings.confirmation_secret, database, settings.data_dir)
+    app.state.confirmations = Confirmations(key)
+    logging.getLogger("bolo.confirmation").info("read-backs and confirmations are signed with the key from %s", source)
     for error in STORAGE_ERRORS:
         app.add_exception_handler(error, _storage_unavailable)
     app.state.providers = resolve(settings)
