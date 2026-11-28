@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.engine.rules import extract_rules
 from app.engine.validate import validate_visit
+from app.lang.packs import load_pack
 from app.main import create_app
 from app.providers import registry
 from app.providers.base import ProviderError
@@ -109,7 +110,7 @@ def test_timeout_falls_back_to_rules(settings, monkeypatch):
     client = TestClient(create_app(settings))
     client.app.state.providers.extraction_live = Slow()
     client.app.state.providers.live_timeout_s = 0.05
-    r = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "w", "clip_id": "visit_main"}).json()
+    r = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "w", "transcript": load_pack("hi").scenario.step("visit_main").transcript}).json()
     assert r["provider"] == {"extraction": "rules", "fell_back": True}
 
 
@@ -271,9 +272,16 @@ async def test_each_entry_type_only_carries_its_own_fields(hi):
     assert by_type["sick_referral"] == {"type", "person_name", "relation", "age_years", "symptoms", "duration_days", "referred_to"}
     assert by_type["vaccine_due"] == by_type["vaccine_given"] == {"type", "vaccine", "count", "person_name", "age_years"}
     assert by_type["home_visit"] == {"type", "person_name", "relation"}
+    assert by_type["newborn"] == {"type", "person_name", "baby_age_days", "delivery_place", "breastfeeding", "symptoms", "referred_to"}
+    assert by_type["pregnancy"] >= {"type", "person_name", "pregnancy_month", "anc_checkups"}
+    assert by_type["child"] >= {"type", "person_name", "child_age_months", "immunization_up_to_date"}
+    defs = json.loads(seen[0].content)["format"]["$defs"]
+    allowed = {"#/$defs/DraftField", "#/$defs/DraftRelation"} | {f"#/$defs/{d}" for d in defs if d.startswith("Draft_")}
     for i in items:   # every listed field is a required object, never nullable (nullable made Gemma return all-null)
-        assert all(v in ({"$ref": "#/$defs/DraftField"}, {"$ref": "#/$defs/DraftRelation"})
-                   for k, v in i["properties"].items() if k != "type")
+        assert all(v.get("$ref") in allowed for k, v in i["properties"].items() if k != "type")
+    # a fixed-answer field can only take one of its answers
+    assert defs["Draft_delivery_place"]["properties"]["value"]["anyOf"][0]["enum"] == ["home", "facility"]
+    assert defs["Draft_breastfeeding"]["properties"]["value"]["anyOf"][0]["enum"] == ["yes", "no"]
 
 
 async def test_relation_can_only_be_a_relation_the_app_records(hi):
@@ -288,6 +296,36 @@ async def test_relation_can_only_be_a_relation_the_app_records(hi):
     for item in fmt["properties"]["entries"]["items"]["anyOf"]:
         if "relation" in item["properties"]:
             assert item["properties"]["relation"] == {"$ref": "#/$defs/DraftRelation"}
+
+
+async def test_english_schema_can_represent_the_named_patient_without_inventing_a_referral(en):
+    utterance = "I visited Rahul Das. He is 25 years old and has a fever."
+    draft = {"entries": [{"type": "sick_referral", "person_name": {"value": "Rahul Das", "evidence": "Rahul Das"},
+                          "relation": {"value": "self", "evidence": "Rahul Das. He is 25 years old and has a fever"},
+                          "symptoms": {"value": "fever", "evidence": "fever"}}]}
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
+    visit = await ex.extract(utterance, en, "w")
+    body = json.loads(seen[0].content)
+    schema = body["format"]["$defs"]["DraftRelation"]["properties"]["value"]["anyOf"]
+    assert "self" in next(branch["enum"] for branch in schema if "enum" in branch)
+    assert "nephew" not in next(branch["enum"] for branch in schema if "enum" in branch)
+    assert "Leave referred_to empty when no referral destination was stated" in body["messages"][0]["content"]
+    entry = visit.entries[0]
+    assert entry.relation.value == "self" and entry.referred_to.value is None
+
+
+async def test_turn_context_contains_the_question_and_bounded_prior_utterances(en):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply({"intent": "unclear", "ops": []})))
+    visit = extract_rules("I visited twelve houses in Rampur. Rahul's son has a fever and I sent him to the PHC.", en)
+    answer = "Rahul himself"
+    visit.transcript = ["original report", "outdated clarification", "recent change", "another reply", answer]
+    path = f"entries/{visit.entries[0].id}/relation"
+    await ex.interpret(visit, answer, {"kind": "answer", "path": path, "attempt": 0}, en)
+    system, user = (message["content"] for message in json.loads(seen[0].content)["messages"])
+    assert "Who is unwell — Rahul, or someone in their family?" in system and path in system
+    assert '["original report", "recent change", "another reply"]' in system
+    assert "outdated clarification" not in system and answer not in system
+    assert user.startswith(answer)
 
 
 async def test_turn_prompt_names_the_relations_including_the_patient_themself(hi):

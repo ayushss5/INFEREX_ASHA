@@ -67,7 +67,7 @@ def test_her_visit_is_saved_under_her_and_appears_in_her_history(client):
 
 
 def test_a_scripted_clip_makes_the_visit_demo_data(client):
-    body = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "clip_id": "visit_main"}).json()
+    body = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "demo": True, "clip_id": "visit_main"}).json()
     assert body["visit"]["is_synthetic"] is True
 
 
@@ -84,12 +84,15 @@ def test_a_typed_or_spoken_visit_is_real_data(client):
         assert body["visit"]["is_synthetic"] is False
 
 
-def test_a_scripted_reply_later_makes_the_visit_demo_data(client):
-    body = client.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "transcript": REPORT,
-                                                 "source": "typed"}).json()
-    body = client.post("/api/visit/turn", json={"lang": "hi", "visit": body["visit"], "clip_id": "answer_age",
-                                                "expecting": {"kind": "answer", "path": body["next"]["path"], "attempt": 0}}).json()
-    assert body["visit"]["is_synthetic"] is True
+def test_a_live_visit_rejects_demo_clips_and_mode_switches(client):
+    start_body = {"lang": "hi", "worker_id": "demo-asha-1"}
+    assert client.post("/api/visit/start", json={**start_body, "clip_id": "visit_main"}).status_code == 422
+    live = client.post("/api/visit/start", json={**start_body, "transcript": REPORT}).json()
+    assert live["provider"]["fell_back"] is True
+    turn_body = {"lang": "hi", "visit": live["visit"], "clip_id": "answer_age",
+                 "expecting": {"kind": "answer", "path": live["next"]["path"], "attempt": 0}}
+    for demo in (False, True):
+        assert client.post("/api/visit/turn", json={**turn_body, "demo": demo}).status_code == 422
 
 
 def test_the_demo_mark_cannot_be_removed_after_confirmation(client):

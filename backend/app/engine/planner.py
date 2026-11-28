@@ -4,7 +4,7 @@ The LLM never decides what to ask. Wording comes only from the language pack's p
 """
 
 from app.engine.validate import _declared_unknown, hedged, missing_or_uncertain
-from app.schemas import NUMERIC_FIELDS, SELF, Entry, Intent, Next, Visit
+from app.schemas import ENTRY_FIELDS, NO_REFERRAL, NUMERIC_FIELDS, SELF, Entry, Field, Intent, Next, Visit
 
 MAX_ATTEMPTS = 2
 
@@ -24,15 +24,21 @@ def render(pack, key: str, **params) -> str:
     return pack.prompts[key].format_map(_Unknown(unknown, **clean))
 
 
-def _who(entry: Entry, pack) -> str:
-    name, relation = entry.person_name.value, entry.relation
+def _confirmed(field: Field):
+    return field.value if field.status == "confirmed" else None
+
+
+def _who(entry: Entry, pack, *, confirmed_only: bool = False) -> str:
+    name = _confirmed(entry.person_name) if confirmed_only else entry.person_name.value
+    relation = entry.relation
+    value = _confirmed(relation) if confirmed_only else relation.value
     if not name:
         return pack.prompts["who.unknown"]
-    if relation.value == SELF or (relation.value is None and entry.type != "sick_referral"):
+    if value == SELF or (value is None and entry.type != "sick_referral"):
         return render(pack, "who.self", person_name=name)
-    if relation.value is not None and (relation.status == "confirmed" or entry.type != "sick_referral"):
+    if value is not None and (relation.status == "confirmed" or entry.type != "sick_referral"):
         return render(pack, "who.relation", person_name=name,
-                      relation=pack.prompts.get(f"rel.{relation.value}", relation.value))
+                      relation=pack.prompts.get(f"rel.{value}", value))
     # sick, but who is sick was not established: "the patient in X's family", never X as the patient
     return render(pack, "who.household", person_name=name)
 
@@ -46,35 +52,87 @@ def _question(visit: Visit, path: str, pack) -> str:
     field = path.split("/")[-1]
     entry = _entry_for(visit, path)
     params = {"who": _who(entry, pack), "vaccine": entry.vaccine.value, "person_name": entry.person_name.value} if entry else {}
-    return render(pack, f"ask.{field}", **params)
+    by_role = f"ask.{field}.{entry.type}" if entry else None   # "the mother's name", not "the sick person's name"
+    return render(pack, by_role if by_role in pack.prompts else f"ask.{field}", **params)
 
 
 def _children(n, pack) -> str:
     return render(pack, "children.one" if n == 1 else "children.other", n=n)
 
 
+PROGRAM_SENTENCES = {   # entry type -> its facts, in read-back order
+    "pregnancy": ("pregnancy_month", "anc_checkups"),
+    "newborn": ("baby_age_days", "delivery_place", "breastfeeding"),
+    "child": ("child_age_months", "immunization_up_to_date"),
+}
+
+
+def _program_sentences(entry: Entry, pack) -> list[str]:
+    """Only confirmed facts are read back as facts; anything else is left out and flagged below the read-back."""
+    who = _who(entry, pack, confirmed_only=True)
+    out = []
+    for name in PROGRAM_SENTENCES[entry.type]:
+        value = _confirmed(getattr(entry, name))
+        if value is None:
+            continue
+        key = f"readback.{name}.{value}" if f"readback.{name}.{value}" in pack.prompts else f"readback.{name}"
+        out.append(render(pack, key, who=who, n=value))
+    return out
+
+
 def _entry_sentences(entry: Entry, pack) -> list[str]:
     if entry.type in ("vaccine_due", "vaccine_given"):
-        return [render(pack, f"readback.{entry.type}", children=_children(entry.count.value, pack), vaccine=entry.vaccine.value)]
-    if entry.type == "sick_referral":
-        days = entry.duration_days.value
-        out = [render(pack, "readback.sick_referral", who=_who(entry, pack), symptoms=entry.symptoms.value,
-                      referred_to=entry.referred_to.value, duration=render(pack, "duration", n=days) if days else "")]
-        if entry.age_years.value is not None:
-            out.append(render(pack, "age_sentence", n=entry.age_years.value))
-        elif _declared_unknown(entry.age_years):
-            out.append(pack.prompts["age_unknown_sentence"])
-        return out
-    return [render(pack, "readback.home_visit", who=_who(entry, pack))]
+        count, vaccine = _confirmed(entry.count), _confirmed(entry.vaccine)
+        if count is not None and vaccine is not None:
+            return [render(pack, f"readback.{entry.type}", children=_children(count, pack), vaccine=vaccine)]
+        details = ", ".join(f"{pack.ui[f'field.{key}']} {value}"
+                            for key, value in (("vaccine", vaccine), ("count", count)) if value is not None)
+        return [render(pack, "readback.partial_entry", event=pack.ui[f"entry.{entry.type}"], details=details)] if details else []
+
+    who = _who(entry, pack, confirmed_only=True)
+    program = _program_sentences(entry, pack) if entry.type in PROGRAM_SENTENCES else []
+    symptoms, facility, days = map(_confirmed, (entry.symptoms, entry.referred_to, entry.duration_days))
+    no_referral = facility == NO_REFERRAL
+    if no_referral:
+        facility = None
+    duration = render(pack, "duration", n=days) if days else ""
+    if symptoms is not None and facility is not None:
+        out = [render(pack, "readback.sick_referral", who=who, symptoms=symptoms, referred_to=facility, duration=duration)]
+    elif symptoms is not None:
+        out = [render(pack, "readback.sick_symptoms", who=who, symptoms=symptoms, duration=duration)]
+    elif facility is not None:
+        out = [render(pack, "readback.sick_referred", who=who, referred_to=facility)]
+    elif entry.type == "home_visit" and _confirmed(entry.person_name) is not None:
+        out = [render(pack, "readback.home_visit", who=who)]
+    else:
+        out = []
+    out = program + out
+    if no_referral:
+        out.append(pack.prompts["readback.no_referral"])
+    if (age := _confirmed(entry.age_years)) is not None:
+        out.append(render(pack, "age_sentence", n=age))
+    elif entry.type == "sick_referral" and _declared_unknown(entry.age_years):
+        out.append(pack.prompts["age_unknown_sentence"])
+    return out
 
 
 def readback(visit: Visit, pack) -> str:
     parts = [pack.prompts.get("readback.header", "")]
-    if visit.village.value is not None or visit.households_visited.value is not None:
-        parts.append(render(pack, "readback.households", village=visit.village.value, n=visit.households_visited.value))
+    village, count = _confirmed(visit.village), _confirmed(visit.households_visited)
+    if village is not None and count is not None:
+        key = "readback.households.one" if count == 1 and "readback.households.one" in pack.prompts else "readback.households"
+        parts.append(render(pack, key, village=village, n=count))
+    elif count is not None:
+        key = ("readback.households_only.one" if count == 1 and "readback.households_only.one" in pack.prompts
+               else "readback.households_only")
+        parts.append(render(pack, key, n=count))
+    elif village is not None:
+        parts.append(render(pack, "readback.village_only", village=village))
     for entry in visit.entries:
         parts.extend(_entry_sentences(entry, pack))
-    return " ".join(p for p in parts if p)
+    if any(getattr(entry, field).status == "needs_check" for entry in visit.entries for field in ENTRY_FIELDS):
+        parts.append(pack.prompts["readback.unconfirmed"])
+    return " ".join(p for p in parts if p) or pack.prompts["readback.no_details"]
 
 
 def _next(pack, **kw) -> Next:
@@ -90,12 +148,27 @@ def _picker(visit: Visit, pack, expecting: dict) -> Next:
     text = f"{_question(visit, path, pack)} {pack.prompts['picker_hint']}"
     if field in NUMERIC_FIELDS:
         return _next(pack, kind="picker", path=path, text=text, picker="number")
+    if field == "relation":
+        entry = _entry_for(visit, path)
+        text = render(pack, "identity.recovery", person_name=entry.person_name.value if entry else None)
     if field in pack.lexicon.choices:
         return _next(pack, kind="picker", path=path, text=text, picker="choice", choices=pack.lexicon.choices[field])
     return _next(pack, kind="picker", path=path, text=text, picker="text")
 
 
+def spelling_check(visit: Visit, pack, path: str, candidate: str) -> Next:
+    entry = _entry_for(visit, path)
+    return _next(pack, kind="identity_check", path=path, candidate=candidate,
+                 text=render(pack, "identity.spelling", person_name=entry.person_name.value, candidate=candidate))
+
+
+def identity_recovery(visit: Visit, pack, path: str) -> Next:
+    return _picker(visit, pack, {"kind": "answer", "path": path})
+
+
 def _retry(visit: Visit, pack, expecting: dict) -> Next:
+    if expecting.get("kind") == "correction":
+        return _next(pack, kind="ask_correction", text=f"{pack.prompts['repeat_prefix']} {pack.prompts['ask_correction']}")
     if expecting.get("attempt", 0) + 1 >= MAX_ATTEMPTS:
         return _picker(visit, pack, expecting)
     if expecting.get("kind") == "answer":
@@ -106,8 +179,6 @@ def _retry(visit: Visit, pack, expecting: dict) -> Next:
         if field is not None and hedged(field, visit.transcript, pack):   # she answered, but sounded unsure
             return _next(pack, kind="repeat", path=path, text=render(pack, "repeat_unsure", question=question))
         return _next(pack, kind="repeat", path=path, text=f"{pack.prompts['repeat_prefix']} {question}")
-    if expecting.get("kind") == "correction":
-        return _next(pack, kind="ask_correction", text=f"{pack.prompts['repeat_prefix']} {pack.prompts['ask_correction']}")
     return _next(pack, kind="repeat", text=pack.prompts["repeat_yes_no"])
 
 

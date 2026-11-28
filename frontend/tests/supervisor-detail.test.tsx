@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import type { VisitListItem } from "../src/lib/types";
+import type { Entry, Visit, VisitListItem } from "../src/lib/types";
 import { VisitDetail } from "../src/supervisor/VisitDetail";
 
 afterEach(cleanup);
@@ -17,4 +17,14 @@ test("an unresolved relation is shown to the supervisor, not hidden", () => {
   render(<VisitDetail item={item} onClose={() => {}} />);
   const row = screen.getByText("Relation").closest("tr")!;
   expect(row.querySelector("[data-status]")?.getAttribute("data-status")).toBe("missing");
+});
+
+test("a visit saved before programme visits existed (no programme fields) still opens", () => {
+  const blank = { value: null, evidence: null, confidence: null, status: "missing", source: "extracted" } as const;
+  const old = { id: "e1", type: "sick_referral", person_name: { ...blank, value: "रमेश", status: "confirmed" }, relation: blank, age_years: blank,
+    vaccine: blank, count: blank, symptoms: blank, duration_days: blank, referred_to: blank } as unknown as Entry;
+  const visit = { id: "old", worker_id: "w", language: "hi", village: blank, households_visited: blank, entries: [old], transcript: [],
+    history: [], is_synthetic: false, confirmed_at: "2026-11-27T10:00:00Z" } as unknown as Visit;
+  render(<VisitDetail item={{ visit, is_complete: false, worker_name: "w" }} onClose={() => {}} />);
+  expect(screen.getByText("रमेश")).toBeTruthy();
 });

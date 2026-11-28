@@ -67,6 +67,32 @@ test("a question without audio shows no speech controls and is never 'spoken' fr
   expect(played.filter((u) => u.startsWith("/api/speak"))).toEqual([]);
 });
 
+test("a turn that resolves after leaving the visit cannot start playback", async () => {
+  vi.spyOn(api, "prepareSpeech").mockResolvedValue({ audio_url: null });
+  let resolve!: (result: StepReply) => void;
+  const turn = vi.spyOn(api, "sendTurn").mockImplementation(() => new Promise((replyReady) => { resolve = replyReady; }));
+  const flow = renderFlow();
+  fireEvent.click(screen.getByTestId("start-visit"));
+  await typeAndSend("बारह घर गई");
+  expect(turn).toHaveBeenCalled();
+  flow.unmount();
+  await act(async () => { resolve(reply("पुराना सवाल", "/api/speak/hi/abandoned")); });
+  expect(played).not.toContain("/api/speak/hi/abandoned");
+});
+
+test("a speech preparation failure leaves the instructions visible and reports the issue", async () => {
+  const onServiceCheck = vi.fn();
+  vi.spyOn(api, "prepareSpeech").mockRejectedValue(new api.ServerError(503, "unavailable"));
+  render(<I18nContext.Provider value={makeI18n(pack)}>
+    <VisitFlow caps={caps} scenario={null} workerId="w" draft={null} onSaved={() => {}} onServiceCheck={onServiceCheck} />
+  </I18nContext.Provider>);
+  fireEvent.click(screen.getByTestId("start-visit"));
+  expect(await screen.findByText("NO-SPEECH")).toBeTruthy();
+  expect(screen.getByTestId("prompt").textContent).toBe("PRESS");
+  expect(onServiceCheck).toHaveBeenCalledWith("tts", "failed");
+  expect(screen.queryByTestId("speech-replay")).toBeNull();
+});
+
 test("pressing the microphone silences the question, so the app never records its own voice", async () => {
   vi.spyOn(api, "sendTurn").mockResolvedValue(reply("सवाल", "/api/speak/hi/bbbb"));
   vi.spyOn(recorder, "startRecording").mockResolvedValue({ stop: async () => new Float32Array(16000) });

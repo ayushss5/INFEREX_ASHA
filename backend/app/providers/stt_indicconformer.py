@@ -1,4 +1,4 @@
-"""Optional live speech recognition: AI4Bharat IndicConformer, served by the asr/ sidecar running natively on the host.
+"""Client for the local ASR sidecar, which routes English separately from IndicConformer.
 
 The sidecar owns the model and the Hugging Face token; this client only sends the WAV the browser recorded
 (16 kHz mono 16-bit PCM) and the language code. Status codes from the sidecar:
@@ -37,6 +37,7 @@ class IndicConformerSTT:
     def __init__(self, url: str, timeout_s: float, transport: httpx.AsyncBaseTransport | None = None):
         self.url, self.timeout_s, self.transport = url.rstrip("/"), timeout_s, transport
         self.supported_languages: tuple[str, ...] = ()
+        self.english: dict | None = None
         self.detail: str | None = None
         self._available: tuple[float, bool] | None = None
 
@@ -58,6 +59,8 @@ class IndicConformerSTT:
             langs = health.get("languages")
             if isinstance(langs, list) and all(isinstance(code, str) for code in langs):
                 self.supported_languages = tuple(langs)
+            english = health.get("english")
+            self.english = english if isinstance(english, dict) else None
             if not ok:
                 detail = health.get("detail") if isinstance(health.get("detail"), str) else "the speech model is not loaded"
         except Exception:  # sidecar down, slow, or not speaking our protocol: simply not available
@@ -82,7 +85,10 @@ class IndicConformerSTT:
         if res.status_code in (400, 413):
             raise InvalidAudio(f"indicconformer: audio rejected (HTTP {res.status_code})")
         if res.status_code == 503:
-            self._mark(False, "the speech model is not loaded")
+            if lang == "en":
+                self._available = None  # Refresh readiness without marking IndicConformer down.
+            else:
+                self._mark(False, "the speech model is not loaded")
         if res.status_code == 500:
             raise TranscriptionFailed("indicconformer: HTTP 500")
         if res.status_code != 200:
@@ -90,7 +96,7 @@ class IndicConformerSTT:
         try:
             text = res.json()["text"]
         except (ValueError, KeyError, TypeError) as exc:
-            raise ProviderError("indicconformer: malformed response") from exc
+            raise TranscriptionFailed("indicconformer: malformed response") from exc
         if not isinstance(text, str):
-            raise ProviderError("indicconformer: malformed response")
+            raise TranscriptionFailed("indicconformer: malformed response")
         return text.strip()

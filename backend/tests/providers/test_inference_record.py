@@ -34,8 +34,8 @@ def client(settings, live=None):
     return c
 
 
-def start(c):
-    return c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "transcript": TEXT}).json()
+def start(c, *, demo=False):
+    return c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "transcript": TEXT, "demo": demo}).json()
 
 
 def test_record_for_a_completed_model_call(settings, caplog):
@@ -64,14 +64,14 @@ def test_record_when_ollama_cannot_be_reached(settings):
 
 
 def test_record_in_demo_mode(settings):
-    rec = start(client(settings, None))["inference"]
+    rec = start(client(settings, ollama(GOOD)), demo=True)["inference"]
     assert (rec["provider_selected"], rec["engine"], rec["fallback"], rec["reached_ollama"]) == ("rules", "rules", False, False)
     assert rec["request_sent"] is False
 
 
 def test_plain_yes_is_not_labelled_as_gemma(settings):
     c = client(settings, ollama(GOOD))
-    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "clip_id": "visit_main"}).json()
+    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "transcript": TEXT}).json()
     r = c.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "transcript": "हाँ, सही है",
                                         "expecting": {"kind": "confirm", "attempt": 0}}).json()
     rec = r["inference"]

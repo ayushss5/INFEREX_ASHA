@@ -45,7 +45,7 @@ def test_a_client_that_does_not_say_is_treated_as_typed(settings):
 
 def test_a_scripted_clip_is_scripted_whatever_the_client_claims(settings):
     c = TestClient(create_app(settings))
-    r = start(c, clip_id="visit_main", source="live")
+    r = start(c, demo=True, clip_id="visit_main", source="live")
     assert r["source"] == "scripted" and r["visit"]["transcript_sources"] == ["scripted"]
 
 

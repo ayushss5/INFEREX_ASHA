@@ -1,8 +1,9 @@
 import type { MicStatus } from "../lib/audio/mic";
 import type { Capabilities, ServiceState } from "../lib/types";
 
-type Level = "ok" | "partial" | "down";
+type Level = "ok" | "ready" | "partial" | "down";
 interface Row { key: string; short: string; label: string; level: Level; note: string }
+export type ServiceChecks = Partial<Record<"asr" | "gemma" | "tts", "passed" | "failed">>;
 
 const MIC_NOTE: Record<string, string> = {
   insecure: "needs https (or localhost)",
@@ -14,47 +15,71 @@ const MIC_NOTE: Record<string, string> = {
   failed: "could not start",
 };
 const NAMES: Record<string, string> = { hi: "Hindi", bn: "Bengali", en: "English" };
-const ICON: Record<Level, string> = { ok: "✓", partial: "!", down: "✕" };
+const ICON: Record<Level, string> = { ok: "✓", ready: "○", partial: "!", down: "✕" };
+const LEVEL_LABEL: Record<Level, string> = { ok: "Verified", ready: "Ready to test", partial: "Needs attention", down: "Unavailable" };
 
-function speechRow(key: string, short: string, label: string, s: ServiceState | undefined, lang: string): Row {
+function speechRow(key: "asr" | "tts", short: string, label: string, s: ServiceState | undefined, lang: string,
+  result: ServiceChecks["asr"]): Row {
   if (!s?.ok) return { key, short, label, level: "down", note: s?.detail ?? "not available" };
   const langs = s.languages ?? [];
-  const forLang = langs.includes(lang);
+  if (!langs.includes(lang)) return { key, short, label, level: "partial", note: `${NAMES[lang] ?? lang} is unsupported` };
   const what = [s.provider, s.model].filter(Boolean).join(" · ");
-  return { key, short, label, level: forLang ? "ok" : "partial",
-    note: forLang ? `working (${langs.map((l) => NAMES[l] ?? l).join(", ")})${what ? ` — ${what}` : ""}`
-      : `working, but not for ${NAMES[lang] ?? lang} (only ${langs.map((l) => NAMES[l] ?? l).join(", ") || "none"})` };
+  const observed = key === "asr" ? "Last recording transcribed" : "Last audio played in this browser";
+  const failure = key === "asr" ? "Last transcription request failed" : "Last speech output failed";
+  const note = result === "passed" ? observed : result === "failed" ? failure : "Service reports ready";
+  return { key, short, label, level: result === "passed" ? "ok" : result === "failed" ? "partial" : "ready",
+    note: `${note}${what ? ` (${what})` : ""}` };
 }
 
-export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: string): Row[] {
+export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: string, checks: ServiceChecks = {}, reachable = true): Row[] {
   const s = caps.services;
   if (!s) return [];
   const db = s.database;
-  return [
-    { key: "api", short: "Server", label: "Bolo ASHA server", level: "ok", note: "reachable" },
-    { key: "mic", short: "Mic", label: "Microphone (this browser)", level: !mic ? "partial" : mic.ok ? "ok" : "down",
-      note: !mic ? "checking…" : mic.ok ? (mic.permission === "granted" ? "allowed" : "the browser will ask for permission") : MIC_NOTE[mic.problem ?? "failed"] },
-    speechRow("asr", "Speech in", "Speech recognition (AI4Bharat IndicConformer)", s.asr, lang),
+  const apiUp = reachable && s.api.ok;
+  const microphone: Row = { key: "mic", short: "Mic", label: "Microphone (this browser)",
+    level: !mic ? "ready" : !mic.ok ? "down" : mic.permission === "granted" ? "ok" : "ready",
+    note: !mic ? "Checking browser support" : !mic.ok ? MIC_NOTE[mic.problem ?? "failed"]
+      : mic.permission === "granted" ? "Permission granted" : "Tap the microphone and grant permission if asked" };
+  const rows: Row[] = [
+    { key: "api", short: "Server", label: "Bolo ASHA server", level: apiUp ? "ok" : "down",
+      note: apiUp ? "Reachable" : s.api.detail ?? "The last server check failed" },
+    microphone,
+    lang === "en" && s.asr.english
+      ? speechRow("asr", "Speech in", "English speech recognition", {
+        ok: s.asr.english.loaded && s.asr.ok, languages: ["en"], model: s.asr.english.model,
+        detail: s.asr.english.detail ?? s.asr.detail,
+      }, lang, checks.asr)
+      : speechRow("asr", "Speech in", "Speech recognition (AI4Bharat IndicConformer)", s.asr, lang, checks.asr),
     { key: "ollama", short: "Ollama", label: "Ollama", level: s.ollama.ok ? "ok" : "down",
       note: s.ollama.ok ? `reachable at ${s.ollama.url}` : s.ollama.detail ?? "not reachable" },
-    { key: "gemma", short: "Gemma", label: "Gemma 4 model", level: s.gemma.ok ? "ok" : "down",
-      note: s.gemma.ok ? `${s.gemma.model} installed${s.gemma.loaded ? " and loaded" : " (loads on first use)"}` : s.gemma.detail ?? "not available" },
-    speechRow("tts", "Speech out", "Speech output (AI4Bharat TTS)", s.tts, lang),
+    { key: "gemma", short: "Gemma", label: "Gemma 4 model",
+      level: !s.gemma.ok ? "down" : checks.gemma === "failed" ? "partial" : checks.gemma === "passed" ? "ok" : "ready",
+      note: !s.gemma.ok ? s.gemma.detail ?? "not available"
+        : checks.gemma === "passed" ? `${s.gemma.model} returned valid structured output`
+        : checks.gemma === "failed" ? "Last extraction did not return valid Gemma output"
+        : `${s.gemma.model} installed${s.gemma.loaded ? " and loaded" : " (loads on first use)"}` },
+    speechRow("tts", "Speech out", "Speech output (AI4Bharat TTS)", s.tts, lang, checks.tts),
     { key: "db", short: "Database", label: "Database", level: !db.ok ? "down" : db.fallback ? "partial" : "ok",
       note: !db.ok ? db.detail ?? "not answering" : `${db.provider}${db.fallback ? ` — fallback: ${db.detail ?? ""}` : ""}` },
   ];
+  return apiUp ? rows : rows.map((r) => r.key === "api" || r.key === "mic" ? r
+    : { ...r, level: "partial", note: "Could not check while the server is unreachable" });
 }
 
 /** Which services work right now, from real checks. Technical, so in English; problems the worker must act on are
  * also shown to her in her own language where they happen. */
-export function ServiceStatus({ caps, mic, lang }: { caps: Capabilities; mic: MicStatus | null; lang: string }) {
-  const rows = serviceRows(caps, mic, lang);
+export function ServiceStatus({ caps, mic, lang, checks, reachable }: {
+  caps: Capabilities; mic: MicStatus | null; lang: string; checks?: ServiceChecks; reachable?: boolean;
+}) {
+  const rows = serviceRows(caps, mic, lang, checks, reachable);
   if (!rows.length) return null;
-  const problems = rows.filter((r) => r.level !== "ok").length;
+  const problems = rows.filter((r) => r.level === "down" || r.level === "partial").length;
+  const summary = problems ? `${problems} service checks need attention`
+    : rows.some((r) => r.level === "ready") ? "Services ready to test" : "Service checks passed";
   return (
     <details className="services" lang="en" data-testid="services">
       <summary>
-        <span className="services-title">{problems ? `Services: ${problems} need attention` : "Services: all working"}</span>
+        <span className="services-title">{summary}</span>
         <span className="svc-chips">
           {rows.map((r) => (
             <span key={r.key} className={`svc svc-${r.level}`} data-service={r.key} data-level={r.level} title={r.note}>
@@ -67,7 +92,7 @@ export function ServiceStatus({ caps, mic, lang }: { caps: Capabilities; mic: Mi
         {rows.map((r) => (
           <div key={r.key} className={`svc-row svc-${r.level}`}>
             <dt>{r.label}</dt>
-            <dd><span className="sr-only">{r.level === "ok" ? "working: " : r.level === "partial" ? "partly working: " : "not working: "}</span>{r.note}</dd>
+            <dd><span className="sr-only">{LEVEL_LABEL[r.level]}. </span>{r.note}</dd>
           </div>
         ))}
       </dl>

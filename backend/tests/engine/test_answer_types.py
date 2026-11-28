@@ -24,7 +24,8 @@ def ask(lang, field, reply):
 
 @pytest.mark.parametrize("lang, field, reply", [
     ("hi", "village", "सात साल"), ("hi", "village", "7 साल"), ("hi", "households_visited", "सात साल"),
-    ("hi", "households_visited", "दस बारह"), ("hi", "age_years", "तेरह घर"), ("hi", "referred_to", "सात साल"),
+    ("hi", "households_visited", "दस बारह"), ("hi", "households_visited", "सात गोलियाँ लीं"),
+    ("hi", "age_years", "तेरह घर"), ("hi", "referred_to", "सात साल"),
     ("hi", "symptoms", "सात साल"), ("hi", "person_name", "सात साल"),
     ("bn", "village", "সাত বছর"), ("bn", "households_visited", "সাত বছর"), ("bn", "age_years", "তেরোটা বাড়ি"),
     ("bn", "referred_to", "সাত বছর"), ("bn", "symptoms", "সাত বছর"), ("bn", "person_name", "সাত বছর"),
@@ -47,3 +48,10 @@ def test_a_reply_that_fits_is_the_answer(lang, field, reply, value):
 @pytest.mark.parametrize("lang, reply", [("hi", "हम्म"), ("hi", "पता नहीं क्या कहूँ"), ("bn", "হুম"), ("bn", "কাল বৃষ্টি হয়েছিল")])
 def test_ambiguous_replies_to_a_number_question_are_unclear(lang, reply):
     assert ask(lang, "households_visited", reply) == ("unclear", None)
+
+
+def test_ambiguous_correction_does_not_use_the_word_after_the_field_as_its_value():
+    pack = load_pack("bn")
+    visit = Visit(worker_id="w", language="bn")
+    result = interpret_turn_rules(visit, "নাথ গ্রামের নাম সোনা রহুর", {"kind": "confirm"}, pack)
+    assert result.intent == "unclear" and result.ops == []

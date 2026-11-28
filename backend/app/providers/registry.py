@@ -64,15 +64,17 @@ class Providers:
     speech_audio: "OrderedDict[str, bytes]" = field(default_factory=OrderedDict)   # synthesised WAVs, by speech key
     speech_jobs: dict = field(default_factory=dict)                                # key -> running synthesis task
 
-    async def call_extraction(self, method: str, *args) -> tuple[object, InferenceRecord]:
+    async def call_extraction(self, method: str, *args, demo: bool = False) -> tuple[object, InferenceRecord]:
         """Try the live extractor (if any) with a timeout; fall back to rules. Returns (result, InferenceRecord)."""
-        live = self.extraction_live
+        live = None if demo else self.extraction_live
         rec = InferenceRecord(op=method, provider_selected=live.name if live is not None else self.rules.name,
                               model=getattr(live, "model", None))
         token = current_inference.set(rec)
         started = time.monotonic()
         try:
-            if live is not None and hasattr(live, "available") and not await live.available():
+            if live is None and not demo:
+                rec.fallback, rec.fallback_reason = True, "Gemma disabled"
+            elif live is not None and hasattr(live, "available") and not await live.available():
                 rec.fallback, rec.fallback_reason = True, "model unavailable"
             elif live is not None:
                 try:

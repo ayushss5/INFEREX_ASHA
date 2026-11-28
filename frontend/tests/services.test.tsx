@@ -19,15 +19,38 @@ const micOk = { ok: true, problem: null, permission: "granted" as const };
 
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
-test("everything working in Hindi", () => {
+test("Hindi speech and inference await real requests even when the models are loaded", () => {
   const rows = serviceRows(caps(up), micOk, "hi");
+  expect(rows.map((r) => r.level)).toEqual(["ok", "ok", "ready", "ok", "ready", "ready", "ok"]);
+});
+
+test("successful transcription, structured extraction and browser playback are verified", () => {
+  const rows = serviceRows(caps(up), micOk, "hi", { asr: "passed", gemma: "passed", tts: "passed" });
   expect(rows.map((r) => r.level)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
+  expect(level(rows, "gemma").note).toContain("valid structured output");
+});
+
+test("a failed request needs attention even when the model reports ready", () => {
+  const rows = serviceRows(caps(up), micOk, "hi", { asr: "failed", gemma: "failed", tts: "failed" });
+  for (const key of ["asr", "gemma", "tts"]) expect(level(rows, key).level).toBe("partial");
+});
+
+test("a disconnected backend invalidates cached service readiness", () => {
+  const rows = serviceRows(caps(up), micOk, "hi", { asr: "passed" }, false);
+  expect(level(rows, "api").level).toBe("down");
+  expect(level(rows, "asr").note).toContain("Could not check");
+  expect(level(rows, "mic").level).toBe("ok");
+});
+
+test("the browser microphone stays unverified before permission is granted", () => {
+  const rows = serviceRows(caps(up), { ok: true, problem: null, permission: "prompt" }, "hi");
+  expect(level(rows, "mic")).toMatchObject({ level: "ready", note: expect.stringContaining("grant permission") });
 });
 
 test("English: speech recognition works but not for English, and the panel says so", () => {
   const asr = level(serviceRows(caps(up), micOk, "en"), "asr");
   expect(asr.level).toBe("partial");
-  expect(asr.note).toContain("not for English");
+  expect(asr.note).toContain("English is unsupported");
 });
 
 test("Gemma missing from Ollama is a failure with the server's reason, not a green light", () => {

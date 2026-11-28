@@ -39,7 +39,8 @@ def client(tmp_path_factory):
 def _ok(r):
     assert r.status_code == 200, r.text
     body = r.json()
-    RECORDS.append(body["inference"])
+    if body["inference"]:
+        RECORDS.append(body["inference"])
     return body
 
 
@@ -255,10 +256,45 @@ def test_a_patient_named_directly_is_asked_about_not_assumed(client):
     assert entry["relation"]["status"] != "confirmed", entry["relation"]
     assert body["next"]["path"] == f"entries/{entry['id']}/relation", body["next"]
     assert body["next"]["text"] == "बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?"
-    body = gemma_step(turn(client, "hi", body, "सीता खुद", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
+    body = _ok(turn(client, "hi", body, "सीता खुद", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
+    assert body["provider"] == {"extraction": "deterministic-identity", "fell_back": False}
+    assert body["inference"] is None
     rel = sick(body["visit"])["relation"]
     assert (rel["value"], rel["status"]) == ("self", "confirmed"), rel
     assert body["next"]["text"] == "सीता की उम्र कितनी है?", body["next"]
+
+
+def test_english_contextual_spelling_and_age_correction(client):
+    transcript = ("I visited one house today in Newtown. His name is Priyanchu Saha. "
+                  "He has severe Dengu and he is of the age 20 years old.")
+    body = start(client, "en", "demo-asha-1", transcript)
+    entry = sick(body["visit"])
+    referral = f"entries/{entry['id']}/referred_to"
+    assert (entry["relation"]["value"], entry["relation"]["status"]) == ("self", "confirmed")
+    assert entry["age_years"]["value"] == 20 and body["next"]["path"] == referral
+    body = _ok(turn(client, "en", body, "Priyanshu saha", {"kind": "answer", "path": referral}))
+    assert body["next"]["kind"] == "identity_check"
+    body = _ok(turn(client, "en", body, "Yes", {"kind": "identity", "path": body["next"]["path"],
+                                                 "candidate": body["next"]["candidate"]}))
+    assert sick(body["visit"])["person_name"]["value"] == "Priyanshu saha"
+    assert body["next"]["path"] == referral and not body["visit"]["confirmed_at"]
+    body = _ok(turn(client, "en", body, "No", {"kind": "answer", "path": referral}))
+    old_confirmation = confirm_after(body)
+    body = _ok(turn(client, "en", body, "Actually, he is 22, not 20.", old_confirmation))
+    assert sick(body["visit"])["age_years"]["value"] == 22
+    assert confirm_after(body) != old_confirmation
+    body = local_step(turn(client, "en", body, "Yes", confirm_after(body)))
+    save(client, body)
+
+
+def test_english_relative_is_the_patient(client):
+    body = start(client, "en", "demo-asha-1",
+                 "I visited one house in Newtown. I visited Rahul Das. His mother has a fever.")
+    entry = sick(body["visit"])
+    assert entry["person_name"]["value"] == "Rahul Das"
+    assert (entry["relation"]["value"], entry["relation"]["status"]) == ("mother", "confirmed")
+    assert entry["symptoms"]["value"] == "fever" and body["next"]["path"].endswith("/referred_to")
+    assert "Rahul Das's mother" in body["next"]["text"]
 
 
 def test_a_misheard_relation_is_asked_about_not_invented(client):
@@ -303,3 +339,66 @@ def test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back(client, lan
     assert body["next"]["kind"] == "repeat" and body["next"]["text"].startswith(prefix), body["next"]
     body = gemma_step(turn(client, lang, body, sure, {"kind": "answer", "path": path, "attempt": 1}))
     assert sick(body["visit"])["age_years"]["status"] == "confirmed" and body["next"]["kind"] == "readback", body["next"]
+
+
+# --- Programme-aware visits (knowledge file: app/knowledge/programs.json), real Gemma ---
+
+def _entry(visit, kind):
+    found = [e for e in visit["entries"] if e["type"] == kind]
+    assert len(found) == 1, [e["type"] for e in visit["entries"]]
+    return found[0]
+
+
+def _answer(client, lang, body, text):
+    nxt = body["next"]
+    return gemma_step(turn(client, lang, body, text, {"kind": "answer", "path": nxt["path"], "attempt": 0 if nxt["kind"] == "ask" else 1}))
+
+
+def test_pregnancy_approximate_month_is_asked_and_antenatal_check_ups_follow(client):
+    body = start(client, "en", "demo-asha-1", "I visited one house in Rampur. I visited a pregnant woman, Sunita. "
+                                               "She is approximately five months pregnant.")
+    entry = _entry(body["visit"], "pregnancy")
+    assert entry["pregnancy_month"]["status"] != "confirmed"            # "approximately" is never taken as fact
+    assert body["next"]["path"].endswith("/pregnancy_month")
+    body = _answer(client, "en", body, "Five months.")
+    assert body["next"]["path"].endswith("/anc_checkups")
+    body = _answer(client, "en", body, "Two check-ups so far.")
+    assert body["next"]["kind"] == "readback", body["next"]
+    assert "Sunita is 5 months pregnant." in body["next"]["text"] and "need checking" not in body["next"]["text"]
+
+
+def test_newborn_visit_asks_the_mother_then_birth_place_and_breastfeeding(client):
+    body = start(client, "en", "demo-asha-1", "Today I visited one house in Rampur. I visited a mother who delivered a baby four days ago.")
+    entry = _entry(body["visit"], "newborn")
+    assert (entry["baby_age_days"]["value"], entry["baby_age_days"]["status"]) == (4, "confirmed")
+    assert body["next"]["text"] == "What is the baby's mother's name?"
+    body = _answer(client, "en", body, "The mother's name is Rekha.")
+    asked = []
+    for reply in {"delivery_place": "At the PHC.", "breastfeeding": "Yes, she is breastfeeding."}.values():
+        asked.append(body["next"]["path"].split("/")[-1])
+        body = _answer(client, "en", body, reply)
+    assert asked == ["delivery_place", "breastfeeding"] and body["next"]["kind"] == "readback"
+    assert "The baby was born in a health facility." in body["next"]["text"]
+
+
+def test_child_visit_does_not_assume_immunization(client):
+    body = start(client, "en", "demo-asha-1", "I visited one house in Rampur. I visited a family whose child is six months old.")
+    entry = _entry(body["visit"], "child")
+    assert entry["immunization_up_to_date"]["value"] is None             # never assumed
+    body = _answer(client, "en", body, "The child's name is Mohan.")
+    assert body["next"]["path"].endswith("/immunization_up_to_date")
+    body = _answer(client, "en", body, "No, the measles one is not done yet.")
+    assert body["next"]["kind"] == "readback" and "Not all vaccines due for this age are done." in body["next"]["text"]
+
+
+def test_hindi_pregnancy_with_a_stated_relation(client):
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में एक घर गई। रमेश जी की पत्नी को पाँच महीने का गर्भ है।")
+    entry = _entry(body["visit"], "pregnancy")
+    assert (entry["pregnancy_month"]["value"], entry["relation"]["value"]) == (5, "wife")
+    assert body["next"]["text"] == "रमेश जी की पत्नी की अब तक कितनी प्रसव-पूर्व जाँचें (ANC) हुई हैं?"
+
+
+def test_bengali_newborn_born_at_home(client):
+    body = start(client, "bn", "demo-asha-3", "আজ সোনারপুরে একটা বাড়ি গেলাম। রিনার বাচ্চা সাত দিন আগে বাড়িতে হয়েছে, মায়ের দুধ খাচ্ছে।")
+    entry = _entry(body["visit"], "newborn")
+    assert entry["baby_age_days"]["value"] == 7 and entry["delivery_place"]["value"] == "home"

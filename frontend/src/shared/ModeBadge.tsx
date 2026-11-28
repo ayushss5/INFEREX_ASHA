@@ -21,6 +21,11 @@ export function ModeBadge({ caps, fellBack, demo = caps.mode === "demo", onLeave
       </div>
     );
   }
-  if (!fell && !storage) return null;
-  return <div className="mode-badge mode-live" role="status">{fell}{storage}</div>;
+  return (
+    <div className="mode-badge mode-live" role="status" data-testid="live-banner">
+      <strong>{t("live_chip", "Live")}</strong>
+      {fell}
+      {storage}
+    </div>
+  );
 }

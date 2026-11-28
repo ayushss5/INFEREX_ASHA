@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { type SpeechState, speech } from "../shared/audio";
 import { useI18n } from "../shared/i18n";
 
-/** Stop / listen-again for the question on screen. Shown only when that question has audio. */
-export function SpeechControl({ url }: { url: string | null | undefined }) {
+/** Playback controls and preparation errors for the question on screen. */
+export function SpeechControl({ url, failed }: { url: string | null | undefined; failed?: boolean }) {
   const { t } = useI18n();
-  const [state, setState] = useState<SpeechState>(speech.state);
-  useEffect(() => speech.subscribe(setState), []);
-  if (!url) return null;
+  const [playerState, setPlayerState] = useState<SpeechState>(speech.state);
+  useEffect(() => speech.subscribe(setPlayerState), []);
+  if (!url) return failed ? <span className="speech-note speech-failed" role="status">{t("speech_failed")}</span> : null;
+  const state = url === speech.url ? playerState : "idle";
   const active = state === "loading" || state === "playing";
   return (
     <div className="speech-control" data-testid="speech" data-state={state}>

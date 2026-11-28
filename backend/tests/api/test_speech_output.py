@@ -68,6 +68,20 @@ def test_a_question_comes_with_audio_from_the_live_voice(make_client):
     assert tts.calls == [(body["next"]["text"], "hi")]
 
 
+def test_live_speech_does_not_use_a_prerecorded_demo_clip(make_client, monkeypatch, tmp_path):
+    tts = FakeTTS()
+    c = make_client(tts)
+    clip = tmp_path / "prompt.mp3"
+    clip.write_bytes(b"demo audio")
+    monkeypatch.setattr(c.app.state.providers.prerecorded, "clip_path", lambda key, lang: clip)
+    live = start(c)["next"]["audio_url"]
+    explicit_demo = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1",
+                                                   "transcript": REPORT, "demo": True}).json()["next"]["audio_url"]
+    assert c.get(live).content == WAV
+    assert explicit_demo.endswith("?demo=1")
+    assert c.get(explicit_demo).content == b"demo audio"
+
+
 def test_synthesis_starts_when_the_question_is_planned_and_is_done_once(make_client):
     tts = FakeTTS(delay=0.2)
     c = make_client(tts)

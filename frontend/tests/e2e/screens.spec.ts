@@ -1,11 +1,12 @@
 import { test } from "@playwright/test";
 
 // docs/screens, relative to this file (no machine-specific absolute paths)
-const out = decodeURIComponent(new URL("../../../docs/screens", import.meta.url).pathname);
+const defaultOutput = decodeURIComponent(new URL("../../../docs/screens", import.meta.url).pathname);
 for (const vp of [{ width: 360, height: 740 }, { width: 412, height: 915 }]) {
   test(`screens ${vp.width}`, async ({ page }) => {
+    const out = test.info().config.metadata.screenDir ?? defaultOutput;
     await page.setViewportSize(vp);
-    await page.goto("/");
+    await page.goto("/?demo=1");
     await page.screenshot({ path: `${out}/${vp.width}-1-language.png`, fullPage: true });
     await page.getByRole("button", { name: /हिन्दी/ }).click();
     await page.waitForSelector('[data-testid="start-visit"]');
@@ -27,8 +28,9 @@ for (const vp of [{ width: 360, height: 740 }, { width: 412, height: 915 }]) {
 }
 
 test("supervisor screen", async ({ page }) => {
+  const out = test.info().config.metadata.screenDir ?? defaultOutput;
   await page.setViewportSize({ width: 1366, height: 860 });
-  await page.goto("/supervisor");
+  await page.goto("/supervisor?demo=1");
   await page.locator(".sv-open").first().click();
   await page.waitForSelector('[data-testid="visit-detail"]');
   await page.screenshot({ path: `${out}/supervisor-1366.png` });

@@ -104,3 +104,48 @@ Questions for the reviewer:
 6. "রহিম ভাই-এর পরিবারের রোগীর" — acceptable when she does not know who in the family is ill?
 7. "ঠিক করে বলুন — … নিশ্চিত না হলে 'জানি না' বলুন।" — polite and clear enough?
 8. Which other words do workers use when unsure of an age or a count? Is "সাত বছর হবে" on its own usually unsure? The app does not treat "হবে" alone as unsure, because "পাঠাতে হবে" is not.
+
+## D. Programme visits (new, 28 Nov 2026)
+
+Pregnancy, newborn and young-child visits ask only for facts in official guidelines (`backend/app/knowledge/programs.json` lists each source). Please check that each line is natural and correct.
+
+| Key | Text |
+|---|---|
+| `ask.person_name.pregnancy` | গর্ভবতী মহিলার নাম কী? |
+| `ask.person_name.newborn` | বাচ্চার মায়ের নাম কী? |
+| `ask.person_name.child` | বাচ্চার নাম কী? |
+| `ask.pregnancy_month` | {who} গর্ভাবস্থা কত মাসের? |
+| `ask.anc_checkups` | {who} এখন পর্যন্ত কটা প্রসবপূর্ব পরীক্ষা (ANC) হয়েছে? |
+| `ask.baby_age_days` | {who} বাচ্চার বয়স কত দিন? |
+| `ask.delivery_place` | বাচ্চার জন্ম বাড়িতে হয়েছে, না হাসপাতালে? |
+| `ask.breastfeeding` | বাচ্চা কি মায়ের দুধ খাচ্ছে? |
+| `ask.child_age_months` | {who} বয়স কত মাস? |
+| `ask.immunization_up_to_date` | {who} বয়স অনুযায়ী সব টিকা কি হয়ে গেছে (MCP কার্ড দেখে)? |
+| `readback.pregnancy_month` | {who} গর্ভাবস্থা {n} মাসের। |
+| `readback.anc_checkups` | এখন পর্যন্ত {n}টা প্রসবপূর্ব পরীক্ষা (ANC) হয়েছে। |
+| `readback.baby_age_days` | {who} বাচ্চার বয়স {n} দিন। |
+| `readback.delivery_place.home` | জন্ম বাড়িতে হয়েছে। |
+| `readback.delivery_place.facility` | জন্ম হাসপাতালে হয়েছে। |
+| `readback.breastfeeding.yes` | বাচ্চা মায়ের দুধ খাচ্ছে। |
+| `readback.breastfeeding.no` | বাচ্চা মায়ের দুধ খাচ্ছে না। |
+| `readback.child_age_months` | {who} বয়স {n} মাস। |
+| `readback.immunization_up_to_date.yes` | বয়স অনুযায়ী সব টিকা হয়ে গেছে। |
+| `readback.immunization_up_to_date.no` | বয়স অনুযায়ী সব টিকা হয়নি। |
+| `entry.pregnancy` | গর্ভবতী মহিলা |
+| `entry.newborn` | নবজাতক |
+| `entry.child` | ছোট শিশু |
+| `field.pregnancy_month` | গর্ভাবস্থার মাস |
+| `field.anc_checkups` | প্রসবপূর্ব পরীক্ষা |
+| `field.baby_age_days` | বাচ্চার বয়স (দিন) |
+| `field.delivery_place` | জন্ম কোথায় |
+| `field.breastfeeding` | মায়ের দুধ |
+| `field.child_age_months` | বয়স (মাস) |
+| `field.immunization_up_to_date` | টিকা সম্পূর্ণ |
+| `choice.delivery_place.home` | বাড়িতে |
+| `choice.delivery_place.facility` | হাসপাতালে |
+
+Questions for the reviewer:
+1. "{who} গর্ভাবস্থা কত মাসের?" — the app's {who} is always a genitive ("সীতা-এর", "রহিম ভাই-এর স্ত্রীর"). Natural?
+2. "প্রসবপূর্ব পরীক্ষা (ANC)" — do workers say ANC or "চেকআপ"?
+3. "{who} বয়স অনুযায়ী সব টিকা কি হয়ে গেছে (MCP কার্ড দেখে)?" — clear and correct?
+4. Words the app accepts for "born in a facility": হাসপাতাল, হাসপাতালে, PHC, CHC, স্বাস্থ্যকেন্দ্র. Anything missing?

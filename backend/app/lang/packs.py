@@ -16,8 +16,17 @@ PROMPT_KEYS = [
     "welcome", "press_to_speak",
     "ask.village", "ask.households_visited", "ask.vaccine", "ask.count", "ask.person_name",
     "ask.symptoms", "ask.referred_to", "ask.age_years", "ask.duration_days", "ask.relation", "who.household",
+    "identity.spelling", "identity.recovery", "referral.none",
     "readback.header", "readback.households", "readback.vaccine_due", "readback.vaccine_given",
     "readback.sick_referral", "readback.home_visit", "readback.question",
+    "readback.households_only", "readback.village_only", "readback.sick_symptoms", "readback.sick_referred",
+    "readback.partial_entry", "readback.unconfirmed", "readback.no_details", "readback.no_referral",
+    "ask.person_name.pregnancy", "ask.person_name.newborn", "ask.person_name.child", "ask.pregnancy_month",
+    "ask.anc_checkups", "ask.baby_age_days", "ask.delivery_place", "ask.breastfeeding", "ask.child_age_months",
+    "ask.immunization_up_to_date", "readback.pregnancy_month", "readback.anc_checkups", "readback.baby_age_days",
+    "readback.delivery_place.home", "readback.delivery_place.facility", "readback.breastfeeding.yes",
+    "readback.breastfeeding.no", "readback.child_age_months", "readback.immunization_up_to_date.yes",
+    "readback.immunization_up_to_date.no",
     "repeat_yes_no", "repeat_unsure", "ask_correction", "too_short", "saved", "picker_hint", "network_retry",
 ]
 
@@ -31,8 +40,11 @@ UI_KEYS = [
     "field.village", "field.households_visited", "field.person_name", "field.relation", "field.age_years",
     "field.vaccine", "field.count", "field.symptoms", "field.duration_days", "field.referred_to",
     "entry.sick_referral", "entry.vaccine_due", "entry.vaccine_given", "entry.home_visit",
+    "entry.pregnancy", "entry.newborn", "entry.child", "field.pregnancy_month", "field.anc_checkups", "field.baby_age_days",
+    "field.delivery_place", "field.breastfeeding", "field.child_age_months", "field.immunization_up_to_date",
+    "choice.delivery_place.home", "choice.delivery_place.facility",
     "corrected_mark", "another_visit", "choose_clip", "listening", "processing", "change_language",
-    "today_register", "your_reply", "ok", "worker_name", "visit_saved_title", "speak", "stop", "delete", "fell_back", "storage_fallback",
+    "today_register", "your_reply", "patient_picker_name", "ok", "worker_name", "visit_saved_title", "speak", "stop", "delete", "fell_back", "storage_fallback",
     "leave_demo", "setup_title", "setup_name", "setup_village", "setup_continue", "setup_failed", "mic_denied", "mic_policy", "mic_insecure", "mic_unsupported", "mic_no_device", "mic_busy", "mic_failed", "mic_retry", "recording_silent", "recording_too_long", "stt_failed", "stt_no_language", "heard_title", "heard_hint", "record_again", "speak_again", "speak_stop", "speech_preparing", "speech_failed", "my_visits", "no_visits", "visit_complete", "visit_needs_check",
 ]
 
@@ -55,6 +67,7 @@ class Lexicon(BaseModel):
     dont_know: list[str] = []
     hedges: list[str] = []           # she is unsure of the value ("शायद", "মনে হয়"): it stays to be checked
     number_hedges: list[str] = []    # unsure only right before a number ("about 7", "करीब 7"; "करीब" also means "near")
+    numeric_answer_prefixes: dict[str, list[str]] = {}
     number_words: dict[str, int] = {}
     number_suffixes: list[str] = []   # classifiers glued to numbers, e.g. bn "বারোটা" → 12
     case_suffixes: list[str] = []     # case endings glued to names, e.g. bn "ভাইয়ের"
@@ -62,6 +75,8 @@ class Lexicon(BaseModel):
     field_keywords: dict[str, str] = {}
     relations: dict[str, str] = {}
     choices: dict[str, list[str]] = {}
+    choice_words: dict[str, dict[str, list[str]]] = {}  # words that mean each answer of a fixed-answer field
+    unit_words: dict[str, list[str]] = {}                # words that may follow a number answer ("पाँच महीने")
 
 
 class EntryRule(BaseModel):

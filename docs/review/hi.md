@@ -101,3 +101,48 @@ Questions for the reviewer:
 2. "रमेश जी के परिवार के मरीज़" — acceptable when she does not know who in the family is ill?
 3. "ठीक-ठीक बताइए — … पक्का न पता हो तो 'पता नहीं' कहिए।" — polite and clear enough?
 4. Which other words do workers use when unsure of an age or a count? Is "सात साल होगी" (presumptive) usually unsure? The app does not treat "होगा/होगी" alone as unsure, because "PHC भेजना होगा" is not.
+
+## D. Programme visits (new, 28 Nov 2026)
+
+Pregnancy, newborn and young-child visits ask only for facts in official guidelines (`backend/app/knowledge/programs.json` lists each source). Please check that each line is natural and correct.
+
+| Key | Text |
+|---|---|
+| `ask.person_name.pregnancy` | गर्भवती महिला का नाम क्या है? |
+| `ask.person_name.newborn` | बच्चे की माँ का नाम क्या है? |
+| `ask.person_name.child` | बच्चे का नाम क्या है? |
+| `ask.pregnancy_month` | {who} को कितने महीने का गर्भ है? |
+| `ask.anc_checkups` | {who} की अब तक कितनी प्रसव-पूर्व जाँचें (ANC) हुई हैं? |
+| `ask.baby_age_days` | {who} का बच्चा कितने दिन का है? |
+| `ask.delivery_place` | बच्चे का जन्म घर पर हुआ या अस्पताल में? |
+| `ask.breastfeeding` | क्या बच्चा माँ का दूध पी रहा है? |
+| `ask.child_age_months` | {who} की उम्र कितने महीने है? |
+| `ask.immunization_up_to_date` | क्या {who} को उम्र के हिसाब से सारे टीके लग चुके हैं (MCP कार्ड के अनुसार)? |
+| `readback.pregnancy_month` | {who} को {n} महीने का गर्भ है। |
+| `readback.anc_checkups` | अब तक {n} प्रसव-पूर्व जाँचें (ANC) हुई हैं। |
+| `readback.baby_age_days` | {who} का बच्चा {n} दिन का है। |
+| `readback.delivery_place.home` | जन्म घर पर हुआ। |
+| `readback.delivery_place.facility` | जन्म अस्पताल में हुआ। |
+| `readback.breastfeeding.yes` | बच्चा माँ का दूध पी रहा है। |
+| `readback.breastfeeding.no` | बच्चा माँ का दूध नहीं पी रहा है। |
+| `readback.child_age_months` | {who} की उम्र {n} महीने है। |
+| `readback.immunization_up_to_date.yes` | उम्र के हिसाब से सारे टीके लग चुके हैं। |
+| `readback.immunization_up_to_date.no` | उम्र के हिसाब से सारे टीके नहीं लगे हैं। |
+| `entry.pregnancy` | गर्भवती महिला |
+| `entry.newborn` | नवजात शिशु |
+| `entry.child` | छोटा बच्चा |
+| `field.pregnancy_month` | गर्भ का महीना |
+| `field.anc_checkups` | प्रसव-पूर्व जाँचें |
+| `field.baby_age_days` | बच्चे की उम्र (दिन) |
+| `field.delivery_place` | जन्म कहाँ हुआ |
+| `field.breastfeeding` | माँ का दूध |
+| `field.child_age_months` | उम्र (महीने) |
+| `field.immunization_up_to_date` | टीके पूरे |
+| `choice.delivery_place.home` | घर पर |
+| `choice.delivery_place.facility` | अस्पताल में |
+
+Questions for the reviewer:
+1. "{who} को कितने महीने का गर्भ है?" — natural for an ASHA worker, or would she say "कितने महीने की गर्भवती हैं"?
+2. "प्रसव-पूर्व जाँचें (ANC)" — do workers say ANC, "जाँच", or "चेकअप"?
+3. "क्या {who} को उम्र के हिसाब से सारे टीके लग चुके हैं (MCP कार्ड के अनुसार)?" — clear and correct?
+4. Words the app accepts for "born in a facility": अस्पताल, हॉस्पिटल, PHC, CHC, स्वास्थ्य केंद्र, सरकारी अस्पताल. Anything missing (e.g. "डिलीवरी सेंटर")?

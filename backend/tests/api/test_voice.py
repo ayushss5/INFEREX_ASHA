@@ -1,5 +1,6 @@
 import logging
 
+from app.lang.packs import load_pack
 from app.schemas import Visit
 
 
@@ -34,17 +35,17 @@ def test_capabilities_default_demo(client):
 
 
 def test_full_scripted_hindi_flow(client):
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, demo=True, clip_id="visit_main").json()
     assert r["source"] == "scripted"
     assert r["next"]["kind"] == "ask" and r["next"]["path"].endswith("age_years")
     exp = expect_for(r["next"])
-    r = turn(client, r["visit"], exp, clip_id="answer_age").json()
+    r = turn(client, r["visit"], exp, demo=True, clip_id="answer_age").json()
     assert r["intent"] == "answer" and r["next"]["kind"] == "readback"
-    r = turn(client, r["visit"], expect_for(r["next"]), clip_id="correct_households").json()
+    r = turn(client, r["visit"], expect_for(r["next"]), demo=True, clip_id="correct_households").json()
     assert r["intent"] == "correct"
     assert r["visit"]["households_visited"]["value"] == 13
     assert r["next"]["kind"] == "readback" and "13" in r["next"]["text"]
-    r = turn(client, r["visit"], expect_for(r["next"]), clip_id="confirm_yes").json()
+    r = turn(client, r["visit"], expect_for(r["next"]), demo=True, clip_id="confirm_yes").json()
     assert r["next"]["kind"] == "ready_to_save"
     v = Visit(**r["visit"])
     assert v.transcript[-1] == "हाँ, सही है।"
@@ -59,7 +60,7 @@ def test_typed_path_equivalent(client):
 
 
 def test_picker_value_sets_field(client):
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, demo=True, clip_id="visit_main").json()
     path = r["next"]["path"]
     r = turn(client, r["visit"], {"kind": "answer", "path": path, "attempt": 2}, picker_value=9).json()
     assert r["visit"]["entries"][0]["age_years"]["value"] == 9
@@ -68,7 +69,7 @@ def test_picker_value_sets_field(client):
 
 
 def test_picker_dont_know(client):
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, demo=True, clip_id="visit_main").json()
     path = r["next"]["path"]
     r = turn(client, r["visit"], {"kind": "answer", "path": path, "attempt": 2}, picker_value=None, dont_know=True).json()
     assert r["next"]["kind"] == "readback" and "उम्र पता नहीं" in r["next"]["text"]
@@ -80,7 +81,7 @@ def test_empty_transcript_rejected(client):
 
 
 def test_unknown_clip_and_language(client):
-    assert start(client, clip_id="nope").status_code == 422
+    assert start(client, demo=True, clip_id="nope").status_code == 422
     assert client.post("/api/visit/start", json={"lang": "ta", "worker_id": "w", "transcript": "x"}).status_code == 422
 
 
@@ -95,13 +96,13 @@ def test_live_failure_falls_back_to_rules(client):
             raise RuntimeError("down")
 
     client.app.state.providers.extraction_live = Boom()
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, transcript=load_pack("hi").scenario.step("visit_main").transcript).json()
     assert r["provider"] == {"extraction": "rules", "fell_back": True}
     assert r["next"]["kind"] == "ask"
 
 
 def test_no_voice_means_no_audio_link_and_unknown_keys_are_404(client):
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, demo=True, clip_id="visit_main").json()
     assert r["next"]["audio_url"] is None          # no prerecorded clip and no live voice: never a dead link
     assert client.get("/api/speak/hi/0123456789abcdef").status_code == 404
 
@@ -125,12 +126,12 @@ def test_transcribe_without_live_stt_is_503(client):
 
 def test_no_transcript_in_logs(client, caplog):
     caplog.set_level(logging.DEBUG)
-    start(client, clip_id="visit_main")
+    start(client, demo=True, clip_id="visit_main")
     assert "रमेश" not in caplog.text and "रामपुर" not in caplog.text
 
 
 def test_malformed_expecting_is_rejected_not_500(client):
-    r = start(client, clip_id="visit_main").json()
+    r = start(client, demo=True, clip_id="visit_main").json()
     bad = client.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "expecting": {"kind": "answer"}, "picker_value": 7})
     assert bad.status_code == 422
     bad = client.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "expecting": {"kind": "nonsense"}, "transcript": "हाँ"})

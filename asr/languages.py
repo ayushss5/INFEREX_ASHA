@@ -1,7 +1,7 @@
 """Which Bolo ASHA languages the sidecar transcribes, and the model language code for each.
 
 MODEL_LANGUAGES is the list hard-coded in the model's remote code (model_onnx.py: one joint_post_net_<code>.onnx
-head per language) and on the model card. English is not one of them, so English stays typed / scripted.
+head per language) and on the model card. The sidecar routes English separately.
 """
 
 MODEL_LANGUAGES = frozenset({

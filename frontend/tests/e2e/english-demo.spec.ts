@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("English demo flow with scripted clips", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /English/ }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByTestId("start-visit").click();

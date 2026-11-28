@@ -9,6 +9,7 @@ export interface TurnRequest {
   transcript?: string;
   picker_value?: string | number | null;
   dont_know?: boolean;
+  patient_name?: string;
   source?: UtteranceSource;
 }
 
@@ -42,21 +43,25 @@ export function expectingFor(next: Next, prev: Expecting | undefined): Expecting
   switch (next.kind) {
     case "ask":
       return { kind: "answer", path: next.path!, attempt: 0 };
+    case "identity_check":
+      return { kind: "identity", path: next.path!, candidate: next.candidate! };
     case "readback": // the server's token for exactly what was read back goes back with the yes
       return { kind: "confirm", attempt: 0, readback: next.readback_token ?? undefined };
     case "ask_correction":
       return { kind: "correction" };
     case "repeat":
     case "picker":
+      if (prev?.kind === "identity" && next.path) return { kind: "answer", path: next.path, attempt: 2 };
       if (!prev) return next.path ? { kind: "answer", path: next.path, attempt: 1 } : { kind: "confirm", attempt: 1 };
-      return { ...prev, attempt: (prev.attempt ?? 0) + 1 } as Expecting;
+      return { ...prev, attempt: ("attempt" in prev ? prev.attempt ?? 0 : 0) + 1 } as Expecting;
     default:
       return prev;
   }
 }
 
 const PHASE_FOR: Record<Next["kind"], Phase> = {
-  ask: "asking", repeat: "asking", ask_correction: "asking", readback: "readback", picker: "picker", ready_to_save: "saving",
+  ask: "asking", repeat: "asking", ask_correction: "asking", identity_check: "asking",
+  readback: "readback", picker: "picker", ready_to_save: "saving",
 };
 
 export function reduce(state: ConvState, action: Action): ConvState {

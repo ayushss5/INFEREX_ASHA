@@ -11,8 +11,10 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text as sql
 
+from app.engine.identity import entry_for_path, looks_like_name, self_answer, spelling_candidate
 from app.engine.patch import PatchError, apply_patch
-from app.engine.planner import plan_next
+from app.engine.planner import identity_recovery, plan_next, spelling_check
+from app.engine.turn import explicit_age_correction
 from app.engine.validate import validate_visit
 from app.lang.normalize import normalize
 from app.lang.packs import list_demo_languages, load_pack, load_registry
@@ -20,13 +22,13 @@ from app.lang.yesno import classify_short
 from app.providers.base import NoClip, ProviderError
 from app.providers.stt_indicconformer import InvalidAudio, TranscriptionFailed, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
-from app.schemas import ENTRY_FIELDS, REQUIRED, Next, PatchOp, UtteranceSource, Visit
+from app.schemas import ENTRY_FIELDS, NO_REFERRAL, REQUIRED, SELF, Next, PatchOp, UtteranceSource, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
 inference_log = logging.getLogger("bolo.inference")
 SOURCE_FOR_INTENT = {"answer": "clarified", "correct": "corrected", "dont_know": "picker"}
-STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the visit or pick a demo clip"
+STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the visit or try again"
 STT_NO_LANGUAGE = "live speech recognition does not support this language"
 SPEECH_UNAVAILABLE = "speech output is unavailable right now; read the text on screen"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # the browser sends at most 30 s of 16 kHz mono PCM16 (~0.96 MB)
@@ -47,6 +49,7 @@ class TurnBody(StartBody):
     expecting: dict
     picker_value: str | int | None = None
     dont_know: bool = False
+    patient_name: str | None = Field(None, min_length=1, max_length=60)
 
 
 class SpeechBody(BaseModel):
@@ -77,6 +80,8 @@ def _stt_languages(stt) -> list[str]:
 
 def _utterance(request: Request, body: StartBody, pack) -> tuple[str, str]:
     if body.clip_id:
+        if not body.demo:
+            raise HTTPException(status_code=422, detail="demo clips require explicit demo mode")
         try:
             return _providers(request).scripted_stt.transcript_for(body.clip_id, body.lang), "scripted"
         except NoClip:
@@ -93,19 +98,18 @@ def _add_utterance(visit: Visit, text: str, source: str) -> None:
     visit.transcript_sources = sources[: len(visit.transcript) - 1] + [source]
 
 
-async def _with_audio(request: Request, nxt: Next, lang: str) -> Next:
-    """Link the question's audio only if it can really be produced (a prerecorded clip, or the live voice is up and
-    speaks this language), and start synthesising it now. Never a dead link."""
+async def _with_audio(request: Request, nxt: Next, lang: str, *, demo: bool) -> Next:
+    """Prepare live synthesis or attach a prerecorded prompt for an explicit demo."""
     if nxt.text:
-        nxt.audio_url = await _prepare_speech(request, nxt.text, lang)
+        nxt.audio_url = await _prepare_speech(request, nxt.text, lang, demo=demo)
     return nxt
 
 
-async def _prepare_speech(request: Request, text: str, lang: str) -> str | None:
+async def _prepare_speech(request: Request, text: str, lang: str, *, demo: bool = False) -> str | None:
     p = _providers(request)
     key = speech_key(text, lang)
-    if p.prerecorded.clip_path(key, lang):
-        return f"/api/speak/{lang}/{key}"
+    if demo and p.prerecorded.clip_path(key, lang):
+        return f"/api/speak/{lang}/{key}?demo=1"
     if not await p.can_speak(lang):
         return None
     p.remember_speech(key, text, lang)
@@ -124,11 +128,12 @@ def _signed(request: Request, nxt: Next, visit: Visit) -> Next:
 async def start_visit(body: StartBody, request: Request) -> dict:
     pack = _pack(body.lang)
     text, source = _utterance(request, body, pack)
-    visit, rec = await _providers(request).call_extraction("extract", text, pack, body.worker_id)
+    visit, rec = await _providers(request).call_extraction("extract", text, pack, body.worker_id, demo=body.demo)
     visit.worker_id, visit.language, visit.transcript, visit.transcript_sources = body.worker_id, body.lang, [text], [source]
     visit.is_synthetic = body.demo or source == "scripted"   # real typed or spoken visits are real data
     visit = validate_visit(visit, pack)
-    nxt = _signed(request, await _with_audio(request, plan_next(visit, pack, None, None), body.lang), visit)
+    nxt = plan_next(visit, pack, None, None)
+    nxt = _signed(request, await _with_audio(request, nxt, body.lang, demo=visit.is_synthetic), visit)
     log.info("visit %s started (%s, %s)", visit.id, source, rec.provider_label)
     return {"visit": visit, "next": nxt, "transcript": text, "source": source, "inference": _finish(rec, visit, body.lang),
             "provider": {"extraction": rec.provider_label, "fell_back": rec.fallback}}
@@ -164,22 +169,56 @@ def _settled_intent(intent: str, ops: list, text: str, expecting: dict, pack) ->
     return "correct" if ops else "unclear"
 
 
-def _check_expecting(expecting: dict) -> None:
+def _check_expecting(expecting: dict, visit: Visit) -> None:
     kind = expecting.get("kind")
-    if kind not in {"answer", "confirm", "correction"} or (kind == "answer" and not expecting.get("path")):
-        raise HTTPException(status_code=422, detail="expecting must be answer (with path), confirm or correction")
+    path = expecting.get("path")
+    attempt = expecting.get("attempt", 0)
+    if (not isinstance(kind, str) or kind not in {"answer", "identity", "confirm", "correction"}
+            or type(attempt) is not int or attempt < 0):
+        raise HTTPException(status_code=422, detail="invalid conversation step")
+    if kind not in {"answer", "identity"}:
+        return
+    parts = path.split("/") if isinstance(path, str) else []
+    if kind == "answer" and path in REQUIRED["visit"]:
+        return
+    if (len(parts) == 3 and parts[0] == "entries" and parts[2] in ENTRY_FIELDS
+            and any(entry.id == parts[1] for entry in visit.entries)):
+        return
+    raise HTTPException(status_code=422, detail="invalid conversation step")
+
+
+def _named_patient(path: str, name: str) -> list[PatchOp]:
+    person_path = path.rsplit("/", 1)[0] + "/person_name"
+    return [PatchOp(op="set", path=person_path, value=name, evidence=name),
+            PatchOp(op="set", path=path, value=SELF, evidence=name)]
 
 
 @router.post("/visit/turn")
 async def visit_turn(body: TurnBody, request: Request) -> dict:
     pack = _pack(body.lang)
-    _check_expecting(body.expecting)
+    _check_expecting(body.expecting, body.visit)
     if body.visit.confirmed_at is not None:
         raise HTTPException(status_code=409, detail="visit already confirmed")
+    if body.demo and not body.visit.is_synthetic:
+        raise HTTPException(status_code=422, detail="a live visit cannot switch to demo mode")
     now = datetime.now(timezone.utc)
     visit = body.visit.model_copy(deep=True)
+    expected = body.expecting["kind"]
+    path = body.expecting.get("path") if expected in {"answer", "identity"} else ""
+    entry = entry_for_path(visit, path)
+    relation_path = f"entries/{entry.id}/relation" if entry else None
+    focus = path == relation_path and entry is not None
+    next_override = None
     provider, fell_back, text, source, rec = "picker", False, None, "picker", None
-    if body.expecting.get("kind") == "answer" and (body.picker_value is not None or body.dont_know):
+    if body.patient_name is not None:
+        if expected != "answer" or not focus or body.picker_value is not None or body.dont_know:
+            raise HTTPException(status_code=422, detail="patient name entry requires an open identity question")
+        text = body.patient_name.strip()
+        if not looks_like_name(text):
+            raise HTTPException(status_code=422, detail="enter the patient's name")
+        _add_utterance(visit, text, source)
+        intent, ops, source_for_patch = "answer", _named_patient(path, text), "picker"
+    elif expected == "answer" and (body.picker_value is not None or body.dont_know):
         intent = "dont_know" if body.dont_know else "answer"
         ops = [PatchOp(op="set", path=body.expecting["path"], value=None if body.dont_know else body.picker_value)]
         source_for_patch = "picker"
@@ -188,25 +227,53 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
         _add_utterance(visit, text, source)
         if body.demo or source == "scripted":
             visit.is_synthetic = True                          # once demo, always demo
-        result, rec = await _providers(request).call_extraction("interpret", visit, text, body.expecting, pack)
-        intent, ops = _settled_intent(result.intent, result.ops, text, body.expecting, pack), result.ops
-        provider, fell_back = rec.provider_label, rec.fallback
+        if expected == "identity":
+            candidate = (spelling_candidate(visit, entry, visit.transcript[-2], pack)
+                         if focus and len(visit.transcript) > 2 else None)
+            if not candidate or candidate != body.expecting.get("candidate"):
+                raise HTTPException(status_code=422, detail="no matching spelling to confirm")
+            provider = "deterministic-identity"
+            if classify_short(text, pack) == "yes":
+                intent, ops = "answer", _named_patient(path, candidate)
+            else:
+                intent, ops = "unclear", []
+                next_override = identity_recovery(visit, pack, path)
+        elif focus and entry.person_name.status == "confirmed" and self_answer(visit, entry, text, pack):
+            provider, intent = "deterministic-identity", "answer"
+            ops = [PatchOp(op="set", path=path, value=SELF, evidence=text)]
+        elif (entry and entry.person_name.status == "confirmed" and entry.relation.value in (None, SELF)
+              and (candidate := spelling_candidate(visit, entry, text, pack))):
+            provider, intent, ops = "deterministic-identity", "unclear", []
+            next_override = spelling_check(visit, pack, relation_path, candidate)
+        elif expected in {"confirm", "correction"} and (op := explicit_age_correction(visit, text, pack)):
+            provider, intent, ops = "deterministic-correction", "correct", [op]
+        elif entry and path.endswith("/referred_to") and (
+            classify_short(text, pack) == "no" or normalize(text, pack) == normalize(pack.prompts["referral.none"], pack)
+        ):
+            provider, intent = "deterministic-referral", "answer"
+            ops = [PatchOp(op="set", path=path, value=NO_REFERRAL, evidence=text)]
+        else:
+            result, rec = await _providers(request).call_extraction(
+                "interpret", visit, text, body.expecting, pack, demo=visit.is_synthetic
+            )
+            intent, ops = _settled_intent(result.intent, result.ops, text, body.expecting, pack), result.ops
+            provider, fell_back = rec.provider_label, rec.fallback
         source_for_patch = SOURCE_FOR_INTENT.get(intent, "corrected")
     confirmations = request.app.state.confirmations
     planned = intent
-    if intent == "confirm" and not confirmations.readback_ok(body.visit, body.expecting.get("readback")):
-        # a yes counts only for fields this server just read back (not after a correction, not unread): read back now
-        intent, planned = "unclear", None
     try:
         if ops:
             visit = apply_patch(visit, ops, source_for_patch, now)
     except PatchError:
         intent = planned = "unclear"
     visit = validate_visit(visit, pack)
-    nxt = plan_next(visit, pack, body.expecting, planned)
+    if intent == "confirm" and not confirmations.readback_ok(visit, body.expecting.get("readback")):
+        # Validation can change an older draft. A yes only confirms the record that was read back.
+        intent, planned = "unclear", None
+    nxt = next_override or plan_next(visit, pack, body.expecting, planned)
     if nxt.kind == "ready_to_save":
         visit = confirmations.confirm(visit, now)
-    nxt = _signed(request, await _with_audio(request, nxt, body.lang), visit)
+    nxt = _signed(request, await _with_audio(request, nxt, body.lang, demo=visit.is_synthetic), visit)
     log.info("visit %s turn intent=%s (%s, %s)", visit.id, intent, source, provider)
     return {"visit": visit, "intent": intent, "next": nxt, "transcript": text, "source": source,
             "inference": _finish(rec, visit, body.lang) if rec else None,
@@ -221,6 +288,8 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
         if not await _up(stt):
             raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
         if lang not in _stt_languages(stt):
+            if lang == "en" and getattr(stt, "english", None):
+                raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
             raise HTTPException(status_code=422, detail=STT_NO_LANGUAGE)
         wav = await audio.read(MAX_AUDIO_BYTES + 1)
         if len(wav) > MAX_AUDIO_BYTES:
@@ -237,7 +306,10 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
         except ProviderError as exc:  # sidecar down, model not loaded, timeout: the client falls back to typing / clips
             log.warning("live speech recognition failed (%s)", type(exc).__name__)
             raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
-        return {"transcript": text, "provider": stt.name}
+        if not text.strip():
+            raise HTTPException(status_code=422, detail="no speech recognized; please record again")
+        english = getattr(stt, "english", None) if lang == "en" else None
+        return {"transcript": text, "provider": (english or {}).get("provider") or stt.name}
     finally:
         await audio.close()  # audio is processed in memory and never kept
 
@@ -251,11 +323,12 @@ async def prepare_speech(body: SpeechBody, request: Request) -> dict:
 
 
 @router.get("/speak/{lang}/{key}")
-async def speak(lang: str, key: str, request: Request):
+async def speak(lang: str, key: str, request: Request, demo: bool = False):
     providers = _providers(request)
-    path = providers.prerecorded.clip_path(key, lang)
-    if path:
-        return FileResponse(path, media_type="audio/mpeg")
+    if demo:
+        path = providers.prerecorded.clip_path(key, lang)
+        if path:
+            return FileResponse(path, media_type="audio/mpeg")
     remembered = providers.recent_speech.get(key)
     if providers.tts_live is None or remembered is None or remembered[1] != lang:
         raise HTTPException(status_code=404)
@@ -334,6 +407,8 @@ async def _services(request: Request) -> dict:
         detail = None if ok else ((await stt.status()).get("detail") if hasattr(stt, "status") else "not available")
         asr = {"ok": ok, "configured": True, "provider": stt.name, "languages": _stt_languages(stt) if ok else [],
                "detail": detail}
+        if (english := getattr(stt, "english", None)) is not None:
+            asr["english"] = english
     live = p.extraction_live
     if live is None:
         off = "Gemma is off (GEMMA_ENABLED=false or EXTRACTION_PROVIDER=rules)"

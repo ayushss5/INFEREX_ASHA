@@ -1,0 +1,2 @@
+# Optional local English recognizer. IndicConformer does not depend on this package.
+faster-whisper==1.2.1

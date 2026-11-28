@@ -9,7 +9,7 @@ async function scan(page: Page) {
 }
 
 test("language, home, question, picker and saved screens have no serious axe violations", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await scan(page);
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.waitForSelector('[data-testid="start-visit"]');
@@ -30,7 +30,7 @@ test("language, home, question, picker and saved screens have no serious axe vio
 });
 
 test("keyboard alone completes the typed flow", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).focus();
   await page.keyboard.press("Enter");
   await page.getByTestId("start-visit").focus();
@@ -44,7 +44,7 @@ test("keyboard alone completes the typed flow", async ({ page }) => {
 
 test("reflows at 320px and 200% text without horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();

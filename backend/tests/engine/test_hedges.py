@@ -96,3 +96,32 @@ def test_about_before_the_count_in_the_report_flags_only_that_count(en):
     v = validate_visit(v, en)
     assert v.households_visited.status == "needs_check"
     assert v.village.status == "confirmed"
+
+
+# "I don't remember EXACTLY" after giving a number is uncertainty, not "I don't know": real Gemma (28 Nov) marked the
+# hedged count as unknown, quoting "ঠিক মনে নেই", and the count was never asked although she had said "বারোটা".
+from app.engine.validate import missing_or_uncertain  # noqa: E402
+
+
+def _counted(pack, said, quote):
+    v = Visit(worker_id="w", language=pack.code, transcript=[said],
+              village=Field(value="x", source="picker"),
+              households_visited=Field(value=None, evidence=quote, source="said_unknown"))
+    return validate_visit(v, pack)
+
+
+@pytest.mark.parametrize("lang, said, quote", [
+    ("bn", "আজ সোনারপুরে মনে হয় বারোটা বাড়ি গেলাম, ঠিক মনে নেই।", "ঠিক মনে নেই"),
+    ("hi", "आज रामपुर में शायद बारह घर गई, ठीक से याद नहीं।", "ठीक से याद नहीं"),
+])
+def test_a_qualified_hedge_is_not_a_declared_unknown(lang, said, quote, hi, bn):
+    v = _counted({"hi": hi, "bn": bn}[lang], said, quote)
+    assert v.households_visited.source != "said_unknown"
+    assert "households_visited" in missing_or_uncertain(v)          # asked, not dropped
+
+
+@pytest.mark.parametrize("lang, said, quote", [("hi", "घर कितने थे पता नहीं।", "पता नहीं"), ("en", "I'm not sure how many houses.", "not sure")])
+def test_a_plain_dont_know_is_still_a_declared_unknown(lang, said, quote, hi, en):
+    v = _counted({"hi": hi, "en": en}[lang], said, quote)
+    assert v.households_visited.source == "said_unknown"
+    assert "households_visited" not in missing_or_uncertain(v)

@@ -6,29 +6,52 @@ Hackathon prototype — Scaler × Wispr Flow, Round 2 (Healthcare access). One c
 
 > **Everything in this repository is synthetic demo data.** Incentive amounts use illustrative sample rates — **not official NHM/government rates**.
 
-## Run it
+## Run locally in live mode
+
+Use the project's backend Python environment (`backend/.venv`) and install the frontend dependencies with `npm ci --prefix frontend` if needed. Start Ollama locally and check `ollama list` for `gemma4:latest`. Start each command below in its own terminal, from the repository root.
 
 ```bash
-docker compose up --build
+scripts/run-asr.sh
+scripts/run-tts.sh
+bash scripts/run-app.sh
 ```
 
-Open **http://localhost:8080** for the ASHA worker app. The ANM supervisor view is at **http://localhost:8080/supervisor**.
+Open **http://127.0.0.1:8080/** in a standalone browser. Choose Hindi, Bengali, or English, enter your name and village, and start a visit. Allow microphone access when asked. Tap once to record and again to transcribe. Review the transcript before sending it. The supervisor view is at **http://127.0.0.1:8080/supervisor**.
 
-No API keys, no `.env` file and no model downloads are needed. Without Ollama the app starts in **scripted demo mode** on local SQLite. If Ollama is running on the host with Gemma 4 installed, the same command uses it automatically (see below). Requires Docker Compose v2.24 or later.
+Check **http://127.0.0.1:8080/api/capabilities** for the speech services, Gemma and storage. The ASR and TTS sidecars report model load status at **http://127.0.0.1:8765/health** and **http://127.0.0.1:8766/health**. The native launcher builds the latest frontend and uses `backend/bolo-local.db` by default.
+
+For an explicit sample session choose **Try the demo** on the language screen, or open **http://127.0.0.1:8080/?demo=1**. Docker Compose remains available with `docker compose up --build`.
 
 ## What works, and how
 
-| Capability | Default (no keys, nothing installed) | Live (optional) |
+| Capability | Explicit demo | Live |
 |---|---|---|
-| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → **AI4Bharat IndicConformer** sidecar (`asr/`), Hindi and Bengali |
+| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → `asr/` sidecar: **AI4Bharat IndicConformer** for Hindi and Bengali, local **faster-whisper large-v3-turbo** for English; she reviews the transcript before it is used |
+| Speech out | Text only | `tts/` sidecar: **AI4Bharat Indic-TTS** (FastPitch + HiFi-GAN) speaks every question and the read-back in Hindi, Bengali and English, with stop and listen-again |
 | Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama, used automatically when present |
 | Storage | Local SQLite in a Docker volume | **Supabase / PostgreSQL** via `DATABASE_URL` |
 | Clarifying questions, read-back, yes/no, corrections, confirmation | Real, in all modes | same |
 | Offline queue and sync, incentives, supervisor review, CSV | Real, in all modes | same |
 
-The banner always shows which mode is active (`DEMO MODE — scripted speech and rule-based extraction.`). In live mode, each component shows its own status. If a live component fails, that step falls back to the demo component and the screen says so in the worker's language. If the database is unreachable at startup, the app keeps running on local SQLite and both screens say so; it never claims Supabase while on the fallback.
+The banner shows the selected mode. Live mode uses the worker’s recording or typed words. If Gemma is unavailable, the app labels the rule-based extraction fallback. Demo clips require an explicit demo session. If the database is unreachable at startup, the app keeps running on local SQLite and both screens say so; it never claims Supabase while on the fallback.
 
 With live speech, a silent or unusable recording is refused rather than transcribed, and she is asked to record again. If the speech service itself fails, the screen says so in her language and offers typing; the app checks again every 15 seconds and brings the microphone back when the service returns. Each transcript line is labelled spoken, typed or scripted, and the label is kept with the visit.
+
+### Programme-aware visits
+
+Besides illness reports, vaccination and general home visits, the app recognises three programme visits and asks only
+for the facts the official guidelines say an ASHA records, one question at a time:
+
+| Visit | Asked for | Official basis |
+|---|---|---|
+| Pregnancy (antenatal care) | the woman's name, months pregnant, antenatal check-ups so far; referral if she reports a danger sign | ASHA Module 6; MoHFW antenatal care guidelines (2010); MCP card |
+| Newborn (HBNC; SSBSK 2026) | the mother's name, baby's age in days (0–42), born at home or in a facility, breastfeeding | HBNC Operational Guidelines (2014); SSBSK Operational Guidelines (2026) |
+| Young child (HBYC; SSBSK 2026) | the child's name, age in months, age-appropriate vaccines done as per the MCP card | NHSRC HBNC/HBYC handbook; SSBSK (2026) |
+
+The rules, with each source's URL, page and quote, are in [`backend/app/knowledge/programs.json`](backend/app/knowledge/programs.json).
+They are kept out of the Gemma prompt: Gemma only extracts what was said; the backend decides what is required and asks.
+Nothing is diagnosed, no eligibility is decided, and tasks outside the ASHA's role (examinations, vaccinations,
+medicines) are not asked about. A general household visit is never pushed into a programme.
 
 ### The flow
 
@@ -51,7 +74,7 @@ Check it with `curl localhost:8080/api/health/extraction`: it reports whether Ol
 
 Measured on a 16 GB MacBook Air: Gemma 4 (8B, Q4_K_M) uses about 3.9 GB, fully on the GPU; the app container about 65 MB. A visit's first extraction takes about 6–12 s (median 8 s), each later answer or correction about 2 s, and a cold model load about 3 s. Ollama serves one request at a time: three simultaneous visits finished in 9, 17 and 26 s, all within the 30 s limit; a fourth would fall back to rules, with the notice. Loading a second model at the same time (e.g. while benchmarking) is what pushed this machine into memory pressure. Lower `GEMMA_KEEP_ALIVE` if memory is tight.
 
-**AI4Bharat speech recognition.** See [`asr/README.md`](asr/README.md). You accept the model's terms on Hugging Face, put `HF_TOKEN` in `.env`, run the sidecar natively (about 2.4 GB download), and set `ASR_URL=http://host.docker.internal:8765`. The microphone then appears for Hindi and Bengali. English keeps scripted and typed input, because IndicConformer does not cover English.
+**AI4Bharat speech recognition.** See [`asr/README.md`](asr/README.md). You accept the model's terms on Hugging Face, put `HF_TOKEN` in `.env`, run the sidecar natively (about 2.4 GB download), and set `ASR_URL=http://host.docker.internal:8765`. The microphone then appears for Hindi and Bengali. For English, install and cache the separate local Whisper checkpoint using the English setup in the sidecar guide.
 
 **Supabase.** See [`supabase/README.md`](supabase/README.md). Apply `supabase/migrations/20261127000000_init.sql`, then set `DATABASE_URL` to the project's Postgres connection string. Row-level security is enabled with no public policies, so the Supabase API keys cannot read the tables; only the server's own connection can.
 
@@ -74,6 +97,9 @@ A save needs the server's signature on the confirmation, so the signing key must
 | Gemma as the decision engine | 20 real-model tests through FastAPI: complete, missing, ambiguous and stated-unknown information, corrections, who is sick, unsure answers, both languages. Every step returns and logs an inference record (engine, model reached, schema validation, fallback) — a plain yes/no is labelled `deterministic-yes-no`, never Gemma |
 | PostgreSQL | 27 Postgres tests and the migration against Postgres 16 in Docker; RLS on all tables; anon/authenticated roles denied; container saves a visit and its entries; unreachable database → reported fallback |
 | AI4Bharat IndicConformer | The real model (CTC, host CPU), from the app and from the container. Hindi and Bengali sentences in synthetic voices are transcribed in 0.4–0.9 s once warm, and whole spoken visits in both languages reach a save. Silence is refused (422). A misheard relation ("রহিম ভাইয়ের মেয়ের" → "রহিম ভাইজের মেজের") is asked about, not guessed. 74 sidecar tests run with the model replaced by a fake |
+| Live services in a real browser (28 Nov 2026) | A disposable app instance with real IndicConformer, Whisper, Gemma 4 and Indic-TTS, driven in Chromium with synthetic speech fed to the app's own recorder: Hindi, Bengali and English illness visits and a spoken Hindi pregnancy visit reached a saved record; every question and read-back was synthesised and played to the end; records appeared in My Visits and the supervisor view and survived a server restart |
+| Programme visits with real Gemma | Pregnancy ("approximately five months" is asked again), newborn (mother's name, birth place, breastfeeding asked) and young child (vaccines never assumed), in English, plus Hindi pregnancy and Bengali newborn: 5 real-model tests (`backend/tests/live`, 27 in all) |
+| English speech | 21 synthetic Indian-English cases: 2.1–3.3 % WER for macOS voices, 8.2 % for the Indic-TTS voice; numbers 12/12 ([benchmark](asr/README.md#english-benchmark)) |
 | **Not yet verified** | ASHA workers' own voices and field noise (synthetic voices only); a Render deployment (the blueprint has not been deployed); a real Supabase project; native-speaker review of Hindi and Bengali wording |
 
 ## Languages
@@ -82,7 +108,7 @@ A save needs the server's signature on the confirmation, so the signing key must
 |---|---|
 | Hindi | Demo flow working end to end; live Gemma 4 and live speech verified (synthetic voices); copy awaiting native-speaker review |
 | Bengali | Demo flow working end to end; live Gemma 4 and live speech verified (synthetic voices); copy awaiting native-speaker review |
-| English | Demo flow working end to end; live Gemma 4 verified; no live speech (not covered by IndicConformer) |
+| English | Live speech via local Whisper Turbo, verified with synthetic Indian-English browser input. See the [speech benchmark](asr/README.md#english-benchmark). |
 | The other 20 scheduled languages | **Planned**: listed in the registry, not supported |
 
 Each language is a folder in `languages/<code>/`: UI strings, spoken prompts, yes/no and number vocabulary, rules, and test cases. The engine has no language-specific code. A pack is marked `verified` only after native-speaker review.
@@ -169,7 +195,9 @@ backend/.venv/bin/python benchmark/run.py --provider rules --provider ollama:gem
 - The words for sounding unsure are a fixed list per language (`hedges`, `number_hedges` in each lexicon). In the first report the model's own confidence also counts. An answer to a question that sounds unsure in some other way, such as *"सात साल होगी"*, is taken as given.
 - A queued visit whose confirmation the server cannot verify is not saved. This happens if it was confirmed by a build without signing, or under a different `CONFIRMATION_SECRET`. It stays on the phone marked "sync failed" and has to be recorded again.
 - Visits saved while on the SQLite fallback stay on that server; they are not copied to Supabase later.
-- Hindi and Bengali wording still needs native-speaker review.
+- Hindi and Bengali wording still needs native-speaker review, including every programme question and read-back.
+- Programme visits cover only what the cited documents support. Danger signs are recorded and lead to a referral question only when she reports them; the app does not run a danger-sign checklist. The baby's weight is not asked (decimals need a reviewed spoken format). Whether a state follows the HBNC 2014 or SSBSK 2026 visit schedule was not verified, so the app records the baby's age and does not judge whether a visit was on schedule.
+- English recognition takes about 5–6 s per sentence on this Mac's CPU, and the Indic-TTS English voice is less clear than the Hindi and Bengali ones ("fever" can sound like "favor").
 - Supervisor access has no authentication (prototype).
 
 ## Licence

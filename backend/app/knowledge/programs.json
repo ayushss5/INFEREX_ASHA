@@ -1,0 +1,145 @@
+{
+  "about": "Which programme a reported visit belongs to, and the facts an ASHA worker is asked for, each traced to an official Government of India document. Kept apart from the Gemma prompt: the backend decides what is required and what is asked; the model only extracts what was said. Nothing here is a clinical rule: no diagnosis, treatment or eligibility decision is made from it.",
+  "verified": "2026-11-28",
+  "sources": {
+    "asha_module_6": {
+      "title": "Skills that Save Lives — ASHA Module 6",
+      "publisher": "NRHM / Ministry of Health and Family Welfare (hosted by NHSRC)",
+      "version": "no year printed; worked examples dated 2009–2010",
+      "url": "https://nhsrcindia.org/sites/default/files/2021-05/Skills%20that%20Save%20Lives%20ASHA%20Module%206%20English.pdf"
+    },
+    "anc_guidelines_2010": {
+      "title": "Guidelines for Antenatal Care and Skilled Attendance at Birth by ANMs/LHVs/SNs",
+      "publisher": "Maternal Health Division, Ministry of Health and Family Welfare",
+      "version": "April 2010",
+      "url": "https://nhm.gov.in/images/pdf/programmes/maternal-health/guidelines/sba_guidelines_for_skilled_attendance_at_birth.pdf"
+    },
+    "mcp_card": {
+      "title": "Mother and Child Protection Card",
+      "publisher": "Ministry of Health and Family Welfare and Ministry of Women and Child Development",
+      "version": "undated; mentions PMSMA, so 2016 or later",
+      "url": "https://nhm.gov.in/New_Updates_2018/NHM_Components/Immunization/Guildelines_for_immunization/MCP_Card_English_version.pdf"
+    },
+    "hbnc_2014": {
+      "title": "Home Based Newborn Care Operational Guidelines (Revised 2014)",
+      "publisher": "Ministry of Health and Family Welfare",
+      "version": "2014",
+      "url": "https://nhm.gov.in/images/pdf/programmes/child-health/guidelines/Revised_Home_Based_New_Born_Care_Operational_Guidelines_2014.pdf"
+    },
+    "ssbsk_2026": {
+      "title": "Samagra Shishu Bal Swasthya Karyakram (SSBSK) Operational Guidelines",
+      "publisher": "Child Health Division, Ministry of Health and Family Welfare",
+      "version": "2026 (file dated 06-08-2026); consolidates HBNC and HBYC",
+      "url": "https://nhm.gov.in/New-Update-2025-26/Guidelines/SSBSK/SSBSK_Operational%20Guidline_Final_06-08-2026.pdf"
+    },
+    "hbnc_hbyc_handbook": {
+      "title": "Handbook for ASHA Facilitator and ANM/MPW on HBNC and HBYC",
+      "publisher": "NHSRC",
+      "version": "uploaded 2022-02; no year printed",
+      "url": "https://nhsrcindia.org/sites/default/files/2022-02/Handbook%20for%20ASHA%20Facilitators%20and%20MPWs%20on%20HBNC%20and%20HBYC.pdf"
+    },
+    "uip_2026": {
+      "title": "Celebrating the Power of Vaccines (prescribed schedule under the UIP)",
+      "publisher": "Press Information Bureau, Government of India",
+      "version": "17 March 2026",
+      "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/mar/doc2026320830601.pdf"
+    }
+  },
+  "programs": [
+    {
+      "id": "anc_home_visit",
+      "name": "Antenatal care — ASHA home visit to a pregnant woman",
+      "entry_type": "pregnancy",
+      "beneficiary": "pregnant woman",
+      "applies_when": "the worker reports visiting a woman who is pregnant",
+      "required_fields": ["person_name", "pregnancy_month", "anc_checkups"],
+      "optional_fields": ["relation", "age_years", "symptoms", "referred_to"],
+      "require_if": [
+        {"if_present": "symptoms", "then": ["referred_to"],
+         "basis": {"source": "asha_module_6", "page": "30-31", "quote": "you should immediately facilitate referral to a health facility"}}
+      ],
+      "ranges": {"pregnancy_month": [1, 10], "anc_checkups": [0, 10]},
+      "fields": {
+        "pregnancy_month": {"basis": {"source": "asha_module_6", "page": "22", "quote": "Find out from the woman the date of the first day of her LMP… count nine months… Add seven days"}},
+        "anc_checkups": {"basis": {"source": "asha_module_6", "page": "23-25", "quote": "Four antenatal visits must be ensured, including registration within the first three month period"}},
+        "symptoms": {"meaning": "danger signs or problems as the worker reported them",
+                     "basis": {"source": "asha_module_6", "page": "30-31", "quote": "Bleeding from vagina; Loss of foetal movement; Headache/dizziness/blurred vision; Swollen face/hands; Convulsions/fits"}}
+      },
+      "outside_asha_role": ["blood pressure, haemoglobin, urine and abdominal examination (ANM/Medical Officer, anc_guidelines_2010 p8)",
+                            "giving Td injections (ANM)", "registering the pregnancy (ANM, anc_guidelines_2010 p10)"],
+      "not_verified": ["IFA dose: the sources disagree (Module 6: daily for three months; MCP card: at least 180 tablets), so the app does not ask about it",
+                       "any antenatal guidance for ASHAs newer than these documents"]
+    },
+    {
+      "id": "newborn_home_visit",
+      "name": "Home based newborn care — ASHA home visit (HBNC; SSBSK from 2026)",
+      "entry_type": "newborn",
+      "beneficiary": "newborn baby (0–42 days) and the mother",
+      "applies_when": "the worker reports visiting a mother and a baby born up to 42 days ago",
+      "required_fields": ["person_name", "baby_age_days", "delivery_place", "breastfeeding"],
+      "optional_fields": ["relation", "symptoms", "referred_to"],
+      "require_if": [
+        {"if_present": "symptoms", "then": ["referred_to"],
+         "basis": {"source": "ssbsk_2026", "page": "46", "quote": "Inform ANM/CHO… Arrange transport… Refer URGENTLY to hospital"}}
+      ],
+      "ranges": {"baby_age_days": [0, 42]},
+      "fields": {
+        "person_name": {"meaning": "the mother's name (newborns are often not yet named)"},
+        "baby_age_days": {"basis": {"source": "hbnc_2014", "page": "11", "quote": "Six visits in the case of institutional delivery (Days 3, 7, 14, 21, 28 and 42)"}},
+        "delivery_place": {"choices": ["home", "facility"],
+                           "basis": {"source": "hbnc_2014", "page": "11", "quote": "Seven visits in the case of home delivery (Day 1, 3, 7, 14, 21, 28, and 42)"}},
+        "breastfeeding": {"choices": ["yes", "no"],
+                          "basis": {"source": "ssbsk_2026", "page": "44", "quote": "Assess breastfeeding, positioning & attachment"}},
+        "symptoms": {"meaning": "danger signs or problems as the worker reported them",
+                     "basis": {"source": "ssbsk_2026", "page": "113", "quote": "not able to feed; convulsion; difficulty breathing; fast breathing (>60/min)"}}
+      },
+      "schedules": {
+        "hbnc_2014": {"institutional_delivery_days": [3, 7, 14, 21, 28, 42], "home_delivery_days": [1, 3, 7, 14, 21, 28, 42]},
+        "ssbsk_2026": {"healthy_newborn_days": [3, 7, 14, 42], "home_delivery_extra_day": 1,
+                       "at_risk_newborn_days": [1, 3, 5, 7, 10, 14, 21, 28, 42]}
+      },
+      "outside_asha_role": ["pre-referral medicines (ANM/CHO under SSBSK 2026, p52)", "diagnosing sepsis"],
+      "not_verified": ["which schedule (HBNC 2014 or SSBSK 2026) each state follows today; the app records the baby's age and does not judge whether a visit was on schedule",
+                       "weight is checked and recorded by the ASHA (SSBSK p44) but is not asked by voice yet: decimals need a reviewed spoken format"]
+    },
+    {
+      "id": "young_child_home_visit",
+      "name": "Home based care for young child — ASHA home visit (HBYC; SSBSK from 2026)",
+      "entry_type": "child",
+      "beneficiary": "young child (3 months and older; HBYC to 15 months, SSBSK to 36 months)",
+      "applies_when": "the worker reports a routine visit to a young child, giving the child's age in months, without reporting an illness",
+      "required_fields": ["person_name", "child_age_months", "immunization_up_to_date"],
+      "optional_fields": ["relation", "symptoms", "referred_to"],
+      "require_if": [
+        {"if_present": "symptoms", "then": ["referred_to"],
+         "basis": {"source": "ssbsk_2026", "page": "48", "quote": "Identification and prompt referral of sick child"}}
+      ],
+      "ranges": {"child_age_months": [0, 60]},
+      "fields": {
+        "child_age_months": {"basis": {"source": "hbnc_hbyc_handbook", "page": "4", "quote": "five structured visits in the 3rd, 6th, 9th, 12th and 15th month"}},
+        "immunization_up_to_date": {"choices": ["yes", "no"],
+                                    "basis": {"source": "ssbsk_2026", "page": "48", "quote": "Check for age-appropriate immunization (Refer MCP card)"}}
+      },
+      "schedules": {"hbyc": {"months": [3, 6, 9, 12, 15]}, "ssbsk_2026": {"months": [3, 6, 9, 12, 18, 24, 30, 36]}},
+      "outside_asha_role": ["weighing the child (AWW, hbnc_hbyc_handbook Annexure-3)", "treating a sick child (ANM, IMNCI: ssbsk_2026 Table 4.6)",
+                            "giving vaccines (ANM)"],
+      "not_verified": ["the 2018 HBYC Operational Guidelines themselves (the MoHFW portal did not respond); the HBYC schedule is from the NHSRC handbook and SSBSK 2026"]
+    }
+  ],
+  "immunization_schedule_uip_2026": {
+    "source": "uip_2026",
+    "rows": [
+      {"age": "birth", "vaccines": ["BCG", "OPV-0", "Hepatitis B birth dose"]},
+      {"age": "6 weeks", "vaccines": ["OPV-1", "Pentavalent-1", "RVV-1", "fIPV-1", "PCV-1"]},
+      {"age": "10 weeks", "vaccines": ["OPV-2", "Pentavalent-2", "RVV-2"]},
+      {"age": "14 weeks", "vaccines": ["OPV-3", "Pentavalent-3", "fIPV-2", "RVV-3", "PCV-2"]},
+      {"age": "9-12 months", "vaccines": ["MR-1", "JE-1 (endemic districts only)", "PCV-Booster"]},
+      {"age": "16-24 months", "vaccines": ["MR-2", "JE-2 (endemic districts only)", "DPT-Booster-1", "OPV-Booster"]},
+      {"age": "5-6 years", "vaccines": ["DPT-Booster-2"]},
+      {"age": "10 and 16 years", "vaccines": ["Td"]},
+      {"age": "pregnant woman", "vaccines": ["Td-1", "Td-2 or Td-Booster"]}
+    ],
+    "use": "reference only: the app asks whether age-appropriate vaccines are complete as per the MCP card; it does not decide which vaccine is due",
+    "not_verified": ["a third fIPV dose at 9 months (reported in news and state reports, not in the 2026 PIB table)"]
+  }
+}

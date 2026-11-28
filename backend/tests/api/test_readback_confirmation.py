@@ -8,6 +8,7 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
+from app.lang.packs import load_pack
 from app.main import create_app
 from app.providers.extract_ollama import OllamaExtractor
 
@@ -28,11 +29,11 @@ def gemma_turn(intent, ops=(), calls=None):
 
 
 def at_readback(settings, lang):
-    """The scripted visit (rule-based extraction), the age answered, the app reading the record back."""
+    """A fictional visit (rule-based extraction), the age answered, the app reading the record back."""
     c = TestClient(create_app(settings))
     worker = {"hi": "demo-asha-1", "bn": "demo-asha-3"}[lang]
-    r = c.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "clip_id": "visit_main"}).json()
-    r = c.post("/api/visit/turn", json={"lang": lang, "visit": r["visit"], "clip_id": "answer_age",
+    r = c.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "transcript": load_pack(lang).scenario.step("visit_main").transcript}).json()
+    r = c.post("/api/visit/turn", json={"lang": lang, "visit": r["visit"], "transcript": load_pack(lang).scenario.step("answer_age").transcript,
                                         "expecting": {"kind": "answer", "path": r["next"]["path"], "attempt": 0}}).json()
     assert r["next"]["kind"] == "readback"
     return c, r
@@ -102,7 +103,7 @@ def test_an_ambiguous_reply_is_never_a_confirmation(settings):
 
 def test_gemma_confirm_while_a_question_is_open_does_not_skip_to_saving(settings):
     c = TestClient(create_app(settings))
-    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "clip_id": "visit_main"}).json()
+    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "transcript": load_pack("hi").scenario.step("visit_main").transcript}).json()
     age_path = r["next"]["path"]
     out = reply(c, "hi", r, "बिल्कुल ठीक है सब", gemma_turn("confirm"), {"kind": "answer", "path": age_path, "attempt": 0})
     assert out["next"]["kind"] != "ready_to_save"

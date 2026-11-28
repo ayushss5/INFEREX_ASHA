@@ -19,12 +19,12 @@ def wav():
     return b.getvalue()
 
 
-def client_with(settings, transcribe_status=200, health=HEALTH):
+def client_with(settings, transcribe_status=200, health=HEALTH, transcript=SECRET_TEXT):
     def handler(r):
         if r.url.path == "/health":
             return httpx.Response(200, json=health)
         if transcribe_status == 200:
-            return httpx.Response(200, json={"text": SECRET_TEXT, "lang": "hi", "seconds": 1.0})
+            return httpx.Response(200, json={"text": transcript, "lang": "hi", "seconds": 1.0})
         return httpx.Response(transcribe_status, json={"detail": "x"})
 
     app = create_app(settings)
@@ -41,6 +41,11 @@ def test_live_ok(settings):
     assert r.status_code == 200 and r.json()["transcript"] == SECRET_TEXT
 
 
+def test_empty_recognition_never_returns_a_successful_transcript(settings):
+    r = post(client_with(settings, transcript="  "))
+    assert r.status_code == 422 and "transcript" not in r.json()
+
+
 def test_not_loaded_is_503_before_sending_audio(settings):
     r = post(client_with(settings, health={**HEALTH, "loaded": False}))
     assert r.status_code == 503 and "type the visit" in r.json()["detail"]
@@ -48,6 +53,20 @@ def test_not_loaded_is_503_before_sending_audio(settings):
 
 def test_language_not_in_sidecar_list_is_422(settings):
     assert post(client_with(settings), lang="en").status_code == 422
+
+
+def test_english_provider_is_named_and_indic_stays_available(settings):
+    english = {"loaded": True, "provider": "faster-whisper", "model": "whisper", "detail": None}
+    c = client_with(settings, health={**HEALTH, "languages": ["hi", "bn", "en"], "english": english})
+    assert post(c, lang="en").json()["provider"] == "faster-whisper"
+    assert post(c, lang="bn").json()["provider"] == "ai4bharat-indicconformer"
+    assert c.get("/api/capabilities").json()["services"]["asr"]["english"] == english
+
+
+def test_unavailable_english_is_503_and_does_not_disable_hindi(settings):
+    c = client_with(settings, health={**HEALTH, "english": {"loaded": False}})
+    assert post(c, lang="en").status_code == 503
+    assert post(c, lang="hi").status_code == 200
 
 
 def test_sidecar_422_is_422(settings):

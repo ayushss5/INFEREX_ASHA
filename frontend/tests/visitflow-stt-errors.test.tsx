@@ -26,13 +26,15 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function renderFlow(lang: string, caps: Capabilities) {
   const pack = packFor(lang);
   const onSpeechUnavailable = vi.fn();
+  const onServiceCheck = vi.fn();
   const ui = (c: Capabilities) => (
     <I18nContext.Provider value={makeI18n(pack)}>
-      <VisitFlow caps={c} scenario={scenario} workerId="w" draft={null} onSaved={() => {}} onSpeechUnavailable={onSpeechUnavailable} />
+      <VisitFlow caps={c} scenario={scenario} workerId="w" draft={null} onSaved={() => {}} onSpeechUnavailable={onSpeechUnavailable}
+        onServiceCheck={onServiceCheck} />
     </I18nContext.Provider>
   );
   const view = render(ui(caps));
-  return { pack, onSpeechUnavailable, rerender: (c: Capabilities) => view.rerender(ui(c)) };
+  return { pack, onSpeechUnavailable, onServiceCheck, rerender: (c: Capabilities) => view.rerender(ui(c)) };
 }
 
 async function speakAndStop() {
@@ -86,7 +88,7 @@ test("the mic returns only once the app has verified speech recognition is avail
 });
 
 test("a spoken report is sent and shown as spoken, not typed", async () => {
-  const { pack } = renderFlow("bn", live(["bn"]));
+  const { pack, onServiceCheck } = renderFlow("bn", live(["bn"]));
   vi.spyOn(api, "transcribe").mockResolvedValue("আজ সোনারপুরে বারোটা বাড়ি গেলাম");
   const blank: Field = { value: null, evidence: null, confidence: null, status: "missing", source: "extracted" };
   const visit: Visit = { id: "v", worker_id: "w", language: "bn", village: { ...blank, value: "সোনারপুর", status: "confirmed" },
@@ -99,6 +101,7 @@ test("a spoken report is sent and shown as spoken, not typed", async () => {
   // she sees exactly what was recognised before anything is sent
   const box = await screen.findByTestId("heard-text") as HTMLTextAreaElement;
   expect(box.value).toBe("আজ সোনারপুরে বারোটা বাড়ি গেলাম");
+  expect(onServiceCheck).toHaveBeenCalledWith("asr", "passed");
   expect(turn).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId("heard-send"));
   await waitFor(() => expect(turn).toHaveBeenCalled());
@@ -132,11 +135,12 @@ test("record again throws the heard text away and listens again", async () => {
 });
 
 test("a failure on this one recording (502) asks to try again and keeps the mic", async () => {
-  const { onSpeechUnavailable } = renderFlow("hi", live(["hi"]));
+  const { onSpeechUnavailable, onServiceCheck } = renderFlow("hi", live(["hi"]));
   vi.spyOn(api, "transcribe").mockRejectedValue(new api.ServerError(502, "speech recognition failed on this recording"));
   await speakAndStop();
   expect(await screen.findByText("STT-FAILED")).toBeTruthy();
   expect(screen.getByTestId("mic")).toBeTruthy();
+  expect(onServiceCheck).toHaveBeenCalledWith("asr", "failed");
   expect(onSpeechUnavailable).not.toHaveBeenCalled();
 });
 

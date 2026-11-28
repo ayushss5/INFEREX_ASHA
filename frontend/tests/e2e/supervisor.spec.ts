@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 1366, height: 860 }, isMobile: false, hasTouch: false });
 
 async function recordCorrectedVisit(request: import("@playwright/test").APIRequestContext) {
-  const body = (b: object) => ({ data: { lang: "hi", worker_id: "demo-asha-2", ...b } });
+  const body = (b: object) => ({ data: { lang: "hi", worker_id: "demo-asha-2", demo: true, ...b } });
   let r = await (await request.post("/api/visit/start", body({ clip_id: "visit_main" }))).json();
   r = await (await request.post("/api/visit/turn", body({ visit: r.visit, expecting: { kind: "answer", path: r.next.path, attempt: 0 }, clip_id: "answer_age" }))).json();
   const confirm = (next: { readback_token: string }) => ({ kind: "confirm", attempt: 0, readback: next.readback_token });
@@ -15,8 +15,8 @@ async function recordCorrectedVisit(request: import("@playwright/test").APIReque
 
 test("supervisor filters, opens a corrected visit and exports CSV", async ({ page }) => {
   await recordCorrectedVisit(page.request);
-  await page.goto("/supervisor");
-  await expect(page.getByText("All records here are synthetic demo data.", { exact: false })).toBeVisible();
+  await page.goto("/supervisor?demo=1");
+  await expect(page.getByTestId("show-demo")).toBeChecked();
 
   await page.locator('[data-worker="demo-asha-1"]').click();
   const rows = page.locator('[data-testid="visit-table"] tbody tr');
@@ -42,5 +42,5 @@ test("supervisor filters, opens a corrected visit and exports CSV", async ({ pag
 
   const csv = await (await page.request.get(await page.getByTestId("export").getAttribute("href") ?? "")).text();
   expect(csv.split(/\r?\n/)[0].replace("﻿", "")).toBe(
-    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,flagged_fields,is_synthetic");
+    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,flagged_fields,is_synthetic,pregnancy_month,anc_checkups,baby_age_days,delivery_place,breastfeeding,child_age_months,immunization_up_to_date");
 });

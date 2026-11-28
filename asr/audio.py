@@ -16,8 +16,7 @@ MIN_SECONDS = 0.1
 MAX_BYTES = 2 * 1024 * 1024
 RATE_RANGE = (8000, 192000)
 # Silence gate: if even the loudest 30 ms of the recording is below -50 dBFS, nothing was said (the model would
-# otherwise invent a syllable). Much lower than the browser's own check (whole-recording RMS 0.01, about -40 dBFS),
-# so quiet speech that the app accepts is never rejected here.
+# otherwise invent a syllable). The browser uses the same gate so pauses do not hide quiet speech.
 SILENCE_DBFS = -50.0
 FRAME_SECONDS = 0.03
 

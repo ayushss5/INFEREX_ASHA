@@ -14,13 +14,15 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic import Field as PField
 
+from app.engine.planner import _question, readback
 from app.engine.turn import interpret_turn_rules
 from app.lang.normalize import normalize
 from app.lang.packs import load_registry
 from app.lang.yesno import classify_short
 from app.providers.base import ProviderError
 from app.providers.registry import current_inference
-from app.schemas import ENTRY_FIELDS, RELATIONS, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
+from app.knowledge import CHOICE_FIELDS
+from app.schemas import ENTRY_FIELDS, RELATIONS, SELF, Entry, EntryType, Field, Intent, PatchOp, TurnResult, Visit
 
 
 # Parsing is lenient (defaults), but the schema sent to the model marks every field as required
@@ -48,6 +50,13 @@ class DraftEntry(BaseModel):
     symptoms: DraftField = PField(default_factory=DraftField)
     duration_days: DraftField = PField(default_factory=DraftField)
     referred_to: DraftField = PField(default_factory=DraftField)
+    pregnancy_month: DraftField = PField(default_factory=DraftField)
+    anc_checkups: DraftField = PField(default_factory=DraftField)
+    baby_age_days: DraftField = PField(default_factory=DraftField)
+    delivery_place: DraftField = PField(default_factory=DraftField)
+    breastfeeding: DraftField = PField(default_factory=DraftField)
+    child_age_months: DraftField = PField(default_factory=DraftField)
+    immunization_up_to_date: DraftField = PField(default_factory=DraftField)
 
 
 class ExtractionDraft(BaseModel):
@@ -94,12 +103,34 @@ Rules:
   "लगभग", "মনে হয়", "ঠিক মনে নেই", "maybe", "about", "I think", "I don't remember exactly"), give confidence below 0.5
   so the app asks her to confirm.
 Entry types: vaccine_due (children still due a vaccine: vaccine, count), vaccine_given (vaccine, count),
-sick_referral (person_name, relation, age_years, symptoms, duration_days, referred_to), home_visit."""
+sick_referral (person_name, relation, age_years, symptoms, duration_days, referred_to), home_visit.
+Programme visits, only when she says so: pregnancy (a pregnant woman: pregnancy_month = months pregnant,
+anc_checkups = antenatal check-ups so far), newborn (a baby born up to 42 days ago: person_name = the mother,
+baby_age_days, delivery_place home or facility, breastfeeding yes or no), child (a routine visit to a young child:
+child_age_months, immunization_up_to_date yes or no). On these, symptoms = danger signs or problems exactly as she said
+them. When the report is mainly about someone's illness, use sick_referral instead. Never fill a field she did not
+state: "five months pregnant" gives pregnancy_month, not anc_checkups."""
+
+ENGLISH_HOME_VISITS = """
+Use households_visited for stated house or household counts. A patient count or a visit count is a separate fact.
+Never generate one entry per house or per visit count. For a count-only report, return entries: [].
+A home_visit entry needs a specifically named person with quoted evidence. Repeated mentions alone add no entries."""
+
+ENGLISH_PATIENT_CONTEXT = """
+Use sick_referral for a reported illness or symptom even if no referral was mentioned.
+Leave referred_to empty when no referral destination was stated. An absent fact is not an explicit unknown.
+For relation, self means the named person is the patient. Use self when the words explicitly establish this,
+for example an unambiguous pronoun referring back to the only named person in the illness statement.
+Quote enough exact original words to support this link, including the name and illness clause when needed.
+When the worker names a contact and describes that person's mother, use mother, with the contact as person_name.
+If someone in the household is ill and the person is ambiguous, leave relation null. Never guess identity."""
 
 TURN_RULES = """You update an ASHA visit record from the worker's latest reply, in {language}.
 Current record (field path = current value):
 {record}
-The app was expecting: {expecting}.
+The app was expecting {expecting}.
+Question the worker is responding to: {question}
+Earlier worker messages (reference context only): {history}
 Return intent and the field changes she asked for:
 - answer: she answered the open question → one "set" on that path.
 - correct: she changed one or more fields → "set" ops with the exact paths above.
@@ -108,7 +139,10 @@ Return intent and the field changes she asked for:
 - unclear: you cannot tell. Never guess.
 relation (who the sick person is to the named person) is one of: self (the named person is the patient), son,
 daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
-Numbers as integers. "evidence" is an exact quote from her reply."""
+Interpret short answers in light of the open question. Resolve pronouns only when there is one clear referent.
+Leave unmentioned fields intact. If an answer might name a different person, leave relation unresolved.
+Numbers as integers. Quote the exact words from the latest reply that support the new value.
+For a correction like "22, not 20", quote the replacement, excluding the rejected old value."""
 
 
 def _language_name(code: str) -> str:
@@ -146,6 +180,28 @@ def _with_digits(text: str, pack) -> str:
             f"text above: {normalize(text, pack)})")
 
 
+def _turn_context(visit: Visit, utterance: str, expecting: dict, pack) -> tuple[str, str]:
+    """Reconstruct the question from server-owned templates and cap prior utterance context."""
+    previous = visit.transcript
+    if previous and previous[-1] == utterance:
+        previous = previous[:-1]
+    if len(previous) > 3:
+        previous = [previous[0], *previous[-2:]]
+    history = json.dumps([message[:800] for message in previous], ensure_ascii=False)
+
+    kind = expecting.get("kind")
+    path = expecting.get("path", "")
+    if kind == "answer" and path in _valid_paths(visit) and f"ask.{path.split('/')[-1]}" in pack.prompts:
+        question = _question(visit, path, pack)
+    elif kind == "confirm":
+        question = f"{readback(visit, pack)} {pack.prompts['readback.question']}"
+    elif kind == "correction":
+        question = pack.prompts["ask_correction"]
+    else:
+        question = ""
+    return json.dumps(question, ensure_ascii=False), history
+
+
 def _valid_paths(visit: Visit) -> list[str]:
     return ["village", "households_visited"] + [f"entries/{e.id}/{f}" for e in visit.entries for f in ENTRY_FIELDS]
 
@@ -158,19 +214,29 @@ TYPE_FIELDS = {
     "vaccine_due": ["vaccine", "count", "person_name", "age_years"],
     "vaccine_given": ["vaccine", "count", "person_name", "age_years"],
     "home_visit": ["person_name", "relation"],
+    "pregnancy": ["person_name", "relation", "age_years", "pregnancy_month", "anc_checkups", "symptoms", "referred_to"],
+    "newborn": ["person_name", "baby_age_days", "delivery_place", "breastfeeding", "symptoms", "referred_to"],
+    "child": ["person_name", "relation", "child_age_months", "immunization_up_to_date", "symptoms", "referred_to"],
 }
 
 
-def _extraction_schema() -> dict:
+def _extraction_schema(*, allow_self: bool = False) -> dict:
     schema = ExtractionDraft.model_json_schema(mode="serialization")
     field = {"$ref": "#/$defs/DraftField"}
     # relation can only be one of the relations the app records (or null): Gemma once answered "nephew"
     relation = json.loads(json.dumps(schema["$defs"]["DraftField"]))
-    relation["properties"]["value"] = {"anyOf": [{"type": "string", "enum": list(RELATIONS)}, {"type": "null"}], "title": "Value"}
+    allowed_relations = [*RELATIONS, SELF] if allow_self else list(RELATIONS)
+    relation["properties"]["value"] = {"anyOf": [{"type": "string", "enum": allowed_relations}, {"type": "null"}], "title": "Value"}
     schema["$defs"]["DraftRelation"] = relation
+    refs = {"relation": {"$ref": "#/$defs/DraftRelation"}}
+    for name, codes in CHOICE_FIELDS.items():   # a fixed-answer field can only take one of its answers (or null)
+        choice = json.loads(json.dumps(schema["$defs"]["DraftField"]))
+        choice["properties"]["value"] = {"anyOf": [{"type": "string", "enum": list(codes)}, {"type": "null"}], "title": "Value"}
+        schema["$defs"][f"Draft_{name}"] = choice
+        refs[name] = {"$ref": f"#/$defs/Draft_{name}"}
     schema["properties"]["entries"]["items"] = {"anyOf": [
         {"type": "object", "required": ["type", *fs], "properties": {
-            "type": {"const": t}, **{f: {"$ref": "#/$defs/DraftRelation"} if f == "relation" else field for f in fs}}}
+            "type": {"const": t}, **{f: refs.get(f, field) for f in fs}}}
         for t, fs in TYPE_FIELDS.items()]}
     return schema
 
@@ -315,8 +381,12 @@ class OllamaExtractor:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
     async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
-        draft = await self._chat(EXTRACT_RULES.format(language=_language_name(pack.code)), _with_digits(transcript, pack),
-                                 ExtractionDraft, json_schema=_extraction_schema())
+        instructions = EXTRACT_RULES.format(language=_language_name(pack.code))
+        english = pack.code == "en"
+        if english:
+            instructions += ENGLISH_HOME_VISITS + ENGLISH_PATIENT_CONTEXT
+        draft = await self._chat(instructions, _with_digits(transcript, pack),
+                                 ExtractionDraft, json_schema=_extraction_schema(allow_self=english))
         visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
                       households_visited=_to_field(draft.households_visited))
         for d in draft.entries:
@@ -328,7 +398,9 @@ class OllamaExtractor:
             if rec := current_inference.get():
                 rec.engine = "deterministic-yes-no"   # decided locally; Gemma is not called and not credited
             return interpret_turn_rules(visit, utterance, expecting, pack)
-        system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit), expecting=json.dumps(expecting))
+        question, history = _turn_context(visit, utterance, expecting, pack)
+        system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit),
+                                   expecting=json.dumps(expecting), question=question, history=history)
         draft = await self._chat(system, _with_digits(utterance, pack), TurnDraft, json_schema=_turn_schema(visit))
         ops = [PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value, evidence=o.evidence or None)
                for o in draft.ops]

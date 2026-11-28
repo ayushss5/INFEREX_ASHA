@@ -8,7 +8,7 @@ from tests.api.test_readback_confirmation import gemma_turn
 def age_question(settings, lang):
     c = TestClient(create_app(settings))
     worker = {"hi": "demo-asha-1", "bn": "demo-asha-3"}[lang]
-    r = c.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "clip_id": "visit_main"}).json()
+    r = c.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "demo": True, "clip_id": "visit_main"}).json()
     assert r["next"]["path"].endswith("/age_years")
     return c, r
 

@@ -20,7 +20,8 @@ def test_en_numbers(en):
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("Yes", "yes"), ("yeah", "yes"), ("Yes, that's right.", "yes"), ("nope", "no"), ("No", "no"),
+    ("Yes", "yes"), ("yeah", "yes"), ("Yes, that's right.", "yes"), ("Yes, that's correct.", "yes"),
+    ("Yes, that's correct, but he is 22.", "other"), ("nope", "no"), ("No", "no"),
     ("I don't know.", "dont_know"), ("Yes, but the age is eight.", "other"), ("Hmm…", "unclear"), ("right?", "unclear"),
 ])
 def test_en_yes_no(en, text, expected):
@@ -51,7 +52,7 @@ def test_en_dialogue(visit, en):
     v.transcript.append("Seven years.")
     v = validate_visit(v, en)
     rb = plan_next(v, en, {"kind": "answer", "path": q.path, "attempt": 0}, "answer")
-    assert rb.text == ("You visited 12 houses in Rampur. Ramesh ji's son has fever for 3 days; sent to the PHC. Age 7 years. "
+    assert rb.text == ("You visited 12 houses in Rampur. You reported fever for 3 days for Ramesh ji's son and a referral to PHC. Age 7 years. "
                        "1 child is due for the measles vaccine. Is everything correct?")
     r = interpret_turn_rules(v, "No, it was thirteen houses.", {"kind": "confirm", "attempt": 0}, en)
     assert [(o.path, o.value) for o in r.ops] == [("households_visited", 13)]

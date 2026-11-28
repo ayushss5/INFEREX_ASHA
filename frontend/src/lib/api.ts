@@ -38,7 +38,9 @@ const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
 
-export const getCapabilities = () => request<Capabilities>("/api/capabilities");
+export const getCapabilities = (liveCheck = false) => liveCheck
+  ? request<Capabilities>("/api/capabilities?service_check=1", { cache: "no-store" })
+  : request<Capabilities>("/api/capabilities");
 export const getLanguage = (code: string) => request<LanguagePackInfo>(`/api/languages/${code}`);
 export const getScenario = (lang: string) => request<Scenario>(`/api/demo/${lang}/scenario`);
 export const prepareSpeech = (lang: string, text: string) =>

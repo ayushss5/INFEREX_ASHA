@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { NetworkError, ServerError, prepareSpeech, sendTurn, transcribe } from "../lib/api";
 import { trackElementLevel } from "../lib/audio/level";
-import type { MicProblem } from "../lib/audio/mic";
+import type { MicProblem, MicStatus } from "../lib/audio/mic";
 import { MicUnavailable, type Recording, startRecording } from "../lib/audio/recorder";
 import { TARGET_RATE, encodeWav, isUsable } from "../lib/audio/wav";
 import { type ConvState, type TurnRequest, initialState, reduce } from "../lib/conversation";
@@ -16,6 +16,7 @@ import { BoloButton } from "./BoloButton";
 import { ClipPicker } from "./ClipPicker";
 import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
+import type { ServiceChecks } from "./ServiceStatus";
 import { SpeechControl } from "./SpeechControl";
 import { TypeInstead } from "./TypeInstead";
 
@@ -23,12 +24,14 @@ const SOURCE_TAG: Record<string, string> = { scripted: "scripted_tag", typed: "t
 // problems no retry in this window can fix: the mic button is hidden and typing offered
 const MIC_BLOCKED: MicProblem[] = ["insecure", "unsupported", "policy"];
 
-export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSaved, onFellBack, onSpeechUnavailable, onMicProblem }: {
+export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSaved, onFellBack, onSpeechUnavailable, onMicStatus,
+  onServiceCheck }: {
   caps: Capabilities; scenario: Scenario | null; workerId: string; draft: ConvState | null; mode?: AppMode;
   onSaved: (v: Visit) => void;
   onFellBack?: (fellBack: boolean) => void;
   onSpeechUnavailable?: () => void; // the speech service failed: the app re-checks capabilities until it is back
-  onMicProblem?: (p: MicProblem) => void;
+  onMicStatus?: (status: MicStatus) => void;
+  onServiceCheck?: (service: keyof ServiceChecks, result: "passed" | "failed") => void;
 }) {
   const { t, pack } = useI18n();
   const demo = mode === "demo";
@@ -45,14 +48,14 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
   const mounted = useRef(false);
   const openingPlayback = useRef(false);
   const restoredNext = useRef(draft?.next);
-  const [preparedSpeech, setPreparedSpeech] = useState<{ text: string; url: string } | null>(null);
+  const [preparedSpeech, setPreparedSpeech] = useState<{ text: string; url: string | null } | null>(null);
 
   const asr = caps.services?.asr ?? { ok: caps.stt.live, languages: caps.stt.languages ?? [] };
   const asrForLang = Boolean(asr.ok) && (asr.languages ?? []).includes(pack.code);
   const ttsForLang = caps.tts.live && (caps.tts.languages ?? []).includes(pack.code);
   const opening = state.phase === "listening" && !state.visit && !demo;
   const openingText = t(asrForLang ? "press_to_speak" : "visit_intro_typed");
-  const restored = state.next && state.next === restoredNext.current;
+  const restored = !demo && state.next && state.next === restoredNext.current;
   const speechText = opening ? openingText : restored ? state.next?.text : undefined;
 
   useEffect(() => saveDraft(state), [state]);
@@ -65,20 +68,30 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
     return () => { mounted.current = false; void recording.current?.stop(); recording.current = null; speech.stop(); };
   }, []);
   useEffect(() => {
+    if (demo || !onServiceCheck) return;
+    return speech.subscribe((status) => {
+      if (status === "playing") onServiceCheck("tts", "passed");
+      if (status === "failed") onServiceCheck("tts", "failed");
+    });
+  }, [demo, onServiceCheck]);
+  useEffect(() => {
     if (!speechText || !ttsForLang) return;
     let current = true;
-    void prepareSpeech(pack.code, speechText).then(({ audio_url }) => {
-      if (!current || !audio_url) return;
+    const receive = (audio_url: string | null) => {
+      if (!current) return;
       setPreparedSpeech({ text: speechText, url: audio_url });
-      if (opening && openingPlayback.current) {
+      if (!audio_url) onServiceCheck?.("tts", "failed");
+      else if (opening && openingPlayback.current) {
         openingPlayback.current = false;
         void speech.play(audio_url);
       }
-    }).catch(() => {});
+    };
+    void prepareSpeech(pack.code, speechText).then(({ audio_url }) => receive(audio_url)).catch(() => receive(null));
     return () => { current = false; };
-  }, [opening, pack.code, speechText, ttsForLang]);
+  }, [opening, onServiceCheck, pack.code, speechText, ttsForLang]);
 
   async function send(req: TurnRequest) {
+    if (!mounted.current) return;
     openingPlayback.current = false;
     speech.stop();
     setNotice(null);
@@ -87,10 +100,19 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
     dispatch({ type: "UTTERANCE_SENT", request: req });
     try {
       const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting, demo);
+      if (!mounted.current) return;
       dispatch({ type: "SERVER_REPLY", reply });
+      const inference = reply.inference;
+      if (!demo && inference?.engine === "gemma" && inference.inference_completed && inference.schema_validation === "ok") {
+        onServiceCheck?.("gemma", "passed");
+      } else if (!demo && reply.provider.fell_back) {
+        onServiceCheck?.("gemma", "failed");
+      }
       if (reply.next.kind === "ready_to_save") speech.clear();
-      else void speech.play(reply.next.audio_url);   // the new question replaces anything still being spoken
+      else if (reply.next.audio_url) void speech.play(reply.next.audio_url);
+      else if (!demo && ttsForLang && reply.next.text) onServiceCheck?.("tts", "failed");
     } catch (e) {
+      if (!mounted.current) return;
       // only an empty utterance is the worker's to repeat; anything else is ours, so offer a retry
       const kind = e instanceof NetworkError ? "network"
         : e instanceof ServerError && e.status === 422 && e.message === "empty transcript" ? "input" : "server";
@@ -106,6 +128,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
       .then(async () => {
         await syncSoon();
         const item = await outbox.get(visit.id);
+        if (!mounted.current) return;
         if (item?.state === "SYNC_FAILED") {
           dispatch({ type: "FAILED", error: { kind: "server", message: `${t("sync_failed")}: ${item.error ?? ""}` } });
           return;
@@ -115,7 +138,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
         onSaved(visit);
         speech.clear();
       })
-      .catch(() => dispatch({ type: "FAILED", error: { kind: "network", message: t("network_retry") } }));
+      .catch(() => { if (mounted.current) dispatch({ type: "FAILED", error: { kind: "network", message: t("network_retry") } }); });
   }, [state.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = state.phase === "processing" || state.phase === "saving";
@@ -138,28 +161,35 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
     recording.current = null;
     setMic("processing");
     const samples = await rec.stop();
+    if (!mounted.current) return;
     const usable = isUsable(samples, TARGET_RATE);
     if (!usable.ok) { setMic("idle"); setNotice(usable.reason === "too_quiet" ? t("recording_silent") : t("too_short")); return; }
     try {
       const text = (await transcribe(pack.code, encodeWav(samples))).trim();
+      if (!mounted.current) return;
       setMic("idle");
       if (!text) { setNotice(t("too_short")); return; }
+      onServiceCheck?.("asr", "passed");
       setHeard({ text, original: text });          // shown to her first: she can correct it before it is used
     } catch (e) {
+      if (!mounted.current) return;
       setMic("idle");
       if (e instanceof NetworkError) {
         setNotice(t("network_retry"));                                   // no connection to our server
       } else if (e instanceof ServerError && e.status === 413) {
         setNotice(t("recording_too_long"));
       } else if (e instanceof ServerError && e.status === 422 && /does not support/.test(e.message)) {
+        onServiceCheck?.("asr", "failed");
         setSttDown(true);
         setNotice(t("stt_no_language"));
         onSpeechUnavailable?.();
       } else if (e instanceof ServerError && (e.status === 422 || e.status === 400)) {
         setNotice(t("recording_unusable"));                              // this recording: record again
       } else if (e instanceof ServerError && e.status === 502) {
+        onServiceCheck?.("asr", "failed");
         setNotice(t("stt_failed"));                                      // failed on this recording; the service is up
       } else {                                                           // the speech service is down (503)
+        onServiceCheck?.("asr", "failed");
         setSttDown(true);
         setNotice(t("stt_unavailable"));
         onSpeechUnavailable?.();
@@ -181,13 +211,14 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
         return;
       }
       recording.current = started;
+      onMicStatus?.({ ok: true, problem: null, permission: "granted" });
       setMic("listening");
     } catch (e) {
       if (!mounted.current) return;
       setMic("idle");
       const problem: MicProblem = e instanceof MicUnavailable ? e.reason : "failed";
       setMicProblem(problem);
-      onMicProblem?.(problem);
+      onMicStatus?.({ ok: false, problem, permission: problem === "denied" ? "denied" : "unknown" });
     }
   }
 
@@ -215,18 +246,23 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
 
   const showMic = !demo && asrForLang && !sttDown && !(micProblem && MIC_BLOCKED.includes(micProblem));
   const inputNote = demo ? null
-    : !asrForLang && asr.ok ? t("stt_no_language")
+    : !asrForLang && asr.ok && !(pack.code === "en" && caps.services?.asr.english) ? t("stt_no_language")
     : !asrForLang || sttDown ? t("stt_unavailable")
     : null;
+  const questionPhase = state.phase === "asking" || state.phase === "readback" || state.phase === "picker";
   const speaking = mic !== "idle" || notice || busy ? null
     : speechText ? (preparedSpeech?.text === speechText ? preparedSpeech.url : null)
-    : state.phase === "asking" || state.phase === "readback" ? state.next?.audio_url : null;
+    : questionPhase ? state.next?.audio_url : null;
+  const speechFailed = !demo && ttsForLang && mic === "idle" && !notice && !busy && (
+    speechText ? preparedSpeech?.text === speechText && preparedSpeech.url === null
+      : questionPhase && Boolean(state.next?.text) && !state.next?.audio_url
+  );
 
   return (
     <section className={`visit-flow phase-${state.phase}`} data-phase={state.phase}>
       <div className="prompt-row">
         <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
-        <SpeechControl url={speaking} />
+        <SpeechControl url={speaking} failed={speechFailed} />
       </div>
       {state.phase === "saved" && (
         <div className="saved" data-testid="saved">
@@ -242,6 +278,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
       {state.phase === "picker" && state.next && (
         <FallbackPicker next={state.next}
           onValue={(v) => send({ kind: "turn", picker_value: v, source: "picker" })}
+          onPatientName={(name) => send({ kind: "turn", patient_name: name, source: "picker" })}
           onDontKnow={() => send({ kind: "turn", dont_know: true, source: "picker" })}
           onYesNo={(label) => send({ kind: "turn", transcript: label, source: "picker" })} />
       )}

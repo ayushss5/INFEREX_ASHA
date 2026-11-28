@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getCapabilities, getIncentives, getLanguage, getScenario, listWorkers } from "../lib/api";
 import { type MicStatus, probeMic } from "../lib/audio/mic";
 import { loadDraft, setDraftMode } from "../lib/lang";
@@ -13,7 +13,7 @@ import { SyncBadge } from "../shared/SyncBadge";
 import { IncentiveLedger } from "./IncentiveLedger";
 import { LanguageSelect } from "./LanguageSelect";
 import { MyVisits } from "./MyVisits";
-import { ServiceStatus } from "./ServiceStatus";
+import { ServiceStatus, type ServiceChecks } from "./ServiceStatus";
 import { VisitFlow } from "./VisitFlow";
 import { WorkerSetup } from "./WorkerSetup";
 
@@ -30,32 +30,47 @@ export function AshaApp() {
   const [mic, setMic] = useState<MicStatus | null>(null);
   const [updated, setUpdated] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [loadError, setLoadError] = useState(false);
+  const [apiReachable, setApiReachable] = useState<boolean | null>(null);
+  const [checks, setChecks] = useState<ServiceChecks>({});
   const [fellBack, setFellBack] = useState(false);
   const [sttDown, setSttDown] = useState(false);
   const demo = mode === "demo";
   setDraftMode(mode);
+  const recordServiceCheck = useCallback((service: keyof ServiceChecks, result: "passed" | "failed") => {
+    setChecks((previous) => previous[service] === result ? previous : { ...previous, [service]: result });
+  }, []);
 
   useEffect(() => {
-    getCapabilities().then(setCaps).catch(() => setLoadError(true));
+    let current = true;
+    // Keep the offline app shell usable from cached data. Only the live check can report services as reachable.
+    void getCapabilities().then((snapshot) => { if (current) setCaps((fresh) => fresh ?? snapshot); }).catch(() => {});
     void probeMic().then(setMic);
     void requestPersistentStorage();
     startBackgroundSync();
-    // service states are re-checked while the app is open, so the panel never shows a stale "working"
-    const timer = setInterval(() => { getCapabilities().then(setCaps).catch(() => {}); }, STATUS_POLL_MS);
-    return () => clearInterval(timer);
+    return () => { current = false; };
   }, []);
-  // speech recognition failed: re-check now (the badge stops saying live) and every 15 s until the server says it is back
   useEffect(() => {
-    if (!sttDown) return;
     let stopped = false;
-    const check = () => getCapabilities()
-      .then((fresh) => { if (stopped) return; setCaps(fresh); if (fresh.stt.live) setSttDown(false); })
-      .catch(() => {});
-    check();
-    const timer = setInterval(check, 15_000);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [sttDown]);
+    const check = () => getCapabilities(true)
+      .then((fresh) => {
+        if (stopped) return;
+        setCaps(fresh);
+        setApiReachable(true);
+        if (sttDown && fresh.stt.live && lang && fresh.stt.languages?.includes(lang)) setSttDown(false);
+      })
+      .catch(() => { if (!stopped) setApiReachable(false); });
+    void check();
+    const timer = setInterval(check, sttDown ? 15_000 : STATUS_POLL_MS);
+    const offline = () => setApiReachable(false);
+    window.addEventListener("online", check);
+    window.addEventListener("offline", offline);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("online", check);
+      window.removeEventListener("offline", offline);
+    };
+  }, [lang, sttDown]);
   // a registered worker the server no longer knows (e.g. a fresh database) registers again
   useEffect(() => {
     if (demo || !worker) return;
@@ -65,9 +80,11 @@ export function AshaApp() {
   const workerId = demo ? DEMO_WORKER_FOR_LANG[lang ?? ""] ?? "demo-asha-1" : worker?.id ?? null;
   useEffect(() => {
     if (!lang) return;
-    getLanguage(lang).then(setPack).catch(() => setLang(null));
-    if (demo) getScenario(lang).then(setScenario).catch(() => setScenario(null));
+    let current = true;
+    getLanguage(lang).then((next) => { if (current) setPack(next); }).catch(() => { if (current) setLang(null); });
+    if (demo) getScenario(lang).then((next) => { if (current) setScenario(next); }).catch(() => { if (current) setScenario(null); });
     else setScenario(null);
+    return () => { current = false; };
   }, [lang, demo]);
   useEffect(() => {
     if (!workerId) { setSummary(null); return; }
@@ -79,9 +96,9 @@ export function AshaApp() {
     document.documentElement.dir = pack.dir;
   }, [pack]);
 
-  const choose = (m: AppMode) => { setMode(m); setFellBack(false); };
+  const choose = (m: AppMode) => { setMode(m); setFellBack(false); setChecks({}); setSttDown(false); };
 
-  if (loadError) return <main className="boot-error" lang="en"><p>Cannot reach the Bolo ASHA server. Check your connection and reload.</p></main>;
+  if (!caps && apiReachable === false) return <main className="boot-error" lang="en"><p>Cannot reach the Bolo ASHA server. Check your connection and reload.</p></main>;
   if (!caps) return <main className="booting" aria-busy="true" />;
   if (!lang) return <LanguageSelect languages={caps.languages} mode={mode} onChoose={(code, m) => { choose(m); setLang(code); }} />;
   if (!pack) return <main className="booting" aria-busy="true" />;
@@ -100,7 +117,7 @@ export function AshaApp() {
       <div className={`asha-app${demo ? " is-demo" : ""}`} lang={pack.code} dir={pack.dir}>
         {header}
         <ModeBadge caps={caps} fellBack={fellBack} demo={demo} onLeaveDemo={() => choose("live")} />
-        <ServiceStatus caps={caps} mic={mic} lang={pack.code} />
+        <ServiceStatus caps={caps} mic={mic} lang={pack.code} checks={checks} reachable={apiReachable === true} />
         <SyncBadge />
         <main>
           {!workerId ? (
@@ -110,7 +127,8 @@ export function AshaApp() {
               <VisitFlow key={`${mode}:${pack.code}:${workerId}`} caps={caps} scenario={scenario} workerId={workerId} mode={mode}
                 draft={draft && draft.lang === pack.code ? draft : null} onFellBack={setFellBack}
                 onSpeechUnavailable={() => setSttDown(true)}
-                onMicProblem={() => void probeMic().then(setMic)}
+                onMicStatus={setMic}
+                onServiceCheck={recordServiceCheck}
                 onSaved={() => { setRefresh((n) => n + 1); setUpdated(true); }} />
               <MyVisits workerId={workerId} demo={demo} refresh={refresh} />
               <IncentiveLedger summary={summary} highlight={updated} />

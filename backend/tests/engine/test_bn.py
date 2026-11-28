@@ -47,7 +47,7 @@ def test_bn_question_and_readback(visit, bn):
     v = validate_visit(v, bn)
     rb = plan_next(v, bn, {"kind": "answer", "path": q.path, "attempt": 0}, "answer")
     assert rb.kind == "readback"
-    assert rb.text == ("আপনি সোনারপুর-এ 12টা বাড়ি গিয়েছেন। রহিম ভাই-এর মেয়ের 3 দিন ধরে জ্বর, PHC-তে পাঠানো হয়েছে। "
+    assert rb.text == ("আপনি সোনারপুর-এ 12টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রহিম ভাই-এর মেয়ের 3 দিন ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে। "
                        "বয়স 7 বছর। 1টা বাচ্চার measles-এর টিকা বাকি। সব ঠিক আছে?")
 
 

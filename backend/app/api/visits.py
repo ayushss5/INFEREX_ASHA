@@ -17,7 +17,7 @@ from app.engine.validate import is_complete, validate_visit
 from app.incentives import IncentiveSummary, compute_incentives
 from app.lang.packs import list_demo_languages, load_pack
 from app.orm import VisitRow, WorkerRow, entry_rows, flagged_fields, needs_attention
-from app.schemas import Visit
+from app.schemas import PROGRAM_FIELDS, Visit
 
 router = APIRouter(prefix="/api")
 
@@ -25,6 +25,9 @@ CSV_COLUMNS = [
     "visit_id", "worker_id", "worker_name", "date", "language", "village", "households_visited", "entry_type",
     "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to",
     "needs_attention", "flagged_fields", "is_synthetic",
+    # programme visits (app/knowledge/programs.json); appended so existing columns keep their positions
+    "pregnancy_month", "anc_checkups", "baby_age_days", "delivery_place", "breastfeeding", "child_age_months",
+    "immunization_up_to_date",
 ]
 
 
@@ -153,6 +156,7 @@ def export_csv(request: Request, worker_id: str | None = None, date_from: date |
                     *[get(f) for f in ("person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to")],
                     "yes" if needs_attention(visit, entry) else "no", ";".join(flagged_fields(visit, entry)),
                     "yes" if visit.is_synthetic else "no",
+                    *[get(f) for f in PROGRAM_FIELDS],
                 ])
     body = "﻿" + out.getvalue()
     return Response(body.encode("utf-8"), media_type="text/csv; charset=utf-8",

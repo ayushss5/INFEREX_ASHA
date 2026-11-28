@@ -34,7 +34,7 @@ def test_readback_after_answer(visit, hi):
     v = answered(visit, hi)
     nxt = plan_next(v, hi, {"kind": "answer", "path": f"entries/{v.entries[0].id}/age_years", "attempt": 0}, "answer")
     assert nxt.kind == "readback"
-    assert nxt.text == ("आपने रामपुर में 12 घर देखे। रमेश जी के बेटे को 3 दिन से बुखार है, PHC भेजा। उम्र 7 साल। "
+    assert nxt.text == ("आपने रामपुर में 12 घर देखे। आपने बताया कि रमेश जी के बेटे को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 7 साल। "
                         "1 बच्चे का measles का टीका बाकी है। क्या सब सही है?")
 
 

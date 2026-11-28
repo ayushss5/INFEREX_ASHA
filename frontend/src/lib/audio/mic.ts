@@ -66,7 +66,7 @@ export async function probeMic(): Promise<MicStatus> {
   if (permission === "denied") return { ok: false, problem: "denied", permission };
   try {
     const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
-    if (inputs.length === 0) return { ok: false, problem: "no_device", permission };
+    if (inputs.length === 0 && permission === "granted") return { ok: false, problem: "no_device", permission };
   } catch { /* enumeration can be refused before permission; asking will tell */ }
   return { ok: true, problem: null, permission };
 }

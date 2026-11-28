@@ -18,7 +18,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/demo-audio\//],
         runtimeCaching: [
-          { urlPattern: ({ url }) => /^\/api\/(capabilities|languages\/|demo\/|incentives|workers|visits$)/.test(url.pathname),
+          { urlPattern: ({ url }) => !url.searchParams.has("service_check") &&
+              /^\/api\/(capabilities|languages\/|demo\/|incentives|workers|visits$)/.test(url.pathname),
             handler: "NetworkFirst", options: { cacheName: "bolo-data", networkTimeoutSeconds: 4 } },
           { urlPattern: ({ url, request }) => !request.headers.has("range") &&
               (url.pathname.startsWith("/demo-audio/") || url.pathname.startsWith("/api/speak/")),

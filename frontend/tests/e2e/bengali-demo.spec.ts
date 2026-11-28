@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 test("Bengali demo flow with scripted clips", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /বাংলা/ }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "bn");
-  await expect(page.getByText("DEMO MODE — scripted speech and rule-based extraction.")).toBeVisible();
+  await expect(page.getByTestId("demo-banner")).toBeVisible();
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();
   await expect(page.getByTestId("prompt")).toHaveText("রহিম ভাই-এর মেয়ের বয়স কত?");

@@ -1,10 +1,13 @@
 // The supervisor view is in English (ANM desktop review); record content stays in the language it was spoken in.
 export const FIELD_LABEL: Record<string, string> = {
   village: "Village", households_visited: "Houses visited", person_name: "Name", relation: "Relation", age_years: "Age",
-  vaccine: "Vaccine", count: "Children", symptoms: "Problem (as reported)", duration_days: "Days unwell", referred_to: "Sent to",
+  vaccine: "Vaccine", count: "Children", symptoms: "Problem (as reported)", duration_days: "Days unwell", referred_to: "Referral",
+  pregnancy_month: "Months pregnant", anc_checkups: "ANC check-ups", baby_age_days: "Baby's age (days)", delivery_place: "Born at",
+  breastfeeding: "Breastfeeding", child_age_months: "Age (months)", immunization_up_to_date: "Vaccines up to date (MCP card)",
 };
 export const ENTRY_LABEL: Record<string, string> = {
-  sick_referral: "Sick — referred", vaccine_due: "Vaccine due", vaccine_given: "Vaccine given", home_visit: "Home visit",
+  sick_referral: "Illness reported", vaccine_due: "Vaccine due", vaccine_given: "Vaccine given", home_visit: "Home visit",
+  pregnancy: "Pregnancy (ANC)", newborn: "Newborn (HBNC/SSBSK)", child: "Young child (HBYC/SSBSK)",
 };
 export const STATUS_LABEL: Record<string, string> = { confirmed: "Confirmed", needs_check: "Check", missing: "Missing" };
 export const SOURCE_LABEL: Record<string, string> = {

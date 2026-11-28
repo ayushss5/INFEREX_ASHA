@@ -11,8 +11,8 @@ def put(c, visit):
 
 def at_readback(settings):
     c = TestClient(create_app(settings))
-    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "clip_id": "visit_main"}).json()
-    r = c.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "clip_id": "answer_age",
+    r = c.post("/api/visit/start", json={"lang": "hi", "worker_id": "demo-asha-1", "demo": True, "clip_id": "visit_main"}).json()
+    r = c.post("/api/visit/turn", json={"lang": "hi", "visit": r["visit"], "demo": True, "clip_id": "answer_age",
                                         "expecting": {"kind": "answer", "path": r["next"]["path"], "attempt": 0}}).json()
     assert r["next"]["kind"] == "readback" and r["next"]["readback_token"]
     return c, r
@@ -82,7 +82,7 @@ def test_a_different_confirmed_visit_under_an_existing_id_still_conflicts(settin
     assert put(c, first).status_code == 200
     c2, r2 = at_readback(settings)          # another visit, confirmed on the same server, reusing the id
     r2["visit"]["id"] = first["id"]
-    r2 = c.post("/api/visit/turn", json={"lang": "hi", "visit": r2["visit"], "clip_id": "correct_households",
+    r2 = c.post("/api/visit/turn", json={"lang": "hi", "visit": r2["visit"], "demo": True, "clip_id": "correct_households",
                                          "expecting": {"kind": "confirm", "attempt": 0}}).json()
     other = say(c, r2, "हाँ, सही है।")["visit"]
     assert other["confirmation_token"] and put(c, other).status_code == 409

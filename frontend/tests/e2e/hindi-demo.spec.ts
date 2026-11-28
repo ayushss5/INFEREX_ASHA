@@ -13,9 +13,9 @@ async function money(page: Page, id: string) {
 }
 
 async function runFlow(page: Page, reply: (id: keyof typeof SCENARIO) => Promise<void>) {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).click();
-  await expect(page.getByText("DEMO MODE — scripted speech and rule-based extraction.")).toBeVisible();
+  await expect(page.getByTestId("demo-banner")).toBeVisible();
   await expect(page.getByTestId("incentive-label")).toHaveText(LABEL);
   const earned0 = await money(page, "earned");
   const pending0 = await money(page, "pending");
@@ -60,7 +60,7 @@ test("Hindi flow by typing (audio-independent path)", async ({ page }) => {
 });
 
 test("unclear twice leads to a number picker, and don't-know saves an incomplete record", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();

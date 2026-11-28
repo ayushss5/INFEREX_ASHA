@@ -8,6 +8,8 @@
     "right",
     "that's right",
     "that is right",
+    "that's correct",
+    "that is correct",
     "ok",
     "okay",
     "sure",
@@ -32,6 +34,13 @@
     "so"
   ],
   "tag_particles": [],
+  "numeric_answer_prefixes": {
+    "age_years": [
+      "he is",
+      "she is",
+      "they are"
+    ]
+  },
   "correction_markers": [
     "no",
     "sorry",
@@ -235,6 +244,67 @@
       "grandson",
       "granddaughter",
       "daughter in law"
+    ],
+    "delivery_place": [
+      "at home",
+      "in a health facility"
+    ],
+    "breastfeeding": [
+      "yes",
+      "no"
+    ],
+    "immunization_up_to_date": [
+      "yes",
+      "no"
+    ]
+  },
+  "choice_words": {
+    "delivery_place": {
+      "home": [
+        "home",
+        "at home",
+        "in the house"
+      ],
+      "facility": [
+        "hospital",
+        "facility",
+        "health centre",
+        "health center",
+        "PHC",
+        "CHC",
+        "clinic"
+      ]
+    }
+  },
+  "unit_words": {
+    "pregnancy_month": [
+      "months",
+      "month",
+      "pregnant",
+      "she",
+      "is",
+      "about"
+    ],
+    "anc_checkups": [
+      "times",
+      "time",
+      "checkups",
+      "check",
+      "ups",
+      "anc",
+      "visits",
+      "so",
+      "far"
+    ],
+    "baby_age_days": [
+      "days",
+      "day",
+      "old"
+    ],
+    "child_age_months": [
+      "months",
+      "month",
+      "old"
     ]
   }
 }

@@ -141,11 +141,11 @@ def test_when_she_does_not_know_who_is_sick_no_question_about_the_patient_is_ask
     v = validate_visit(with_relation(hi_visit(), None, source="picker"), hi)
     nxt = plan_next(v, hi, None, None)
     assert nxt.kind == "readback"
-    assert "रमेश जी के परिवार के मरीज़ को 3 दिन से बुखार है, PHC भेजा।" in nxt.text and "उम्र" not in nxt.text
+    assert "रमेश जी के परिवार के मरीज़ को 3 दिन से बुखार है और उन्हें PHC भेजा।" in nxt.text and "उम्र" not in nxt.text
     v = validate_visit(with_relation(bn_visit(), None, source="picker"), bn)
     nxt = plan_next(v, bn, None, None)
     assert nxt.kind == "readback"
-    assert "রহিম ভাই-এর পরিবারের রোগীর 3 দিন ধরে জ্বর, PHC-তে পাঠানো হয়েছে।" in nxt.text and "বয়স" not in nxt.text
+    assert "রহিম ভাই-এর পরিবারের রোগীর 3 দিন ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে।" in nxt.text and "বয়স" not in nxt.text
 
 
 def test_an_unknown_patient_also_skips_the_symptom_and_referral_questions(hi):

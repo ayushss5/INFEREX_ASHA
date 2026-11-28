@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("a visit saved while the network is down queues locally and syncs exactly once", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/?demo=1");
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();
@@ -36,6 +36,7 @@ test("the app shell opens offline after one online visit", async ({ page, contex
   await page.getByRole("button", { name: /हिन्दी/ }).click();
   await expect(page.getByTestId("start-visit")).toBeVisible();
   await expect(page.getByText("बोलो आशा")).toBeVisible();
+  await expect(page.locator('[data-service="api"]')).toHaveAttribute("data-level", "down");
   // voice turns need the server: the app says so instead of pretending
   await page.getByTestId("start-visit").click();
   await page.locator('[data-clip="visit_main"]').click();

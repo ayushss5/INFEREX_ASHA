@@ -1,7 +1,7 @@
 // Mirrors backend/app/schemas.py — snake_case keys over the wire.
 export type FieldStatus = "confirmed" | "needs_check" | "missing";
 export type FieldSource = "extracted" | "clarified" | "corrected" | "picker" | "seed" | "said_unknown";
-export type EntryType = "vaccine_due" | "vaccine_given" | "sick_referral" | "home_visit";
+export type EntryType = "vaccine_due" | "vaccine_given" | "sick_referral" | "home_visit" | "pregnancy" | "newborn" | "child";
 export type Intent = "confirm" | "deny" | "correct" | "answer" | "unclear" | "dont_know";
 
 export interface Field {
@@ -14,6 +14,8 @@ export interface Field {
 
 export const ENTRY_FIELDS = [
   "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to",
+  // programme visits (backend/app/knowledge/programs.json)
+  "pregnancy_month", "anc_checkups", "baby_age_days", "delivery_place", "breastfeeding", "child_age_months", "immunization_up_to_date",
 ] as const;
 export type EntryFieldName = (typeof ENTRY_FIELDS)[number];
 
@@ -42,7 +44,7 @@ export interface Visit {
   confirmation_token?: string | null; // issued by the server with ready_to_save; saving needs it
 }
 
-export type NextKind = "ask" | "readback" | "repeat" | "picker" | "ask_correction" | "ready_to_save";
+export type NextKind = "ask" | "readback" | "repeat" | "picker" | "ask_correction" | "identity_check" | "ready_to_save";
 export interface Next {
   kind: NextKind;
   path: string | null;
@@ -50,11 +52,13 @@ export interface Next {
   audio_url: string | null;
   picker: "number" | "choice" | "text" | null;
   choices: string[] | null;
+  candidate?: string | null;
   readback_token?: string | null;
 }
 
 export type Expecting =
   | { kind: "answer"; path: string; attempt: number }
+  | { kind: "identity"; path: string; candidate: string }
   | { kind: "confirm"; attempt: number; readback?: string }
   | { kind: "correction"; attempt?: number };
 
@@ -69,6 +73,7 @@ export interface StepReply {
   transcript: string | null;
   source: UtteranceSource;
   provider: ProviderInfo;
+  inference?: { engine: string; request_sent: boolean; inference_completed: boolean; schema_validation: string; fallback: boolean } | null;
 }
 
 export interface Capability { provider: string; live: boolean; languages?: string[] }
@@ -85,6 +90,7 @@ export interface ServiceState {
   url?: string | null;
   backend?: string;
   fallback?: boolean;
+  english?: { loaded: boolean; provider: string; model: string; detail: string | null };
 }
 export interface Services { api: ServiceState; database: ServiceState; asr: ServiceState; ollama: ServiceState; gemma: ServiceState; tts: ServiceState }
 export interface LanguageInfo { code: string; name_native: string; name_en: string; dir: "ltr" | "rtl"; status: "available" | "planned" }

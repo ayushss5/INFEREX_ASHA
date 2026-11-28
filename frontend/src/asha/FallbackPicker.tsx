@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { Next } from "../lib/types";
 import { useI18n } from "../shared/i18n";
 
-export function FallbackPicker({ next, onValue, onDontKnow, onYesNo }: {
+export function FallbackPicker({ next, onValue, onDontKnow, onYesNo, onPatientName }: {
   next: Next; onValue: (v: string | number) => void; onDontKnow: () => void; onYesNo: (label: string) => void;
+  onPatientName?: (name: string) => void;
 }) {
   const { t } = useI18n();
   const [digits, setDigits] = useState("");
@@ -34,9 +35,15 @@ export function FallbackPicker({ next, onValue, onDontKnow, onYesNo }: {
       {next.picker === "choice" && (next.choices ?? []).map((c) => (
         <button key={c} className="picker-big" onClick={() => onValue(c)}>{c}</button>
       ))}
-      {next.picker === "text" && (
-        <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) onValue(text.trim()); }}>
-          <input className="picker-text" value={text} onChange={(e) => setText(e.target.value)} />
+      {(next.picker === "text" || (next.path.endsWith("/relation") && onPatientName)) && (
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim()) (next.picker === "text" ? onValue : onPatientName)?.(text.trim());
+        }}>
+          <label>
+            <span>{next.picker === "text" ? t("your_reply") : t("patient_picker_name", "Patient’s name")}</span>
+            <input className="picker-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={60} />
+          </label>
           <button type="submit">{t("ok")}</button>
         </form>
       )}

@@ -7,13 +7,27 @@ const SHOWN: Record<Entry["type"], EntryFieldName[]> = {
   vaccine_due: ["vaccine", "count"],
   vaccine_given: ["vaccine", "count"],
   home_visit: ["person_name"],
+  pregnancy: ["person_name", "relation", "age_years", "pregnancy_month", "anc_checkups", "symptoms", "referred_to"],
+  newborn: ["person_name", "baby_age_days", "delivery_place", "breastfeeding", "symptoms", "referred_to"],
+  child: ["person_name", "relation", "child_age_months", "immunization_up_to_date", "symptoms", "referred_to"],
 };
+// shown only when something was recorded for them: an empty optional row must not read as "missing"
+const OPTIONAL: Partial<Record<Entry["type"], EntryFieldName[]>> = {
+  pregnancy: ["relation", "age_years", "symptoms", "referred_to"],
+  newborn: ["symptoms", "referred_to"],
+  child: ["relation", "symptoms", "referred_to"],
+};
+const YES_NO = new Set<string>(["breastfeeding", "immunization_up_to_date"]);
 
 export function Register({ visit, activePath }: { visit: Visit; activePath?: string | null }) {
-  const { t } = useI18n();
+  const { t, pack } = useI18n();
   const corrected = new Set(visit.history.filter((h) => h.source === "corrected").map((h) => h.path));
-  const value = (path: string, name: string, v: string | number | null) =>
-    name === "relation" && v ? t(`rel.${v}`, String(v)) : undefined;
+  const value = (name: string, v: string | number | null) => {
+    if (name === "relation" && v) return t(`rel.${v}`, String(v));
+    if (name === "referred_to" && v === "No referral") return pack.prompts["referral.none"];
+    if (name === "delivery_place" && v) return t(`choice.delivery_place.${v}`, String(v));
+    if (YES_NO.has(name) && (v === "yes" || v === "no")) return t(v);
+  };
   return (
     <section className="register" aria-label={t("today_register")}>
       <header className="register-head">
@@ -28,10 +42,10 @@ export function Register({ visit, activePath }: { visit: Visit; activePath?: str
       {visit.entries.map((entry, i) => (
         <div className="register-block register-entry" key={entry.id} data-entry-type={entry.type}>
           <h3><span className="entry-no">{i + 1}</span> {t(`entry.${entry.type}`)}</h3>
-          {SHOWN[entry.type].map((name) => {
+          {SHOWN[entry.type].filter((name) => !OPTIONAL[entry.type]?.includes(name) || entry[name].value !== null).map((name) => {
             const path = `entries/${entry.id}/${name}`;
             return (
-              <FieldRow key={name} name={name} field={entry[name]} display={value(path, name, entry[name].value)}
+              <FieldRow key={name} name={name} field={entry[name]} display={value(name, entry[name].value)}
                 corrected={corrected.has(path)} active={activePath === path} />
             );
           })}

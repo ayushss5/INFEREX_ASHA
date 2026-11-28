@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from asr.server import create_app
 from asr.tests.helpers import TEXT, FakeEngine, make_wav, named_error
 
-HEALTH_KEYS = {"ok", "model", "languages", "loaded", "detail", "device"}
+HEALTH_KEYS = {"ok", "model", "languages", "loaded", "detail", "device", "revision", "decoder"}
 
 
 def client_for(engine=None, *, error=None, **kwargs) -> TestClient:
@@ -47,6 +47,29 @@ def test_health_when_ready(client):
     assert body["model"] == "ai4bharat/indic-conformer-600m-multilingual"
     assert body["languages"] == ["hi", "bn", "ta"]
     assert body["device"] == "cpu"
+    assert body["revision"] and body["decoder"] == "ctc"
+
+
+def test_english_uses_its_own_engine_and_indic_keeps_ctc():
+    indic, english = FakeEngine(), FakeEngine()
+    with TestClient(create_app(lambda: indic, english_loader=lambda: english, background=False)) as c:
+        assert c.get("/health").json()["languages"] == ["hi", "bn", "ta", "en"]
+        assert post(c, lang="en").status_code == 200
+        assert post(c, lang="bn").status_code == 200
+        assert english.calls[-1][1:] == ("en", "faster-whisper")
+        assert indic.calls[-1][1:] == ("bn", "ctc")
+
+
+def test_english_load_failure_does_not_disable_indic():
+    def unavailable():
+        raise FileNotFoundError("missing model")
+
+    with TestClient(create_app(lambda: FakeEngine(), english_loader=unavailable, background=False)) as c:
+        health = c.get("/health").json()
+        assert health["loaded"] and health["languages"] == ["hi", "bn", "ta"]
+        assert not health["english"]["loaded"]
+        assert post(c, lang="en").status_code == 503
+        assert post(c, lang="hi").status_code == 200
 
 
 def test_health_while_loading_then_ready():

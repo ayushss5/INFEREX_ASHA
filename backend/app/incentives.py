@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from app.schemas import REQUIRED, Visit
+from app.schemas import NO_REFERRAL, REQUIRED, Visit
 
 RATES = json.loads((Path(__file__).parent / "incentive_rates.json").read_text(encoding="utf-8"))
 LABEL: str = RATES["label"]
@@ -48,6 +48,8 @@ def compute_incentives(visits: list[Visit]) -> IncentiveSummary:
             missing = [f for f in REQUIRED[entry.type] if getattr(entry, f).status != "confirmed"]
             if missing:
                 s.incomplete.append(Incomplete(visit_id=visit.id, entry_id=entry.id, reason=f"{missing[0]} missing"))
+                continue
+            if entry.type == "sick_referral" and entry.referred_to.value == NO_REFERRAL:
                 continue
             if entry.type in RATES["per_entry"]:
                 line = Line(visit_id=visit.id, entry_id=entry.id, type=entry.type, amount_inr=_amount(entry, RATES["per_entry"][entry.type]))
