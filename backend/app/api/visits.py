@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.api.auth import require_supervisor
 from app.engine.validate import is_complete, validate_visit
 from app.incentives import IncentiveSummary, compute_incentives
 from app.lang.packs import list_demo_languages, load_pack
@@ -128,6 +129,8 @@ def _workers(session) -> dict[str, WorkerRow]:
 @router.get("/visits")
 def list_visits(request: Request, worker_id: str | None = None, date_from: date | None = None,
                 date_to: date | None = None, complete: bool | None = None, include_synthetic: bool = True) -> list[dict]:
+    if worker_id is None:            # every worker's records: the supervisor's view
+        require_supervisor(request)
     with _session(request) as session:
         workers = _workers(session)
         return [
@@ -140,6 +143,7 @@ def list_visits(request: Request, worker_id: str | None = None, date_from: date 
 @router.get("/visits.csv")
 def export_csv(request: Request, worker_id: str | None = None, date_from: date | None = None,
                date_to: date | None = None, complete: bool | None = None, include_synthetic: bool = True) -> Response:
+    require_supervisor(request)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(CSV_COLUMNS)
@@ -168,6 +172,7 @@ DEMO_WORKER_PREFIX = "demo-"   # the seeded, clearly labelled demo workers (app/
 
 @router.get("/workers")
 def list_workers(request: Request, include_demo: bool = True) -> list[dict]:
+    require_supervisor(request)
     with _session(request) as session:
         rows = session.scalars(select(VisitRow)).all()
         return [
@@ -178,6 +183,17 @@ def list_workers(request: Request, include_demo: bool = True) -> list[dict]:
             for w in session.scalars(select(WorkerRow).order_by(WorkerRow.id)).all()
             if include_demo or not w.id.startswith(DEMO_WORKER_PREFIX)
         ]
+
+
+@router.get("/workers/{worker_id}")
+def get_worker(worker_id: str, request: Request) -> dict:
+    """One worker, by her id: lets the worker app check its own registration without the supervisor's list."""
+    with _session(request) as session:
+        w = session.get(WorkerRow, worker_id)
+        if w is None:
+            raise HTTPException(status_code=404, detail="no such worker")
+        return {"id": w.id, "display_name": w.display_name, "village": w.village, "language": w.language,
+                "is_demo": w.id.startswith(DEMO_WORKER_PREFIX)}
 
 
 class NewWorker(BaseModel):

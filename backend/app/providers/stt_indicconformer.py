@@ -34,15 +34,17 @@ class IndicConformerSTT:
     name = "ai4bharat-indicconformer"
     live = True
 
-    def __init__(self, url: str, timeout_s: float, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, url: str, timeout_s: float, transport: httpx.AsyncBaseTransport | None = None,
+                 api_key: str | None = None):
         self.url, self.timeout_s, self.transport = url.rstrip("/"), timeout_s, transport
+        self.headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.supported_languages: tuple[str, ...] = ()
         self.english: dict | None = None
         self.detail: str | None = None
         self._available: tuple[float, bool] | None = None
 
     def _client(self, timeout: float) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport)
+        return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport, headers=self.headers)
 
     def _mark(self, ok: bool, detail: str | None = None) -> None:
         self._available, self.detail = (time.monotonic(), ok), None if ok else detail

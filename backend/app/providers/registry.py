@@ -151,13 +151,13 @@ def resolve(settings: Settings) -> Providers:
         from app.providers.extract_ollama import OllamaExtractor
 
         providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model,
-                                                    keep_alive=settings.gemma_keep_alive)
+                                                    keep_alive=settings.gemma_keep_alive, api_key=settings.ollama_api_key)
     if settings.asr_url:
         from app.providers.stt_indicconformer import IndicConformerSTT
 
-        providers.stt_live = IndicConformerSTT(settings.asr_url, settings.asr_timeout_s)
+        providers.stt_live = IndicConformerSTT(settings.asr_url, settings.asr_timeout_s, api_key=settings.asr_api_key)
     if settings.tts_url:
         from app.providers.tts_ai4bharat import AI4BharatTTS
 
-        providers.tts_live = AI4BharatTTS(settings.tts_url, settings.tts_timeout_s)
+        providers.tts_live = AI4BharatTTS(settings.tts_url, settings.tts_timeout_s, api_key=settings.tts_api_key)
     return providers

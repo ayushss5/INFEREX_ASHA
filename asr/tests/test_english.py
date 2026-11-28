@@ -39,3 +39,22 @@ def test_field_vocabulary_is_given_to_the_recognizer():
     for term in ("ASHA", "ANM", "PHC", "CHC", "ORS"):
         assert term in seen["hotwords"]
     assert seen.get("initial_prompt") is None   # a prompt can be echoed back as speech; hotwords only bias spelling
+
+
+def test_a_container_may_download_the_english_model_once_when_allowed(monkeypatch):
+    import sys
+    import types
+
+    from asr import english
+    seen = {}
+
+    class Whisper:
+        def __init__(self, model, **kw):
+            seen.update(kw)
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=Whisper))
+    monkeypatch.delenv("ASR_ENGLISH_DOWNLOAD", raising=False)   # the asr/Dockerfile image sets it
+    english.load_english()
+    assert seen["local_files_only"] is True                 # default: only a model already on this machine
+    monkeypatch.setenv("ASR_ENGLISH_DOWNLOAD", "1")
+    english.load_english()
+    assert seen["local_files_only"] is False and seen["revision"] == english.REVISION   # pinned revision, fetched once

@@ -1,25 +1,40 @@
-# Render Blueprint — hosted demo (scripted speech + rule-based extraction only).
-# The SQLite database and the confirmation key must survive restarts and redeploys, so they live on a persistent disk.
-# Render attaches disks only to paid instance types: this uses the smallest one, 0.5c-512mb (it costs money; the free
-# plan has no disk). With a disk the service runs as one instance and has a few seconds of downtime on each deploy.
+# Render Blueprint — the Bolo ASHA web service (FastAPI API + the built React app, one Docker image).
+#
+# Build: the repository root is both the Root Directory and the Docker build context; ./Dockerfile copies frontend/,
+# backend/, languages/ and demo/, so the root directory must NOT be set to backend/.
+#
+# Production mode (APP_ENV=production) refuses to start, with the reason in the log, if visits would not survive a
+# restart (no persistent disk under DATABASE_URL, or an unreachable PostgreSQL), if the signing key would not survive
+# one, or if SUPERVISOR_PASSWORD is empty.
+#
+# Storage: SQLite on a persistent disk at /data. Render attaches disks only to paid instance types: this uses the
+# smallest, 0.5c-512mb (it costs money). A service with a disk runs as one instance and has a few seconds of downtime on
+# each deploy. To use Supabase/PostgreSQL instead, set DATABASE_URL in the dashboard and remove the disk.
+#
+# AI services are NOT in this image (see README, "Deploying to Render"): Gemma 4 needs a GPU host running Ollama;
+# speech recognition (asr/) and speech output (tts/) need their own services with several GB of memory. Until they are
+# configured (OLLAMA_BASE_URL / ASR_URL / TTS_URL and their *_API_KEY), the app uses rule-based extraction, offers typing
+# instead of the microphone, and shows questions as text; the service panel says so.
 services:
   - type: web
-    name: bolo-asha-demo
+    name: bolo-asha-demo               # unchanged: renaming would make Render create a second service
     runtime: docker
     plan: 0.5c-512mb
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health        # 200 only when the app and its database answer
     disk:
       name: bolo-data
-      mountPath: /data          # visits (bolo.db) are kept here across restarts and redeploys
+      mountPath: /data                  # bolo.db (and the visits in it) survive restarts and redeploys
       sizeGB: 1
     envVars:
-      - key: EXTRACTION_PROVIDER
-        value: rules            # no Ollama in the cloud; never depends on a laptop or GPU
-      - key: GEMMA_ENABLED
-        value: "false"
-      - key: DEMO_SEED
-        value: "true"           # synthetic demo visits, seeded once into the empty database
+      - key: APP_ENV
+        value: production
       - key: DATABASE_URL
         value: sqlite:////data/bolo.db
       - key: CONFIRMATION_SECRET
-        generateValue: true     # created once by Render and then kept: signs every read-back and confirmation
+        generateValue: true             # created once by Render and then kept: signs every read-back and confirmation
+      - key: SUPERVISOR_PASSWORD
+        sync: false                     # entered in the dashboard; never stored in the repository
+      - key: GEMMA_ENABLED
+        value: "false"                  # set "true" with OLLAMA_BASE_URL (+ OLLAMA_API_KEY) once a GPU host exists
+      - key: DEMO_SEED
+        value: "false"                  # no sample records in production; the explicit demo (/?demo=1) still works

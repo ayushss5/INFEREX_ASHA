@@ -1,5 +1,7 @@
 """Offline English speech recognition using a cached Whisper checkpoint."""
 
+import os
+
 import numpy as np
 
 MODEL = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
@@ -32,6 +34,8 @@ class EnglishEngine:
 def load_english() -> EnglishEngine:
     from faster_whisper import WhisperModel
 
-    model = WhisperModel(MODEL, revision=REVISION, local_files_only=True,
+    # ASR_ENGLISH_DOWNLOAD=1 (containers): fetch the pinned revision into the Hugging Face cache on first start.
+    download = os.environ.get("ASR_ENGLISH_DOWNLOAD") == "1"
+    model = WhisperModel(MODEL, revision=REVISION, local_files_only=not download,
                          device="cpu", compute_type="int8", cpu_threads=4)
     return EnglishEngine(model)

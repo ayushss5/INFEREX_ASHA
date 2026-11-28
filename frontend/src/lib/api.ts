@@ -70,6 +70,8 @@ export function listVisits(filters: Record<string, string | undefined> = {}) {
 export const csvUrl = (filters: Record<string, string | undefined> = {}) =>
   `/api/visits.csv?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][])}`;
 export const listWorkers = (includeDemo = true) => request<Worker[]>(`/api/workers${includeDemo ? "" : "?include_demo=false"}`);
+/** One worker by id (the worker app's own registration check; the full list is supervisor-only). */
+export const getWorkerById = (id: string) => request<Worker>(`/api/workers/${encodeURIComponent(id)}`);
 export const registerWorker = (display_name: string, village: string, language: string) =>
   request<Worker>("/api/workers", json("POST", { display_name, village, language }));
 export const getIncentives = (workerId: string) => request<IncentiveSummary>(`/api/incentives?worker_id=${encodeURIComponent(workerId)}`);

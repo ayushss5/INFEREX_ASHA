@@ -236,3 +236,21 @@ def test_silence_is_rejected_before_the_model(client, engine):
     r = post(client, audio=wav_of(np.zeros(16000)))
     assert r.status_code == 400 and "no speech" in r.json()["detail"]
     assert engine.calls == []
+
+
+def test_an_api_key_protects_transcription_but_not_health(engine, monkeypatch):
+    monkeypatch.setenv("ASR_API_KEY", "k-asr")
+    with client_for(engine) as c:
+        _check_key_protection(c)
+
+
+def _check_key_protection(c):
+    assert c.get("/health").status_code == 200
+    assert post(c).status_code == 401
+    wav = make_wav()
+    ok = c.post("/transcribe", data={"lang": "hi"}, files={"audio": ("a.wav", wav, "audio/wav")},
+                headers={"Authorization": "Bearer k-asr"})
+    assert ok.status_code == 200
+    bad = c.post("/transcribe", data={"lang": "hi"}, files={"audio": ("a.wav", wav, "audio/wav")},
+                 headers={"Authorization": "Bearer wrong"})
+    assert bad.status_code == 401

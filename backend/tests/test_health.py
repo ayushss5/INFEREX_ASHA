@@ -9,7 +9,7 @@ def make_client(tmp_path, **kw):
 
 
 def test_health_ok(tmp_path):
-    assert make_client(tmp_path).get("/api/health").json() == {"ok": True}
+    assert make_client(tmp_path).get("/api/health").json() == {"ok": True, "database": "ok"}
 
 
 def test_spa_fallback_serves_index(tmp_path):

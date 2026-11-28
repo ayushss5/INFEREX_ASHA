@@ -372,6 +372,7 @@ async def capabilities(request: Request) -> dict:
         "external_audio": any(getattr(x, "external", False) for x in (p.stt_live, p.tts_live) if x),
         "storage": request.app.state.storage.as_dict(),
         "services": await _services(request),
+        "supervisor_auth": bool(request.app.state.settings.supervisor_password),
         "languages": [{"code": l.code, "name_native": l.name_native, "name_en": l.name_en, "dir": l.dir,
                        "status": "available" if l.code in available else "planned"} for l in load_registry()],
     }

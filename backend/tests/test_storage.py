@@ -73,7 +73,7 @@ def test_unreachable_postgres_falls_back_to_local_sqlite(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "FALLBACK_DIRS", (tmp_path / "data",))
     (tmp_path / "data").mkdir()
     c = _client(tmp_path, f"postgresql://bolo:secretpw@127.0.0.1:{_closed_port()}/bolo", demo_seed=True)
-    assert c.get("/api/health").json() == {"ok": True}
+    assert c.get("/api/health").json() == {"ok": True, "database": "ok"}   # the fallback database answers
     storage = c.get("/api/capabilities").json()["storage"]
     assert storage["backend"] == "sqlite" and storage["provider"] == "sqlite" and storage["fallback"] is True
     assert "PostgreSQL" in storage["detail"] and "SQLite" in storage["detail"]

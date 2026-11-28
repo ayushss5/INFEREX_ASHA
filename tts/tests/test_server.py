@@ -88,3 +88,12 @@ def test_a_successful_request_logs_counts_not_text(caplog):
     with client() as c:
         assert c.post("/synthesize", json={"text": SECRET, "lang": "hi"}).status_code == 200
     assert "रमेश" not in caplog.text and "chars" in caplog.text
+
+
+def test_an_api_key_protects_synthesis_but_not_health(monkeypatch):
+    monkeypatch.setenv("TTS_API_KEY", "k-tts")
+    with client() as c:
+        assert c.get("/health").status_code == 200
+        assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}).status_code == 401
+        assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}, headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}, headers={"Authorization": "Bearer k-tts"}).status_code == 200

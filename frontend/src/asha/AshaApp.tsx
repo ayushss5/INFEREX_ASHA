@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getCapabilities, getIncentives, getLanguage, getScenario, listWorkers } from "../lib/api";
+import { ServerError, getCapabilities, getIncentives, getLanguage, getScenario, getWorkerById } from "../lib/api";
 import { type MicStatus, probeMic } from "../lib/audio/mic";
 import { loadDraft, setDraftMode } from "../lib/lang";
 import { type AppMode, initialMode } from "../lib/mode";
@@ -74,7 +74,8 @@ export function AshaApp() {
   // a registered worker the server no longer knows (e.g. a fresh database) registers again
   useEffect(() => {
     if (demo || !worker) return;
-    listWorkers(false).then((all) => { if (!all.some((w) => w.id === worker.id)) setWorker(null); }).catch(() => {});
+    // her own registration only: the full worker list is the supervisor's (password-protected in production)
+    getWorkerById(worker.id).catch((e) => { if (e instanceof ServerError && e.status === 404) setWorker(null); });
   }, [demo, worker]);
 
   const workerId = demo ? DEMO_WORKER_FOR_LANG[lang ?? ""] ?? "demo-asha-1" : worker?.id ?? null;

@@ -16,6 +16,11 @@ def _default_dir(name: str) -> str:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore", populate_by_name=True)
 
+    # production: refuse to start on storage that would lose visits, without a supervisor password, or with a
+    # signing key that would not survive a restart. development (default): local fallbacks, open supervisor routes.
+    app_env: Literal["development", "production"] = Field("development", validation_alias=AliasChoices("APP_ENV", "app_env"))
+    # HTTP Basic password for the supervisor view, the all-records list, the worker list and the CSV export
+    supervisor_password: str | None = Field(None, validation_alias=AliasChoices("SUPERVISOR_PASSWORD", "supervisor_password"))
     extraction_provider: Literal["auto", "rules", "ollama"] = "auto"
     # --- Gemma 4 through Ollama (runs natively on the host; never inside the image) ---
     # On by default: if Ollama or the model is not there, a 2 s probe fails and the app stays in labelled demo mode.
@@ -27,6 +32,10 @@ class Settings(BaseSettings):
     ollama_model: str = Field("gemma4:latest", validation_alias=AliasChoices("GEMMA_MODEL", "OLLAMA_MODEL", "ollama_model"))
     gemma_timeout_s: float = Field(30.0, validation_alias=AliasChoices("GEMMA_TIMEOUT_S", "gemma_timeout_s"))
     gemma_keep_alive: str = Field("30m", validation_alias=AliasChoices("GEMMA_KEEP_ALIVE", "gemma_keep_alive"))
+    # optional bearer tokens for model services hosted elsewhere (behind a proxy, or the sidecars' own ASR/TTS_API_KEY)
+    ollama_api_key: str | None = Field(None, validation_alias=AliasChoices("OLLAMA_API_KEY", "ollama_api_key"))
+    asr_api_key: str | None = Field(None, validation_alias=AliasChoices("ASR_API_KEY", "asr_api_key"))
+    tts_api_key: str | None = Field(None, validation_alias=AliasChoices("TTS_API_KEY", "tts_api_key"))
     sarvam_api_key: str | None = None
     # AI4Bharat IndicConformer speech recognition sidecar (asr/), run natively on the host; unset = scripted demo speech
     asr_url: str | None = None

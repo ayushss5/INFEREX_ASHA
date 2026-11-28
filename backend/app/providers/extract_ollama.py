@@ -296,14 +296,16 @@ KEEP_ALIVE = "30m"  # keep the model in memory between visits (Ollama's default 
 class OllamaExtractor:
     live = True
 
-    def __init__(self, url: str, model: str, transport: httpx.AsyncBaseTransport | None = None, keep_alive: str = KEEP_ALIVE):
+    def __init__(self, url: str, model: str, transport: httpx.AsyncBaseTransport | None = None, keep_alive: str = KEEP_ALIVE,
+                 api_key: str | None = None):
         self.url, self.model, self.transport, self.keep_alive = url.rstrip("/"), model, transport, keep_alive
+        self.headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.name = f"ollama:{model}"
         self._available: tuple[float, bool] = (0.0, False)
         self.warm_up_task: asyncio.Task | None = None
 
     def _client(self, timeout: float) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport)
+        return httpx.AsyncClient(base_url=self.url, timeout=timeout, transport=self.transport, headers=self.headers)
 
     async def available(self) -> bool:
         checked, ok = self._available
@@ -328,7 +330,11 @@ class OllamaExtractor:
                "model_installed": False, "loaded": False, "installed_gemma_models": [], "live": False, "detail": None}
         try:
             async with self._client(2.0) as c:
-                installed = [m.get("name") for m in (await c.get("/api/tags")).json().get("models", [])]
+                tags = await c.get("/api/tags")
+                if tags.status_code in (401, 403):   # a proxy or hosted Ollama refused our key: say so, not "not installed"
+                    out["detail"] = f"Ollama at {self.url} refused the request (HTTP {tags.status_code}): check OLLAMA_API_KEY"
+                    return out
+                installed = [m.get("name") for m in tags.json().get("models", [])]
                 running = [m.get("name") for m in (await c.get("/api/ps")).json().get("models", [])]
         except Exception:
             out["detail"] = f"Ollama is not reachable at {self.url}"

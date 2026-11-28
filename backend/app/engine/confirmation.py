@@ -67,7 +67,8 @@ class Confirmations:
                 and hmac.compare_digest(token, self._sign("confirmed", self._whole(visit))))
 
 
-def load_key(secret: str | None, database: URL, data_dir: str | None = None) -> tuple[bytes, str]:
+def load_key(secret: str | None, database: URL, data_dir: str | None = None, *,
+             require_persistent: bool = False) -> tuple[bytes, str]:
     """The signing key, and where it comes from (never the key itself):
     1. CONFIRMATION_SECRET when set: the same in every process and on every host (Render, PostgreSQL, scaling out);
     2. else a key file beside the SQLite database file, or in the data directory (/data in the container), created
@@ -75,13 +76,20 @@ def load_key(secret: str | None, database: URL, data_dir: str | None = None) -> 
     3. else a key for this process only: a visit confirmed now cannot be saved after a restart (warned)."""
     if secret:
         return secret.encode(), "CONFIRMATION_SECRET"
+    from app import db   # late: db imports the ORM, which this module must not depend on at import time
+
     for folder in _key_folders(database, data_dir):
+        if require_persistent and not db.on_persistent_mount(folder):
+            continue                     # production: a key in a temporary folder would void confirmations on restart
         path = folder / KEY_FILE
         try:
             if key := _read_or_create(path):
                 return key, str(path)
         except OSError as exc:
             log.warning("cannot keep the confirmation key in %s (%s)", folder, type(exc).__name__)
+    if require_persistent:
+        raise RuntimeError("CONFIRMATION_SECRET is not set and no persistent folder holds a signing key: set "
+                           "CONFIRMATION_SECRET (Render can generate it) or mount a persistent disk at DATA_DIR")
     log.warning("CONFIRMATION_SECRET is not set and no persistent folder is available: a visit confirmed now can be "
                 "saved only until this process restarts, and only by this process")
     return secrets.token_bytes(32), "this process only"

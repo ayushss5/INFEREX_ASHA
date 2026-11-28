@@ -16,13 +16,14 @@ Text is never logged or echoed: a request's log line has only language, characte
 import asyncio
 import logging
 import os
+import secrets
 import threading
 import time
 import traceback
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
@@ -74,6 +75,17 @@ def _redacted_traceback(exc: BaseException) -> str:
     return text.replace(token, "***") if token else text
 
 
+def _require_key(authorization: str | None, env: str) -> None:
+    """When TTS_API_KEY is set (the service is reachable from another host), every request must carry it as a bearer
+    token. /health stays open for monitoring; it never contains audio or text."""
+    expected = os.environ.get(env)
+    if not expected:
+        return
+    scheme, _, given = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="missing or wrong API key", headers={"WWW-Authenticate": "Bearer"})
+
+
 def create_app(loader=default_loader, *, background: bool = True, languages: tuple[str, ...] | None = None) -> FastAPI:
     state = ModelState()
     lock = asyncio.Lock()
@@ -116,7 +128,8 @@ def create_app(loader=default_loader, *, background: bool = True, languages: tup
                 "device": getattr(engine, "device", None), "sample_rate": getattr(engine, "sample_rate", None)}
 
     @app.post("/synthesize")
-    async def synthesize(body: SynthesizeRequest) -> Response:
+    async def synthesize(body: SynthesizeRequest, authorization: str | None = Header(None)) -> Response:
+        _require_key(authorization, "TTS_API_KEY")
         lang, text = body.lang, body.text
         try:
             check_language(lang, enabled)

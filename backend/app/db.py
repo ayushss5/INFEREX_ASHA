@@ -80,6 +80,15 @@ def storage_provider(url: str) -> str:
     return "supabase" if "supabase" in (u.host or "") else "postgres"
 
 
+def on_persistent_mount(path: Path) -> bool:
+    """True if the folder is on a mounted filesystem other than the container's root (a Render disk at /data, a Docker
+    volume): the only places a SQLite file survives a redeploy."""
+    for folder in [Path(path).resolve(), *Path(path).resolve().parents]:
+        if folder != Path("/") and os.path.ismount(folder):
+            return True
+    return False
+
+
 def fallback_url(candidates: tuple[Path, ...] | None = None) -> str:
     """The first existing, writable directory; the last candidate is created if needed."""
     candidates = candidates or FALLBACK_DIRS
@@ -169,10 +178,20 @@ def _reason(exc: BaseException) -> str:
     return f"{type(orig).__name__}: {first}"[:300]
 
 
-def open_storage(database_url: str, prepare: Prepare | None = None) -> tuple[sessionmaker, StorageStatus]:
-    """Create missing tables, run `prepare` (seeding), and say what is actually being used."""
+def open_storage(database_url: str, prepare: Prepare | None = None, *,
+                 require_persistent: bool = False) -> tuple[sessionmaker, StorageStatus]:
+    """Create missing tables, run `prepare` (seeding), and say what is actually being used. With require_persistent
+    (production), refuse storage that would lose visits instead of falling back to it."""
     url = _url(database_url)
     if url.get_backend_name() == "sqlite":
+        if require_persistent:
+            if url.database in (None, "", ":memory:"):
+                raise RuntimeError("DATABASE_URL is an in-memory SQLite database, which is not persistent: set "
+                                   "sqlite:////data/bolo.db on a persistent disk, or a PostgreSQL URL")
+            folder = Path(url.database).resolve().parent
+            if not on_persistent_mount(folder):
+                raise RuntimeError(f"the SQLite database folder {folder} is not on a persistent disk: mount a disk at "
+                                   "/data (DATABASE_URL=sqlite:////data/bolo.db) or set DATABASE_URL to PostgreSQL")
         return _open_sqlite(url, prepare), StorageStatus(backend="sqlite", provider="sqlite")
     provider = storage_provider(database_url)
     engine = None
@@ -188,6 +207,9 @@ def open_storage(database_url: str, prepare: Prepare | None = None) -> tuple[ses
         if engine is not None:
             engine.dispose()
         label = "Supabase" if provider == "supabase" else "PostgreSQL"
+        if require_persistent:
+            raise RuntimeError(f"the {label} database at {url.host} is not reachable at startup ({_reason(exc)}); "
+                               "refusing to start rather than saving visits to a temporary local file") from exc
         log.warning("%s database at %s unavailable at startup (%s); falling back to local SQLite",
                     label, url.host, _reason(exc))
         return _open_fallback(prepare, f"{label} was unavailable at startup ({type(exc).__name__}); "

@@ -15,13 +15,14 @@ Transcripts and audio are never logged: only duration, language, decoder and tim
 import asyncio
 import logging
 import os
+import secrets
 import threading
 import time
 import traceback
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -50,6 +51,17 @@ def _redacted_traceback(exc: BaseException) -> str:
     text = "".join(traceback.format_exception(exc))
     token = os.environ.get("HF_TOKEN")
     return text.replace(token, "***") if token else text
+
+
+def _require_key(authorization: str | None, env: str) -> None:
+    """When ASR_API_KEY is set (the service is reachable from another host), every request must carry it as a bearer
+    token. /health stays open for monitoring; it never contains audio or text."""
+    expected = os.environ.get(env)
+    if not expected:
+        return
+    scheme, _, given = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="missing or wrong API key", headers={"WWW-Authenticate": "Bearer"})
 
 
 def create_app(loader=default_loader, *, english_loader=None, background: bool = True) -> FastAPI:
@@ -119,7 +131,9 @@ def create_app(loader=default_loader, *, english_loader=None, background: bool =
         return status
 
     @app.post("/transcribe")
-    async def transcribe(audio: UploadFile = File(...), lang: str = Form(...), decoder: str | None = Form(None)) -> dict:
+    async def transcribe(audio: UploadFile = File(...), lang: str = Form(...), decoder: str | None = Form(None),
+                         authorization: str | None = Header(None)) -> dict:
+        _require_key(authorization, "ASR_API_KEY")
         try:
             if lang == "en" and english is not None:
                 model_state, model_lang, decoder = english, "en", ENGLISH_PROVIDER

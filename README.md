@@ -83,8 +83,62 @@ Measured on a 16 GB MacBook Air: Gemma 4 (8B, Q4_K_M) uses about 3.9 GB, fully o
 A save needs the server's signature on the confirmation, so the signing key must outlive the app process just like the visits do. Neither the key nor `CONFIRMATION_SECRET` is ever committed (`bolo-confirmation.key` is git- and Docker-ignored).
 
 - **Docker Compose:** the `bolo-data` volume holds `bolo.db` and `bolo-confirmation.key` (created on first start, owner-only). Both survive restarts, `docker compose down` and rebuilds, and every container using the volume shares the key. `docker compose down -v` deletes both.
-- **Render (`render.yaml`):** a 1 GB disk at `/data` keeps the database, and Render generates `CONFIRMATION_SECRET` once and keeps it. Disks need a paid instance type, so the blueprint uses `0.5c-512mb`. On the free plan (no disk), visits reset on every restart; the generated secret still keeps confirmations valid.
+- **Render (`render.yaml`):** a 1 GB disk at `/data` keeps the database, and Render generates `CONFIRMATION_SECRET` once and keeps it. Disks need a paid instance type, so the blueprint uses `0.5c-512mb`. In production mode (`APP_ENV=production`) the app refuses to start without the disk rather than keep visits in a file that disappears on the next deploy.
 - **Supabase / PostgreSQL:** set `CONFIRMATION_SECRET` to the same value for every app process and host. Without it the key file goes to `DATA_DIR` (the volume in Docker); with no such folder the key lasts only for that process, and the log says so.
+
+## Deploying to Render
+
+The repository's `render.yaml` describes one Docker **web service** that serves both the API and the built web app.
+Deploy it as a Blueprint (New → Blueprint → this repository, branch `main`), or create a Web Service by hand with:
+
+| Setting | Value |
+|---|---|
+| Runtime | Docker |
+| Branch | `main` |
+| Root Directory | *empty* (the repository root). Not `backend/`: Docker services cannot see files outside their root directory, and `./Dockerfile` copies `frontend/`, `languages/` and `demo/` |
+| Dockerfile Path | `./Dockerfile` |
+| Docker Build Context | `.` |
+| Docker Command | *empty*: the image runs `uvicorn` on `0.0.0.0:$PORT` (Render sets `PORT`, default 10000) |
+| Health Check Path | `/api/health` (200 only when the database answers a query) |
+| Instance and disk | `0.5c-512mb` with a 1 GB disk mounted at `/data` (disks need a paid instance) |
+
+**Environment variables** (names only; enter values in the dashboard, never in the repository):
+
+| Variable | Needed | What for |
+|---|---|---|
+| `APP_ENV` | yes: `production` | Refuses to start, saying why in the log, if visits would be lost (no disk under the SQLite file, or an unreachable PostgreSQL), if the signing key would not survive a restart, or without `SUPERVISOR_PASSWORD` |
+| `SUPERVISOR_PASSWORD` | yes | HTTP Basic password (any user name) for `/supervisor`, the all-visits list, the worker list and the CSV export |
+| `CONFIRMATION_SECRET` | yes (the blueprint generates it) | Signs read-backs and confirmations; must stay the same across deploys |
+| `DATABASE_URL` | yes | `sqlite:////data/bolo.db` on the disk, or a Supabase/PostgreSQL URL (then the disk is not needed) |
+| `DEMO_SEED` | `false` in production | Sample records; the explicit demo (`/?demo=1`) works without them |
+| `GEMMA_ENABLED`, `OLLAMA_BASE_URL`, `OLLAMA_API_KEY`, `GEMMA_MODEL` | for Gemma | A remotely hosted Ollama (see below) |
+| `ASR_URL`, `ASR_API_KEY` / `TTS_URL`, `TTS_API_KEY` | for speech in / out | The speech services (see below) |
+
+**AI services are not in the web image.** Without them the deployed app still records visits: extraction is rule-based,
+the worker types instead of speaking, and questions are shown as text. The service panel says which are missing.
+
+- **Gemma 4 (Ollama)** needs a GPU host; Render has none, and an 8B model on Render's CPUs would exceed the 30 s turn
+  limit. Run Ollama with `gemma4` on a GPU machine or provider, put it behind HTTPS with a bearer-token check, and set
+  `GEMMA_ENABLED=true`, `OLLAMA_BASE_URL`, `OLLAMA_API_KEY`. A wrong key shows as "refused the request (HTTP 401)" in
+  the service panel, not as a missing model.
+- **Speech recognition** (`asr/`): `docker build -f asr/Dockerfile -t bolo-asr .` (CPU; about 5 GB of memory; set
+  `HF_TOKEN`, a disk or volume at `/models`, and `ASR_API_KEY`). On Render it can run as a **private service**
+  (no public URL) on an instance with at least 8 GB; set the web service's `ASR_URL` to its private address
+  (`http://<service-name>:8765`) and `ASR_API_KEY` to the same key.
+- **Speech output** (`tts/`): `docker build -f tts/Dockerfile -t bolo-tts .` (CPU; about 3 GB for three languages;
+  a disk or volume at `/models`; `TTS_API_KEY`), deployed the same way, with `TTS_URL` and `TTS_API_KEY` on the web service.
+
+These cost money (instances with several GB of memory, a GPU host) and are not in `render.yaml`, so applying the
+Blueprint never creates paid AI services without your decision.
+
+**Troubleshooting**
+
+- *Deploy fails, log says "not on a persistent disk"*: add the disk at `/data`, or set `DATABASE_URL` to PostgreSQL.
+- *"SUPERVISOR_PASSWORD must be set in production"*: set it in the dashboard.
+- *"database … is not reachable at startup"*: check `DATABASE_URL`, Supabase's pooler host and that the project is not paused. The app deliberately does not fall back to a temporary file in production.
+- *Health check fails after a while*: `/api/health` returns 503 while the database does not answer.
+- *The microphone does not appear*: speech recognition is not configured (`ASR_URL`), or the browser blocked the microphone (the app names which; use Chrome, Edge or Safari over HTTPS).
+- *Supervisor page asks for a password*: user name anything, password `SUPERVISOR_PASSWORD`.
 
 ## What has been verified
 
@@ -100,7 +154,8 @@ A save needs the server's signature on the confirmation, so the signing key must
 | Live services in a real browser (28 Nov 2026) | A disposable app instance with real IndicConformer, Whisper, Gemma 4 and Indic-TTS, driven in Chromium with synthetic speech fed to the app's own recorder: Hindi, Bengali and English illness visits and a spoken Hindi pregnancy visit reached a saved record; every question and read-back was synthesised and played to the end; records appeared in My Visits and the supervisor view and survived a server restart |
 | Programme visits with real Gemma | Pregnancy ("approximately five months" is asked again), newborn (mother's name, birth place, breastfeeding asked) and young child (vaccines never assumed), in English, plus Hindi pregnancy and Bengali newborn: 5 real-model tests (`backend/tests/live`, 27 in all) |
 | English speech | 21 synthetic Indian-English cases: 2.1–3.3 % WER for macOS voices, 8.2 % for the Indic-TTS voice; numbers 12/12 ([benchmark](asr/README.md#english-benchmark)) |
-| **Not yet verified** | ASHA workers' own voices and field noise (synthetic voices only); a Render deployment (the blueprint has not been deployed); a real Supabase project; native-speaker review of Hindi and Bengali wording |
+| Production container (28 Nov 2026) | The `Dockerfile` image in production mode: refuses to start without a disk, without a supervisor password, or with PostgreSQL unreachable; with a disk, visits survive a restart and a redeploy, a visit confirmed before a restart saves after it, duplicates are stored once; with PostgreSQL 16 the same, and health turns 503 during an outage and back; the supervisor routes need the password; Gemma through a token-checking proxy, IndicConformer, Whisper and Indic-TTS work from inside the container |
+| **Not yet verified** | ASHA workers' own voices and field noise (synthetic voices only); a Render deployment (nothing has been deployed; the image was built for arm64 here, Render builds for amd64); the `asr/` and `tts/` images with real models; a GPU-hosted Ollama; a real Supabase project; native-speaker review of Hindi and Bengali wording |
 
 ## Languages
 
@@ -144,6 +199,10 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 | `CONFIRMATION_SECRET` | unset | Signs every read-back and confirmation; a save needs the signature. Unset: a key file `bolo-confirmation.key` beside the SQLite database, or in `DATA_DIR`. Set one long random value (the same everywhere) for PostgreSQL on several hosts, or wherever there is no persistent volume |
 | `DATA_DIR` | `/data` | Persistent folder for that key file when the database is not a local SQLite file |
 | `DEMO_SEED` | `true` | Seed clearly labelled synthetic visits on first start (the three demo workers always exist) |
+| `APP_ENV` | `development` | `production`: refuse to start on non-persistent storage, an unreachable database, a temporary signing key, or without `SUPERVISOR_PASSWORD` |
+| `SUPERVISOR_PASSWORD` | unset | HTTP Basic password for the supervisor page, all-visits list, worker list and CSV export (unset: open, development only) |
+| `OLLAMA_API_KEY`, `ASR_API_KEY`, `TTS_API_KEY` | unset | Bearer tokens for model services hosted elsewhere; the `asr/` and `tts/` services require theirs when `ASR_API_KEY` / `TTS_API_KEY` is set |
+| `TTS_URL` | unset | Indic-TTS speech-output service, e.g. `http://127.0.0.1:8766` |
 | `SARVAM_API_KEY` | unset | Not used in this build |
 
 ## Dependencies, costs, failure modes
@@ -198,7 +257,7 @@ backend/.venv/bin/python benchmark/run.py --provider rules --provider ollama:gem
 - Hindi and Bengali wording still needs native-speaker review, including every programme question and read-back.
 - Programme visits cover only what the cited documents support. Danger signs are recorded and lead to a referral question only when she reports them; the app does not run a danger-sign checklist. The baby's weight is not asked (decimals need a reviewed spoken format). Whether a state follows the HBNC 2014 or SSBSK 2026 visit schedule was not verified, so the app records the baby's age and does not judge whether a visit was on schedule.
 - English recognition takes about 5–6 s per sentence on this Mac's CPU, and the Indic-TTS English voice is less clear than the Hindi and Bengali ones ("fever" can sound like "favor").
-- Supervisor access has no authentication (prototype).
+- Supervisor access is one shared password (`SUPERVISOR_PASSWORD`); there are no individual supervisor accounts, and the worker app has no login (a worker's own records are reached by her unguessable id).
 
 ## Licence
 
