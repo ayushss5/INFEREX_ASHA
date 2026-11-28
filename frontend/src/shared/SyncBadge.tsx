@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AlertCircleIcon, ClockIcon } from "../components/Icons";
 import { outbox } from "../lib/outbox";
 import { useI18n } from "./i18n";
 
@@ -16,9 +17,19 @@ export function SyncBadge() {
   }, []);
   if (!counts.pending && !counts.failed) return null;
   return (
-    <p className="sync-badge" role="status" data-testid="sync-badge">
-      {counts.pending > 0 && <span className="sync-pending">{t("pending_sync")}: {counts.pending}</span>}
-      {counts.failed > 0 && <span className="sync-failed">{t("sync_failed")}: {counts.failed}</span>}
-    </p>
+    <div className="sync-badge" role="status" data-testid="sync-badge">
+      {counts.pending > 0 && (
+        <span className="sync-pill sync-pending">
+          <ClockIcon size={14} />
+          <span>{t("pending_sync")}: {counts.pending}</span>
+        </span>
+      )}
+      {counts.failed > 0 && (
+        <span className="sync-pill sync-failed">
+          <AlertCircleIcon size={14} />
+          <span>{t("sync_failed")}: {counts.failed}</span>
+        </span>
+      )}
+    </div>
   );
 }

@@ -5,6 +5,9 @@ import type {
 
 export class NetworkError extends Error {
   name = "NetworkError";
+  constructor(message: string, public isTimeout = false) {
+    super(message);
+  }
 }
 
 export class ServerError extends Error {
@@ -20,12 +23,17 @@ const TURN_TIMEOUT_MS = 45_000;
 
 export async function request<T>(url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   let res: Response;
   try {
     res = await fetch(url, { ...init, signal: controller.signal });
   } catch (e) {
-    throw new NetworkError(e instanceof Error ? e.message : "network error");
+    const isTimeout = timedOut || (e instanceof DOMException && e.name === "AbortError");
+    throw new NetworkError(isTimeout ? "request timed out" : e instanceof Error ? e.message : "network error", isTimeout);
   } finally {
     clearTimeout(timer);
   }

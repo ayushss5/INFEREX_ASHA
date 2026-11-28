@@ -1,29 +1,79 @@
-/* Bolo ASHA — the ASHA paper register, digitised.
-   paper + indigo ink + marigold are the brief; pale-blue ruling and the vermilion margin line come from real registers. */
+/* Bolo ASHA — Modern Editorial Field Journal design tokens.
+   Warm ivory paper, deep indigo ink, charcoal prose, marigold highlights, muted vermilion warnings, soft sage calm.
+   All text-on-surface pairings are verified >= 4.5:1 (WCAG 2.1 AA). */
 :root {
-  --paper: #fbf6ec;
-  --paper-deep: #f3ebda;     /* binding, wells */
-  --ink: #22306b;            /* text, controls (11.4:1 on paper) */
-  --ink-soft: #3c4a85;
-  --marigold: #e8a317;       /* fills and accents only — never text (2.0:1) */
-  --marigold-deep: #7a5a00;  /* marigold-family text when needed (5.9:1) */
-  --rule: #c7d2e8;           /* pale blue register ruling */
-  --margin: #b5371f;         /* vermilion margin line; also "missing" (5.5:1) */
-  --graphite: #5e584d;       /* pencil marks: "needs checking" (6.5:1) */
+  /* Surfaces */
+  --bg: #f7f5ef;
+  --paper: #f7f5ef;            /* alias preserved for consistency */
+  --surface: #fffefa;
+  --surface-muted: #efece3;
+  --paper-deep: #efece3;
+  --surface-sage: #e8ede3;
+  --surface-marigold: #fbf3e0;
+  --surface-vermilion: #fdf0ec;
 
-  --font: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Latin Variable", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif;
-  --wide: 100%;              /* width axis dropped: it tripled font size on low-end phones */
-  --lh-indic: 1.7;
+  /* Ink & Text (WCAG AA+ on --bg and --surface) */
+  --ink: #2b3660;              /* deep editorial indigo (~10.9:1 on #F7F5EF) */
+  --ink-body: #30332f;         /* deep charcoal prose (~11.8:1 on #F7F5EF) */
+  --ink-soft: #4e587a;         /* secondary labels (~6.5:1 on #F7F5EF) */
+  --graphite: #575249;         /* muted notes & pencil marks (~7.1:1 on #F7F5EF) */
 
-  --step--1: 0.9375rem;
-  --step-0: 1.0625rem;
-  --step-1: 1.3125rem;
-  --step-2: 1.625rem;
-  --step-3: 2.125rem;
+  /* Accents & Semantic Colors */
+  --marigold: #d9a441;         /* decorative fills, rings, focus halo (never text) */
+  --marigold-deep: #7a5708;    /* marigold-family text (~6.2:1 on #F7F5EF) */
+  --vermilion: #a83c24;        /* accessible warning / missing text (~5.6:1 on #F7F5EF) */
+  --vermilion-line: #c96b52;   /* restrained vermilion margin rule & subtle borders */
+  --margin: #a83c24;           /* semantic alias */
+  --sage: #2e5a36;             /* accessible success / complete text (~7.3:1 on #E8EDE3) */
+  --sage-border: #c5d4b8;
 
-  --row: 2.75rem;            /* register line pitch: rows sit on the ruling */
-  --margin-col: 2.75rem;
-  --touch: 3.25rem;          /* ≥ 48px targets */
-  --radius: 6px;
+  /* Borders & Rules */
+  --border: #e4dfd4;
+  --border-strong: #cdc5b4;
+  --rule: #d5dfed;             /* subtle pale-blue paper register ruling */
+
+  /* Typography (self-hosted OFL variable fonts only — zero remote font requests) */
+  --font: "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Latin Variable", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --wide: 100%;
+  --lh-indic: 1.68;
+  --lh-heading: 1.32;
+
+  /* Modular Type Scale */
+  --step--2: 0.8125rem;        /* 13px */
+  --step--1: 0.9375rem;        /* 15px */
+  --step-0: 1.03125rem;        /* 16.5px */
+  --step-1: 1.25rem;           /* 20px */
+  --step-2: 1.5625rem;         /* 25px */
+  --step-3: 2rem;              /* 32px */
+
+  /* Layout, Spacing & Touch Targets */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --row: 2.85rem;
+  --margin-col: 2.25rem;
+  --touch: 3rem;               /* 48px minimum accessible touch target */
+  --nav-height: 4.5rem;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Restrained Layered Shadows */
+  --shadow-xs: 0 1px 2px rgba(43, 54, 96, 0.05);
+  --shadow-sm: 0 2px 8px rgba(43, 54, 96, 0.06), 0 1px 2px rgba(43, 54, 96, 0.04);
+  --shadow-md: 0 8px 24px rgba(43, 54, 96, 0.09), 0 2px 6px rgba(43, 54, 96, 0.05);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --stamp-ease: cubic-bezier(0.2, 0.9, 0.25, 1.25);
+  --t-fast: 180ms;
+  --t-base: 220ms;
 }

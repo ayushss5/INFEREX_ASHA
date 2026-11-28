@@ -1,16 +1,19 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { AlertCircleIcon, CheckCircleIcon, EditIcon, RefreshIcon, XIcon } from "../components/Icons";
+import { Button, ConfirmDialog, StatusPill } from "../components/ui";
 import { NetworkError, ServerError, prepareSpeech, sendTurn, transcribe } from "../lib/api";
 import { trackElementLevel } from "../lib/audio/level";
 import type { MicProblem, MicStatus } from "../lib/audio/mic";
 import { MicUnavailable, type Recording, startRecording } from "../lib/audio/recorder";
 import { TARGET_RATE, encodeWav, isUsable } from "../lib/audio/wav";
-import { type ConvState, type TurnRequest, initialState, reduce } from "../lib/conversation";
+import { type ConvState, type Phase, type TurnRequest, initialState, reduce } from "../lib/conversation";
 import { clearDraft, saveDraft } from "../lib/lang";
 import type { AppMode } from "../lib/mode";
 import { outbox } from "../lib/outbox";
 import { syncSoon } from "../lib/sync";
-import type { Capabilities, Scenario, ScenarioStep, Visit } from "../lib/types";
+import { ENTRY_FIELDS, type Capabilities, type Scenario, type ScenarioStep, type Visit } from "../lib/types";
 import { playUrl, speech } from "../shared/audio";
+import { uiCopy } from "../shared/copy";
 import { useI18n } from "../shared/i18n";
 import { BoloButton } from "./BoloButton";
 import { ClipPicker } from "./ClipPicker";
@@ -19,19 +22,76 @@ import { Register } from "./Register";
 import type { ServiceChecks } from "./ServiceStatus";
 import { SpeechControl } from "./SpeechControl";
 import { TypeInstead } from "./TypeInstead";
+import { PromptProcessingPlaceholder, TranscribingPanel, UnderstandingSkeleton } from "./VoiceProcessing";
 
 const SOURCE_TAG: Record<string, string> = { scripted: "scripted_tag", typed: "typed_tag", live: "spoken_tag" };
 // problems no retry in this window can fix: the mic button is hidden and typing offered
 const MIC_BLOCKED: MicProblem[] = ["insecure", "unsupported", "policy"];
 
-export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSaved, onFellBack, onSpeechUnavailable, onMicStatus,
-  onServiceCheck }: {
-  caps: Capabilities; scenario: Scenario | null; workerId: string; draft: ConvState | null; mode?: AppMode;
+const STAGES = [
+  { id: "record", copyKey: "stage_record" },
+  { id: "understand", copyKey: "stage_understand" },
+  { id: "clarify", copyKey: "stage_clarify" },
+  { id: "review", copyKey: "stage_review" },
+  { id: "confirm", copyKey: "stage_confirm" },
+] as const;
+
+function currentStageIndex(phase: Phase, hasVisit: boolean, micState: string): number {
+  if (phase === "saved" || phase === "saving") return 4;
+  if (phase === "readback") return 3;
+  if (phase === "asking" || phase === "picker") return 2;
+  if (phase === "processing" || micState === "processing") return hasVisit ? 2 : 1;
+  return 0;
+}
+
+function summarizeReadbackCounts(visit: Visit) {
+  let confirmed = 0;
+  let needsAttention = 0;
+  const check = (status: string) => {
+    if (status === "confirmed") confirmed++;
+    else if (status === "needs_check") needsAttention++;
+  };
+  check(visit.village.status);
+  check(visit.households_visited.status);
+  for (const e of visit.entries) {
+    for (const f of ENTRY_FIELDS) {
+      const fld = e[f];
+      if (!fld) continue;
+      if (fld.status === "confirmed") confirmed++;
+      else if (fld.status === "needs_check") needsAttention++;
+    }
+  }
+  return { confirmed, needsAttention };
+}
+
+export function VisitFlow({
+  caps,
+  scenario,
+  workerId,
+  draft,
+  mode = "live",
+  startSignal = 0,
+  onSaved,
+  onFellBack,
+  onSpeechUnavailable,
+  onMicStatus,
+  onServiceCheck,
+  onPhaseChange,
+  onExitHome,
+}: {
+  caps: Capabilities;
+  scenario: Scenario | null;
+  workerId: string;
+  draft: ConvState | null;
+  mode?: AppMode;
+  startSignal?: number;
   onSaved: (v: Visit) => void;
   onFellBack?: (fellBack: boolean) => void;
-  onSpeechUnavailable?: () => void; // the speech service failed: the app re-checks capabilities until it is back
+  onSpeechUnavailable?: () => void;
   onMicStatus?: (status: MicStatus) => void;
   onServiceCheck?: (service: keyof ServiceChecks, result: "passed" | "failed") => void;
+  onPhaseChange?: (phase: Phase) => void;
+  onExitHome?: () => void;
 }) {
   const { t, pack } = useI18n();
   const demo = mode === "demo";
@@ -44,11 +104,29 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
   const [sttDown, setSttDown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [heard, setHeard] = useState<{ text: string; original: string } | null>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
   const recording = useRef<Recording | null>(null);
   const mounted = useRef(false);
   const openingPlayback = useRef(false);
+  const lastStartSignal = useRef(startSignal);
   const restoredNext = useRef(draft?.next);
+  // Concurrency & staleness guards: prevent duplicate submissions and discard superseded responses
+  const inFlightTurn = useRef(false);
+  const inFlightTranscribe = useRef(false);
+  const turnSeq = useRef(0);
+  const transcribeSeq = useRef(0);
   const [preparedSpeech, setPreparedSpeech] = useState<{ text: string; url: string | null } | null>(null);
+
+  useEffect(() => {
+    if (startSignal > lastStartSignal.current) {
+      lastStartSignal.current = startSignal;
+      if (stateRef.current.phase === "idle" || stateRef.current.phase === "saved") {
+        openingPlayback.current = true;
+        speech.unlock();
+        dispatch({ type: "START" });
+      }
+    }
+  }, [startSignal]);
 
   const asr = caps.services?.asr ?? { ok: caps.stt.live, languages: caps.stt.languages ?? [] };
   const asrForLang = Boolean(asr.ok) && (asr.languages ?? []).includes(pack.code);
@@ -59,6 +137,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
   const speechText = opening ? openingText : restored ? state.next?.text : undefined;
 
   useEffect(() => saveDraft(state), [state]);
+  useEffect(() => onPhaseChange?.(state.phase), [state.phase, onPhaseChange]);
   // after a speech-service failure the mic stays off until fresh capabilities (re-checked by the app) say it is back
   useEffect(() => { if (asrForLang) setSttDown(false); }, [caps]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onFellBack?.(Boolean(state.fellBack)), [state.fellBack]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +170,10 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
   }, [opening, onServiceCheck, pack.code, speechText, ttsForLang]);
 
   async function send(req: TurnRequest) {
-    if (!mounted.current) return;
+    if (!mounted.current || inFlightTurn.current) return;
+    inFlightTurn.current = true;
+    const seq = ++turnSeq.current;
+    transcribeSeq.current++; // any pending ASR result is now superseded
     openingPlayback.current = false;
     speech.stop();
     setNotice(null);
@@ -100,7 +182,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
     dispatch({ type: "UTTERANCE_SENT", request: req });
     try {
       const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting, demo);
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== turnSeq.current) return;
       dispatch({ type: "SERVER_REPLY", reply });
       const inference = reply.inference;
       if (!demo && inference?.engine === "gemma" && inference.inference_completed && inference.schema_validation === "ok") {
@@ -112,11 +194,22 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
       else if (reply.next.audio_url) void speech.play(reply.next.audio_url);
       else if (!demo && ttsForLang && reply.next.text) onServiceCheck?.("tts", "failed");
     } catch (e) {
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== turnSeq.current) return;
       // only an empty utterance is the worker's to repeat; anything else is ours, so offer a retry
-      const kind = e instanceof NetworkError ? "network"
-        : e instanceof ServerError && e.status === 422 && e.message === "empty transcript" ? "input" : "server";
-      dispatch({ type: "FAILED", error: { kind, message: kind === "input" ? t("too_short") : t("network_retry") } });
+      const isEmpty = e instanceof ServerError && e.status === 422 && e.message === "empty transcript";
+      const isTimeout = e instanceof NetworkError && e.isTimeout;
+      const isUnavailable = e instanceof ServerError && e.status === 503;
+      const kind = e instanceof NetworkError ? "network" : isEmpty ? "input" : "server";
+      const message = isEmpty
+        ? t("too_short")
+        : isTimeout
+          ? uiCopy(pack.code, "error_timeout")
+          : isUnavailable
+            ? uiCopy(pack.code, "error_service_unavailable")
+            : t("network_retry");
+      dispatch({ type: "FAILED", error: { kind, message } });
+    } finally {
+      if (seq === turnSeq.current) inFlightTurn.current = false;
     }
   }
 
@@ -149,6 +242,7 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
     .filter((s): s is ScenarioStep => Boolean(s)) : [];
 
   async function pickClip(step: ScenarioStep) {
+    if (inFlightTurn.current) return;
     let stop = () => {};
     await playUrl(step.audio_url, (el) => { stop = trackElementLevel(el, setLevel); });
     stop();
@@ -157,25 +251,31 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
 
   async function finishRecording() {
     const rec = recording.current;
-    if (!rec) return;
+    if (!rec || inFlightTranscribe.current) return;
     recording.current = null;
+    inFlightTranscribe.current = true;
+    const seq = ++transcribeSeq.current;
     setMic("processing");
-    const samples = await rec.stop();
-    if (!mounted.current) return;
-    const usable = isUsable(samples, TARGET_RATE);
-    if (!usable.ok) { setMic("idle"); setNotice(usable.reason === "too_quiet" ? t("recording_silent") : t("too_short")); return; }
     try {
+      const samples = await rec.stop();
+      if (!mounted.current || seq !== transcribeSeq.current) return;
+      const usable = isUsable(samples, TARGET_RATE);
+      if (!usable.ok) {
+        setMic("idle");
+        setNotice(usable.reason === "too_quiet" ? t("recording_silent") : t("too_short"));
+        return;
+      }
       const text = (await transcribe(pack.code, encodeWav(samples))).trim();
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== transcribeSeq.current) return;
       setMic("idle");
       if (!text) { setNotice(t("too_short")); return; }
       onServiceCheck?.("asr", "passed");
       setHeard({ text, original: text });          // shown to her first: she can correct it before it is used
     } catch (e) {
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== transcribeSeq.current) return;
       setMic("idle");
       if (e instanceof NetworkError) {
-        setNotice(t("network_retry"));                                   // no connection to our server
+        setNotice(e.isTimeout ? uiCopy(pack.code, "error_timeout") : t("network_retry"));
       } else if (e instanceof ServerError && e.status === 413) {
         setNotice(t("recording_too_long"));
       } else if (e instanceof ServerError && e.status === 422 && /does not support/.test(e.message)) {
@@ -194,10 +294,14 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
         setNotice(t("stt_unavailable"));
         onSpeechUnavailable?.();
       }
+    } finally {
+      if (seq === transcribeSeq.current) inFlightTranscribe.current = false;
     }
   }
 
   async function startMic() {
+    if (inFlightTurn.current || inFlightTranscribe.current) return;
+    transcribeSeq.current++; // discard any stale previous recording
     openingPlayback.current = false;
     speech.stop();
     setNotice(null);
@@ -224,6 +328,38 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
 
   const toggleMic = () => (recording.current ? finishRecording() : startMic());
 
+  const resetAndInvalidate = () => {
+    turnSeq.current++;
+    transcribeSeq.current++;
+    inFlightTurn.current = false;
+    inFlightTranscribe.current = false;
+    void recording.current?.stop();
+    recording.current = null;
+    setMic("idle");
+    setHeard(null);
+    setNotice(null);
+    speech.clear();
+  };
+
+  const handleExit = () => {
+    if (state.visit && state.phase !== "saved") {
+      setConfirmExit(true);
+      return;
+    }
+    resetAndInvalidate();
+    clearDraft();
+    dispatch({ type: "RESET" });
+    onExitHome?.();
+  };
+
+  const confirmDiscard = () => {
+    setConfirmExit(false);
+    resetAndInvalidate();
+    clearDraft();
+    dispatch({ type: "RESET" });
+    onExitHome?.();
+  };
+
   const prompt =
     mic === "starting" ? t("mic_starting")
     : mic === "listening" ? t("listening")
@@ -237,9 +373,23 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
 
   if (state.phase === "idle") {
     return (
-      <section className="visit-flow is-idle">
-        <BoloButton state="idle" level={level} label={t("start_visit")} testId="start-visit"
-          onPress={() => { openingPlayback.current = true; speech.unlock(); dispatch({ type: "START" }); }} />
+      <section className="visit-flow is-idle hero-record editorial-surface">
+        <div className="hero-record-copy">
+          <h2>{t("start_visit")}</h2>
+          <p>{uiCopy(pack.code, "home_subtitle")}</p>
+        </div>
+        <BoloButton
+          size="hero"
+          state="idle"
+          level={level}
+          label={t("start_visit")}
+          testId="start-visit"
+          onPress={() => {
+            openingPlayback.current = true;
+            speech.unlock();
+            dispatch({ type: "START" });
+          }}
+        />
       </section>
     );
   }
@@ -258,82 +408,255 @@ export function VisitFlow({ caps, scenario, workerId, draft, mode = "live", onSa
       : questionPhase && Boolean(state.next?.text) && !state.next?.audio_url
   );
 
+  const stageIdx = currentStageIndex(state.phase, Boolean(state.visit), mic);
+  const readbackCounts = state.phase === "readback" && state.visit ? summarizeReadbackCounts(state.visit) : null;
+  const processingMode: "transcribing" | "understanding" | "preparing" | "saving" | null =
+    mic === "processing" ? "transcribing"
+      : state.phase === "saving" ? "saving"
+        : state.phase === "processing" ? (state.visit ? "preparing" : "understanding")
+          : null;
+
   return (
     <section className={`visit-flow phase-${state.phase}`} data-phase={state.phase}>
-      <div className="prompt-row">
-        <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
-        <SpeechControl url={speaking} failed={speechFailed} />
+      {/* Active Visit Top Bar */}
+      <div className="vf-topbar">
+        <div className="vf-topbar-title">
+          <span className="vf-live-dot" aria-hidden="true" />
+          <span>{uiCopy(pack.code, "active_visit")}</span>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm vf-exit" onClick={handleExit} data-testid="exit-visit">
+          <XIcon size={16} />
+          <span>{uiCopy(pack.code, "cancel_visit")}</span>
+        </button>
       </div>
-      {state.phase === "saved" && (
-        <div className="saved" data-testid="saved">
-          <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>{t("visit_saved_title")}</div>
-          <button className="another" onClick={() => { speech.clear(); dispatch({ type: "RESET" }); }}>{t("another_visit")}</button>
+
+      {/* Semantic Workflow Stage Indicator */}
+      <ol className="vf-stages" aria-label="Visit progress">
+        {STAGES.map((st, idx) => {
+          const status = idx < stageIdx ? "done" : idx === stageIdx ? "current" : "upcoming";
+          return (
+            <li key={st.id} className={`vf-stage is-${status}`} aria-current={status === "current" ? "step" : undefined}>
+              <span className="vf-stage-dot" aria-hidden="true" />
+              <span className="vf-stage-label">{uiCopy(pack.code, st.copyKey)}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* Main Prompt, Processing Placeholder, or Dedicated Read-Back Verification Surface */}
+      {state.phase === "saved" ? null : processingMode ? (
+        <div className="prompt-card is-busy editorial-surface">
+          <PromptProcessingPlaceholder lang={pack.code} mode={processingMode} />
+        </div>
+      ) : state.phase === "readback" ? (
+        <div className="prompt-card is-readback editorial-surface">
+          <div className="readback-banner">
+            <span className="readback-eyebrow">{uiCopy(pack.code, "readback_heading")}</span>
+            {readbackCounts && (
+              <div className="readback-counts">
+                <StatusPill tone="sage">
+                  <CheckCircleIcon size={13} />
+                  <span>{uiCopy(pack.code, "readback_confirmed")}: {readbackCounts.confirmed}</span>
+                </StatusPill>
+                {readbackCounts.needsAttention > 0 && (
+                  <StatusPill tone="marigold">
+                    <AlertCircleIcon size={13} />
+                    <span>{uiCopy(pack.code, "readback_check")}: {readbackCounts.needsAttention}</span>
+                  </StatusPill>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
+          <p className="readback-note">{uiCopy(pack.code, "readback_note")}</p>
+          <SpeechControl url={speaking} failed={speechFailed} />
+        </div>
+      ) : (
+        <div className={`prompt-card editorial-surface${notice || state.phase === "error" ? " is-alert" : ""}${busy ? " is-busy" : ""}`}>
+          <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
+          <SpeechControl url={speaking} failed={speechFailed} />
         </div>
       )}
 
-      {state.phase === "error" && state.lastRequest && state.error?.kind !== "input" && (
-        <button className="retry" onClick={() => { dispatch({ type: "RETRY" }); void send(state.lastRequest!); }}>{t("retry")}</button>
+      {/* Saved Confirmation State */}
+      {state.phase === "saved" && (
+        <div className="saved editorial-surface" data-testid="saved">
+          <p className="saved-eyebrow" aria-live="polite" data-testid="prompt">{prompt}</p>
+          <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>
+            {t("visit_saved_title")}
+          </div>
+          {state.visit && (
+            <div className="saved-summary">
+              {state.visit.village.value && (
+                <StatusPill tone="sage">{String(state.visit.village.value)}</StatusPill>
+              )}
+              {state.visit.households_visited.value != null && (
+                <StatusPill tone="neutral">
+                  {t("field.households_visited")}: {String(state.visit.households_visited.value)}
+                </StatusPill>
+              )}
+              {state.visit.entries.map((entry) => (
+                <StatusPill key={entry.id} tone="neutral">{t(`entry.${entry.type}`)}</StatusPill>
+              ))}
+            </div>
+          )}
+          <div className="saved-actions">
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              className="another"
+              onClick={() => { speech.clear(); dispatch({ type: "RESET" }); }}
+            >
+              {t("another_visit")}
+            </Button>
+            {onExitHome && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                onClick={() => { speech.clear(); dispatch({ type: "RESET" }); onExitHome(); }}
+              >
+                {uiCopy(pack.code, "back_to_home")}
+              </Button>
+            )}
+          </div>
+        </div>
       )}
 
+      {/* Network / Server Retry */}
+      {state.phase === "error" && state.lastRequest && state.error?.kind !== "input" && (
+        <Button
+          type="button"
+          variant="primary"
+          className="retry"
+          onClick={() => { dispatch({ type: "RETRY" }); void send(state.lastRequest!); }}
+        >
+          <RefreshIcon size={16} />
+          <span>{t("retry")}</span>
+        </Button>
+      )}
+
+      {/* Fallback Picker */}
       {state.phase === "picker" && state.next && (
-        <FallbackPicker next={state.next}
+        <FallbackPicker
+          next={state.next}
           onValue={(v) => send({ kind: "turn", picker_value: v, source: "picker" })}
           onPatientName={(name) => send({ kind: "turn", patient_name: name, source: "picker" })}
           onDontKnow={() => send({ kind: "turn", dont_know: true, source: "picker" })}
-          onYesNo={(label) => send({ kind: "turn", transcript: label, source: "picker" })} />
+          onYesNo={(label) => send({ kind: "turn", transcript: label, source: "picker" })}
+        />
       )}
 
+      {/* Voice / Transcribing Skeleton / Transcript Review / Demo Clips / Typed Reply Area */}
       {!["saved", "saving", "picker"].includes(state.phase) && (
         <div className="reply-area">
-          {heard ? (
-            <form className="heard" data-testid="heard" onSubmit={(e) => {
-              e.preventDefault();
-              const text = heard.text.trim();
-              if (text) void send({ kind, transcript: text, source: text === heard.original ? "live" : "typed" });
-            }}>
-              <p className="heard-title">{t("heard_title")}</p>
-              <textarea lang={pack.code} dir={pack.dir} rows={3} value={heard.text} data-testid="heard-text"
-                onChange={(e) => setHeard({ ...heard, text: e.target.value })} disabled={busy} />
+          {mic === "processing" ? (
+            <TranscribingPanel lang={pack.code} />
+          ) : heard ? (
+            <form
+              className="heard editorial-surface"
+              data-testid="heard"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const text = heard.text.trim();
+                if (text) void send({ kind, transcript: text, source: text === heard.original ? "live" : "typed" });
+              }}
+            >
+              <div className="heard-head">
+                <p className="heard-title">{t("heard_title")}</p>
+                <span className="heard-edit-badge">
+                  <EditIcon size={14} />
+                  <span>{heard.text === heard.original ? t("spoken_tag") : t("typed_tag")}</span>
+                </span>
+              </div>
+              <textarea
+                lang={pack.code}
+                dir={pack.dir}
+                rows={3}
+                value={heard.text}
+                data-testid="heard-text"
+                onChange={(e) => setHeard({ ...heard, text: e.target.value })}
+                disabled={busy}
+              />
               <p className="heard-hint">{t("heard_hint")}</p>
               <div className="heard-actions">
-                <button type="submit" disabled={busy || !heard.text.trim()} data-testid="heard-send">{t("send")}</button>
-                <button type="button" disabled={busy} onClick={() => void startMic()} data-testid="record-again">{t("record_again")}</button>
+                <Button type="submit" variant="primary" disabled={busy || !heard.text.trim()} data-testid="heard-send">
+                  {t("send")}
+                </Button>
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => void startMic()} data-testid="record-again">
+                  {t("record_again")}
+                </Button>
               </div>
             </form>
           ) : (
             <>
               {showMic && (
-                <BoloButton state={busy || mic === "starting" ? "processing" : mic} level={level} testId="mic"
-                  label={mic === "listening" ? t("stop") : t("speak")} onPress={() => void toggleMic()} />
+                <BoloButton
+                  state={busy || mic === "starting" ? "processing" : mic}
+                  level={level}
+                  testId="mic"
+                  label={mic === "listening" ? t("stop") : t("speak")}
+                  onPress={() => void toggleMic()}
+                />
               )}
               {micProblem && (
                 <p className="mic-problem" role="alert" data-testid="mic-problem" data-problem={micProblem}>
-                  {t(`mic_${micProblem}`)}
+                  <AlertCircleIcon size={16} />
+                  <span>{t(`mic_${micProblem}`)}</span>
                 </p>
               )}
-              {inputNote && !notice && <p className="input-note" data-testid="input-note">{inputNote}</p>}
+              {inputNote && !notice && (
+                <p className="input-note" data-testid="input-note">
+                  <span>{inputNote}</span>
+                </p>
+              )}
               {demo && <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />}
             </>
           )}
-          {!heard && <TypeInstead disabled={busy || mic !== "idle"} onSend={(text) => send({ kind, transcript: text, source: "typed" })} />}
+          {!heard && (
+            <TypeInstead
+              compact={showMic}
+              disabled={busy || mic !== "idle"}
+              onSend={(text) => send({ kind, transcript: text, source: "typed" })}
+            />
+          )}
         </div>
       )}
 
-      {state.visit && <Register visit={state.visit} activePath={state.next?.path} />}
+      {/* Structured Digital Register (or Understanding skeleton on initial extraction) */}
+      {state.visit ? (
+        <Register visit={state.visit} activePath={state.next?.path} />
+      ) : processingMode === "understanding" ? (
+        <UnderstandingSkeleton lang={pack.code} registerTitle={t("today_register")} />
+      ) : null}
 
+      {/* Conversation Transcript */}
       {state.lines.length > 0 && (
-        <details className="transcript" open={state.phase !== "saved"}>
-          <summary>{t("transcript_title")}</summary>
+        <details className="transcript editorial-surface" open={state.phase !== "saved"}>
+          <summary>{t("transcript_title")} ({state.lines.length})</summary>
           <ol>
             {state.lines.map((line, i) => (
               <li key={i} className={`line line-${line.who}`}>
                 <span>{line.text}</span>
-                {line.source && <span className="line-source">{t(SOURCE_TAG[line.source] ?? line.source, line.source)}</span>}
+                {line.source && (
+                  <span className="line-source">{t(SOURCE_TAG[line.source] ?? line.source, line.source)}</span>
+                )}
               </li>
             ))}
           </ol>
         </details>
       )}
+
+      <ConfirmDialog
+        open={confirmExit}
+        title={uiCopy(pack.code, "cancel_title")}
+        message={uiCopy(pack.code, "cancel_body")}
+        confirmLabel={uiCopy(pack.code, "cancel_confirm")}
+        cancelLabel={uiCopy(pack.code, "cancel_keep")}
+        onConfirm={confirmDiscard}
+        onCancel={() => setConfirmExit(false)}
+      />
     </section>
   );
 }

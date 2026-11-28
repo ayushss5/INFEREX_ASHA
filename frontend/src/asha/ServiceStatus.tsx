@@ -66,36 +66,47 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
     : { ...r, level: "partial", note: "Could not check while the server is unreachable" });
 }
 
-/** Which services work right now, from real checks. Technical, so in English; problems the worker must act on are
- * also shown to her in her own language where they happen. */
-export function ServiceStatus({ caps, mic, lang, checks, reachable }: {
-  caps: Capabilities; mic: MicStatus | null; lang: string; checks?: ServiceChecks; reachable?: boolean;
+/** Compact, honest service health indicator that expands into full technical diagnostics on request. */
+export function ServiceStatus({ caps, mic, lang, checks, reachable, defaultOpen = false }: {
+  caps: Capabilities; mic: MicStatus | null; lang: string; checks?: ServiceChecks; reachable?: boolean; defaultOpen?: boolean;
 }) {
   const rows = serviceRows(caps, mic, lang, checks, reachable);
   if (!rows.length) return null;
+  const apiDown = rows.some((r) => r.key === "api" && r.level === "down");
   const problems = rows.filter((r) => r.level === "down" || r.level === "partial").length;
-  const summary = problems ? `${problems} service checks need attention`
-    : rows.some((r) => r.level === "ready") ? "Services ready to test" : "Service checks passed";
+  const tone: Level = apiDown ? "down" : problems ? "partial" : rows.some((r) => r.level === "ready") ? "ready" : "ok";
+  const summary = apiDown
+    ? "Server unreachable (offline)"
+    : problems
+      ? `${problems} service ${problems === 1 ? "check needs" : "checks need"} attention`
+      : rows.some((r) => r.level === "ready")
+        ? "Services ready"
+        : "All service checks passed";
+
   return (
-    <details className="services" lang="en" data-testid="services">
-      <summary>
+    <details className={`services services-${tone}`} lang="en" data-testid="services" open={defaultOpen || undefined}>
+      <summary className="services-summary">
+        <span className={`svc-dot svc-dot-${tone}`} aria-hidden="true" />
         <span className="services-title">{summary}</span>
-        <span className="svc-chips">
+        <span className="services-expand-hint">Details</span>
+      </summary>
+      <div className="services-body">
+        <div className="svc-chips" aria-label="Service status summary">
           {rows.map((r) => (
             <span key={r.key} className={`svc svc-${r.level}`} data-service={r.key} data-level={r.level} title={r.note}>
               <span aria-hidden="true">{ICON[r.level]}</span> {r.short}
             </span>
           ))}
-        </span>
-      </summary>
-      <dl>
-        {rows.map((r) => (
-          <div key={r.key} className={`svc-row svc-${r.level}`}>
-            <dt>{r.label}</dt>
-            <dd><span className="sr-only">{LEVEL_LABEL[r.level]}. </span>{r.note}</dd>
-          </div>
-        ))}
-      </dl>
+        </div>
+        <dl>
+          {rows.map((r) => (
+            <div key={r.key} className={`svc-row svc-${r.level}`}>
+              <dt>{r.label}</dt>
+              <dd><span className="sr-only">{LEVEL_LABEL[r.level]}. </span>{r.note}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </details>
   );
 }

@@ -1,3 +1,4 @@
+import { VolumeIcon } from "../components/Icons";
 import type { ScenarioStep } from "../lib/types";
 import { useI18n } from "../shared/i18n";
 
@@ -7,12 +8,24 @@ export function ClipPicker({ clips, disabled, onPick }: { clips: ScenarioStep[];
   return (
     <div className="clip-picker" role="group" aria-label={t("choose_clip")}>
       <p className="clip-hint">{t("choose_clip")}</p>
-      {clips.map((clip) => (
-        <button key={clip.id} className="clip" disabled={disabled} onClick={() => onPick(clip)} data-clip={clip.id}>
-          <span className="clip-text">{clip.transcript}</span>
-          <span className="clip-tag">{t("scripted_tag")}{clip.audio_url && <span aria-hidden="true"> · ▶</span>}</span>
-        </button>
-      ))}
+      <div className="clip-list">
+        {clips.map((clip) => (
+          <button
+            key={clip.id}
+            type="button"
+            className="clip"
+            disabled={disabled}
+            onClick={() => onPick(clip)}
+            data-clip={clip.id}
+          >
+            <span className="clip-text">{clip.transcript}</span>
+            <span className="clip-tag">
+              <span>{t("scripted_tag")}</span>
+              {clip.audio_url && <VolumeIcon size={13} />}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -19,38 +19,62 @@ const OPTIONAL: Partial<Record<Entry["type"], EntryFieldName[]>> = {
 };
 const YES_NO = new Set<string>(["breastfeeding", "immunization_up_to_date"]);
 
-export function Register({ visit, activePath }: { visit: Visit; activePath?: string | null }) {
+export function Register({ visit, activePath, title }: {
+  visit: Visit;
+  activePath?: string | null;
+  title?: string;
+}) {
   const { t, pack } = useI18n();
   const corrected = new Set(visit.history.filter((h) => h.source === "corrected").map((h) => h.path));
-  const value = (name: string, v: string | number | null) => {
+  const formatValue = (name: string, v: string | number | null) => {
     if (name === "relation" && v) return t(`rel.${v}`, String(v));
     if (name === "referred_to" && v === "No referral") return pack.prompts["referral.none"];
     if (name === "delivery_place" && v) return t(`choice.delivery_place.${v}`, String(v));
     if (YES_NO.has(name) && (v === "yes" || v === "no")) return t(v);
   };
+
   return (
-    <section className="register" aria-label={t("today_register")}>
+    <section className="register editorial-surface" aria-label={title ?? t("today_register")}>
       <header className="register-head">
-        <h2>{t("today_register")}</h2>
+        <h2>{title ?? t("today_register")}</h2>
         {visit.is_synthetic && <span className="demo-tag">{t("demo_data")}</span>}
       </header>
-      <div className="register-block">
-        {(["village", "households_visited"] as const).map((name) => (
-          <FieldRow key={name} name={name} field={visit[name]} corrected={corrected.has(name)} active={activePath === name} />
+      <div className="register-paper">
+        <div className="register-block">
+          {(["village", "households_visited"] as const).map((name) => (
+            <FieldRow
+              key={name}
+              name={name}
+              field={visit[name]}
+              corrected={corrected.has(name)}
+              active={activePath === name}
+            />
+          ))}
+        </div>
+        {visit.entries.map((entry, i) => (
+          <div className="register-block register-entry" key={entry.id} data-entry-type={entry.type}>
+            <h3>
+              <span className="entry-no">{i + 1}</span>
+              <span>{t(`entry.${entry.type}`)}</span>
+            </h3>
+            {SHOWN[entry.type]
+              .filter((name) => !OPTIONAL[entry.type]?.includes(name) || entry[name].value !== null)
+              .map((name) => {
+                const path = `entries/${entry.id}/${name}`;
+                return (
+                  <FieldRow
+                    key={name}
+                    name={name}
+                    field={entry[name]}
+                    display={formatValue(name, entry[name].value)}
+                    corrected={corrected.has(path)}
+                    active={activePath === path}
+                  />
+                );
+              })}
+          </div>
         ))}
       </div>
-      {visit.entries.map((entry, i) => (
-        <div className="register-block register-entry" key={entry.id} data-entry-type={entry.type}>
-          <h3><span className="entry-no">{i + 1}</span> {t(`entry.${entry.type}`)}</h3>
-          {SHOWN[entry.type].filter((name) => !OPTIONAL[entry.type]?.includes(name) || entry[name].value !== null).map((name) => {
-            const path = `entries/${entry.id}/${name}`;
-            return (
-              <FieldRow key={name} name={name} field={entry[name]} display={value(name, entry[name].value)}
-                corrected={corrected.has(path)} active={activePath === path} />
-            );
-          })}
-        </div>
-      ))}
     </section>
   );
 }

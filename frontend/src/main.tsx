@@ -9,6 +9,19 @@ import "./styles/register.css";
 import "./styles/supervisor.css";
 import App from "./App";
 
+// When an existing PWA service worker updates in the background, reload once so
+// returning users immediately receive the latest compiled JS/CSS without manual hard-refresh.
+if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadedForUpdate) return;
+    reloadedForUpdate = true;
+    window.location.reload();
+  });
+  void navigator.serviceWorker.getRegistration?.().then((reg) => reg?.update()).catch(() => {});
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

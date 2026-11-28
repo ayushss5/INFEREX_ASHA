@@ -1,23 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
-import { ServerError, getCapabilities, getIncentives, getLanguage, getScenario, getWorkerById } from "../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MobileBottomNav, TopNavbar, type AshaTab } from "../components/AppNav";
+import { AlertCircleIcon, ClockIcon } from "../components/Icons";
+import { StartupErrorScreen, StartupScreen } from "../components/StartupScreen";
+import { ServerError, getCapabilities, getIncentives, getLanguage, getScenario, getWorkerById, listVisits } from "../lib/api";
 import { type MicStatus, probeMic } from "../lib/audio/mic";
+import type { Phase } from "../lib/conversation";
 import { loadDraft, setDraftMode } from "../lib/lang";
 import { type AppMode, initialMode } from "../lib/mode";
-import { requestPersistentStorage } from "../lib/outbox";
+import { outbox, requestPersistentStorage } from "../lib/outbox";
 import { startBackgroundSync } from "../lib/sync";
-import type { Capabilities, IncentiveSummary, LanguagePackInfo, Scenario, Worker } from "../lib/types";
+import type { Capabilities, IncentiveSummary, LanguagePackInfo, Scenario, VisitListItem, Worker } from "../lib/types";
 import { DEMO_WORKER_FOR_LANG } from "../lib/worker";
+import { uiCopy } from "../shared/copy";
 import { I18nContext, makeI18n } from "../shared/i18n";
 import { ModeBadge } from "../shared/ModeBadge";
 import { SyncBadge } from "../shared/SyncBadge";
 import { IncentiveLedger } from "./IncentiveLedger";
 import { LanguageSelect } from "./LanguageSelect";
 import { MyVisits } from "./MyVisits";
+import { ProfileView } from "./ProfileView";
 import { ServiceStatus, type ServiceChecks } from "./ServiceStatus";
 import { VisitFlow } from "./VisitFlow";
 import { WorkerSetup } from "./WorkerSetup";
 
 const STATUS_POLL_MS = 30_000;
+const STARTUP_MIN_MS = 850;
+
+function isSameLocalDay(iso: string | null): boolean {
+  if (!iso) return false;
+  const d = new Date(iso);
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
 
 export function AshaApp() {
   const [mode, setMode] = useState<AppMode>(() => initialMode());
@@ -26,6 +40,11 @@ export function AshaApp() {
   const [pack, setPack] = useState<LanguagePackInfo | null>(null);
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [summary, setSummary] = useState<IncentiveSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [visits, setVisits] = useState<VisitListItem[] | null>(null);
+  const [visitsLoading, setVisitsLoading] = useState(false);
+  const [visitsError, setVisitsError] = useState(false);
+  const [outboxPending, setOutboxPending] = useState(0);
   const [worker, setWorker] = useState<Worker | null>(null);
   const [mic, setMic] = useState<MicStatus | null>(null);
   const [updated, setUpdated] = useState(false);
@@ -34,8 +53,26 @@ export function AshaApp() {
   const [checks, setChecks] = useState<ServiceChecks>({});
   const [fellBack, setFellBack] = useState(false);
   const [sttDown, setSttDown] = useState(false);
+  const [tab, setTab] = useState<AshaTab>("home");
+  const [visitPhase, setVisitPhase] = useState<Phase>("idle");
+  const [autoStartKey, setAutoStartKey] = useState(0);
+  const [statusExpanded, setStatusExpanded] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
+  const [minStartupDone, setMinStartupDone] = useState(false);
+  const loadedScopeRef = useRef<string | null>(null);
+  const i18n = useMemo(() => (pack ? makeI18n(pack) : null), [pack]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinStartupDone(true), STARTUP_MIN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const demo = mode === "demo";
-  setDraftMode(mode);
+
+  useEffect(() => {
+    setDraftMode(mode);
+  }, [mode]);
+
   const recordServiceCheck = useCallback((service: keyof ServiceChecks, result: "passed" | "failed") => {
     setChecks((previous) => previous[service] === result ? previous : { ...previous, [service]: result });
   }, []);
@@ -49,6 +86,18 @@ export function AshaApp() {
     startBackgroundSync();
     return () => { current = false; };
   }, []);
+
+  useEffect(() => {
+    const refreshOutbox = () => {
+      outbox.list()
+        .then((items) => setOutboxPending(items.filter((i) => i.state === "PENDING_SYNC" || i.state === "SYNC_FAILED").length))
+        .catch(() => {});
+    };
+    refreshOutbox();
+    window.addEventListener("bolo-outbox", refreshOutbox);
+    return () => window.removeEventListener("bolo-outbox", refreshOutbox);
+  }, []);
+
   useEffect(() => {
     let stopped = false;
     const check = () => getCapabilities(true)
@@ -70,15 +119,16 @@ export function AshaApp() {
       window.removeEventListener("online", check);
       window.removeEventListener("offline", offline);
     };
-  }, [lang, sttDown]);
+  }, [lang, sttDown, bootAttempt]);
+
   // a registered worker the server no longer knows (e.g. a fresh database) registers again
   useEffect(() => {
     if (demo || !worker) return;
-    // her own registration only: the full worker list is the supervisor's (password-protected in production)
     getWorkerById(worker.id).catch((e) => { if (e instanceof ServerError && e.status === 404) setWorker(null); });
   }, [demo, worker]);
 
-  const workerId = demo ? DEMO_WORKER_FOR_LANG[lang ?? ""] ?? "demo-asha-1" : worker?.id ?? null;
+  const workerId = !lang ? null : demo ? DEMO_WORKER_FOR_LANG[lang] ?? "demo-asha-1" : worker?.id ?? null;
+
   useEffect(() => {
     if (!lang) return;
     let current = true;
@@ -87,55 +137,284 @@ export function AshaApp() {
     else setScenario(null);
     return () => { current = false; };
   }, [lang, demo]);
+
   useEffect(() => {
-    if (!workerId) { setSummary(null); return; }
-    getIncentives(workerId).then(setSummary).catch(() => setSummary(null));
-  }, [workerId, refresh]);
+    if (!workerId) {
+      loadedScopeRef.current = null;
+      setSummary(null);
+      setVisits(null);
+      return;
+    }
+    const scope = `${demo ? "demo" : "live"}:${workerId}`;
+    if (loadedScopeRef.current !== scope) {
+      loadedScopeRef.current = scope;
+      setSummary(null);
+      setVisits(null);
+    }
+    let current = true;
+    setSummaryLoading(true);
+    getIncentives(workerId)
+      .then((s) => { if (current) setSummary(s); })
+      .catch(() => { if (current) setSummary(null); })
+      .finally(() => { if (current) setSummaryLoading(false); });
+
+    setVisitsLoading(true);
+    setVisitsError(false);
+    listVisits({ worker_id: workerId, include_synthetic: demo ? undefined : "false" })
+      .then((v) => { if (current) setVisits(v.slice(0, 50)); })
+      .catch(() => { if (current) { setVisits(null); setVisitsError(true); } })
+      .finally(() => { if (current) setVisitsLoading(false); });
+    return () => { current = false; };
+  }, [workerId, demo, refresh]);
+
   useEffect(() => {
     if (!pack) return;
     document.documentElement.lang = pack.code;
     document.documentElement.dir = pack.dir;
   }, [pack]);
 
-  const choose = (m: AppMode) => { setMode(m); setFellBack(false); setChecks({}); setSttDown(false); };
+  const choose = (m: AppMode) => {
+    setMode(m);
+    setDraftMode(m);
+    setFellBack(false);
+    setChecks({});
+    setSttDown(false);
+    setTab("home");
+    setVisitPhase("idle");
+  };
 
-  if (!caps && apiReachable === false) return <main className="boot-error" lang="en"><p>Cannot reach the Bolo ASHA server. Check your connection and reload.</p></main>;
-  if (!caps) return <main className="booting" aria-busy="true" />;
-  if (!lang) return <LanguageSelect languages={caps.languages} mode={mode} onChoose={(code, m) => { choose(m); setLang(code); }} />;
-  if (!pack) return <main className="booting" aria-busy="true" />;
+  const handleNav = (nextTab: AshaTab) => {
+    if (nextTab === "record") {
+      setTab("home");
+      setAutoStartKey((k) => k + 1);
+      return;
+    }
+    setTab(nextTab);
+  };
 
-  const i18n = makeI18n(pack);
+  if (!caps && apiReachable === false) {
+    return (
+      <StartupErrorScreen
+        onRetry={() => {
+          setApiReachable(null);
+          setBootAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
+
+  if (!caps || !minStartupDone) {
+    return <StartupScreen message="Preparing your workspace..." lang="en" />;
+  }
+
+  if (!lang) {
+    return (
+      <LanguageSelect
+        languages={caps.languages}
+        mode={mode}
+        onChoose={(code, m) => {
+          choose(m);
+          setLang(code);
+        }}
+      />
+    );
+  }
+
+  if (!pack || !i18n) {
+    return <StartupScreen message={uiCopy(lang, "startup_preparing")} lang={lang} />;
+  }
+
   const draft = loadDraft();
-  const header = (
-    <header className="app-head">
-      <h1 className="app-name">{i18n.t("app_name")}</h1>
-      <span className="worker" data-testid="worker-name">{demo ? i18n.t("worker_name") : worker?.display_name ?? ""}</span>
-      <button className="change-lang" onClick={() => { setLang(null); setPack(null); }}>{i18n.t("change_language")}</button>
-    </header>
-  );
+  const isVisitActive = Boolean(workerId) && visitPhase !== "idle";
+  const isFocusedVisit = isVisitActive && visitPhase !== "saved";
+
+  const workerName = demo ? i18n.t("worker_name") : worker?.display_name ?? "";
+  const totalVisits = visits?.length ?? 0;
+  const todayVisits = visits?.filter((v) => isSameLocalDay(v.visit.confirmed_at)).length ?? 0;
+  const completeVisits = visits?.filter((v) => v.is_complete).length ?? 0;
+  const attentionVisits = visits?.filter((v) => !v.is_complete).length ?? 0;
+  const pendingCount = attentionVisits + outboxPending;
+  const todayLabel = new Date().toLocaleDateString(pack.code === "en" ? "en-IN" : `${pack.code}-IN`, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
   return (
     <I18nContext.Provider value={i18n}>
-      <div className={`asha-app${demo ? " is-demo" : ""}`} lang={pack.code} dir={pack.dir}>
-        {header}
-        <ModeBadge caps={caps} fellBack={fellBack} demo={demo} onLeaveDemo={() => choose("live")} />
-        <ServiceStatus caps={caps} mic={mic} lang={pack.code} checks={checks} reachable={apiReachable === true} />
-        <SyncBadge />
-        <main>
+      <div className={`asha-app${demo ? " is-demo" : ""}${isFocusedVisit ? " is-focused" : ""}`} lang={pack.code} dir={pack.dir}>
+        <TopNavbar
+          appName={i18n.t("app_name")}
+          lang={pack.code}
+          changeLangLabel={i18n.t("change_language")}
+          active={isVisitActive ? "record" : tab}
+          showLinks={Boolean(workerId) && !isFocusedVisit}
+          hasAlert={pendingCount > 0 || apiReachable === false}
+          onSelect={handleNav}
+          onChangeLanguage={() => { setLang(null); setPack(null); setTab("home"); setVisitPhase("idle"); }}
+          onToggleNotifications={() => {
+            if (tab === "profile") setTab("home");
+            else setStatusExpanded((open) => !open);
+          }}
+        />
+
+        <div className="status-strip">
+          <ModeBadge caps={caps} fellBack={fellBack} demo={demo} onLeaveDemo={() => choose("live")} />
+          {!isFocusedVisit && tab !== "profile" && (
+            <ServiceStatus
+              key={statusExpanded ? "open" : "closed"}
+              caps={caps}
+              mic={mic}
+              lang={pack.code}
+              checks={checks}
+              reachable={apiReachable === true}
+              defaultOpen={statusExpanded}
+            />
+          )}
+          <SyncBadge />
+        </div>
+
+        <main className="app-main">
           {!workerId ? (
-            <WorkerSetup onDone={setWorker} />
-          ) : (
-            <>
-              <VisitFlow key={`${mode}:${pack.code}:${workerId}`} caps={caps} scenario={scenario} workerId={workerId} mode={mode}
-                draft={draft && draft.lang === pack.code ? draft : null} onFellBack={setFellBack}
+            <WorkerSetup
+              onDone={(w) => { setWorker(w); setTab("home"); }}
+              onBack={() => { setLang(null); setPack(null); }}
+            />
+          ) : tab === "home" || isVisitActive ? (
+            <div className={isVisitActive ? "active-visit-stack" : "home-stack"}>
+              {/* Welcoming Dashboard Header (Home idle state only) */}
+              {!isVisitActive && (
+                <section className="dashboard-welcome" aria-label="Worker overview">
+                  <div className="dashboard-welcome-main">
+                    <p className="dashboard-date">{todayLabel}</p>
+                    <h2 className="dashboard-greeting">
+                      {uiCopy(pack.code, "home_greeting")}
+                      {workerName ? (
+                        <>
+                          {", "}
+                          <span data-testid="worker-name">{workerName}</span>
+                        </>
+                      ) : null}
+                    </h2>
+                    {worker?.village && <p className="dashboard-village">{worker.village}</p>}
+                  </div>
+                </section>
+              )}
+
+              {/* Primary Start New Visit Action & Active Visit Flow */}
+              <VisitFlow
+                key={`${mode}:${pack.code}:${workerId}`}
+                caps={caps}
+                scenario={scenario}
+                workerId={workerId}
+                mode={mode}
+                startSignal={autoStartKey}
+                draft={draft && draft.lang === pack.code ? draft : null}
+                onFellBack={setFellBack}
                 onSpeechUnavailable={() => setSttDown(true)}
                 onMicStatus={setMic}
                 onServiceCheck={recordServiceCheck}
-                onSaved={() => { setRefresh((n) => n + 1); setUpdated(true); }} />
-              <MyVisits workerId={workerId} demo={demo} refresh={refresh} />
-              <IncentiveLedger summary={summary} highlight={updated} />
-            </>
+                onPhaseChange={setVisitPhase}
+                onExitHome={() => { setTab("home"); setVisitPhase("idle"); }}
+                onSaved={() => { setRefresh((n) => n + 1); setUpdated(true); }}
+              />
+
+              {visitPhase === "saved" && (
+                <IncentiveLedger summary={summary} highlight={updated} loading={summaryLoading} variant="summary" />
+              )}
+
+              {!isVisitActive && (
+                <>
+                  {/* Clean Real-Data Visit Overview */}
+                  <section className="home-metrics" aria-label="Visit overview">
+                    <div className="home-metric editorial-surface">
+                      <span className="home-metric-label">{uiCopy(pack.code, "home_today")}</span>
+                      <span className="home-metric-value">{visits === null ? "—" : todayVisits}</span>
+                    </div>
+                    <div className="home-metric editorial-surface">
+                      <span className="home-metric-label">{uiCopy(pack.code, "home_complete")}</span>
+                      <span className="home-metric-value is-sage">{visits === null ? "—" : completeVisits}</span>
+                    </div>
+                    <div className="home-metric editorial-surface">
+                      <span className="home-metric-label">{uiCopy(pack.code, "home_attention")}</span>
+                      <span className="home-metric-value is-vermilion">{visits === null ? "—" : pendingCount}</span>
+                    </div>
+                  </section>
+
+                  {/* Real Reminders / Notices (only when real pending items exist) */}
+                  {(attentionVisits > 0 || outboxPending > 0) && (
+                    <section className="dashboard-reminders editorial-surface" aria-labelledby="reminders-heading">
+                      <h3 id="reminders-heading">{uiCopy(pack.code, "home_reminders")}</h3>
+                      <ul className="reminder-list">
+                        {attentionVisits > 0 && (
+                          <li className="reminder-item">
+                            <span className="reminder-text">
+                              <AlertCircleIcon size={16} className="reminder-icon is-vermilion" />
+                              <span>{uiCopy(pack.code, "reminder_attention_prefix")} <strong>{attentionVisits}</strong></span>
+                            </span>
+                            <button type="button" className="btn btn-subtle btn-sm" onClick={() => setTab("visits")}>
+                              {uiCopy(pack.code, "reminder_review")}
+                            </button>
+                          </li>
+                        )}
+                        {outboxPending > 0 && (
+                          <li className="reminder-item">
+                            <span className="reminder-text">
+                              <ClockIcon size={16} className="reminder-icon is-marigold" />
+                              <span>{uiCopy(pack.code, "reminder_sync_prefix")} <strong>{outboxPending}</strong></span>
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+                    </section>
+                  )}
+
+                  {/* Compact Illustrative Incentive Summary */}
+                  <IncentiveLedger summary={summary} highlight={updated} loading={summaryLoading} variant="summary" />
+
+                  {/* Recent Visits */}
+                  <MyVisits
+                    items={visits}
+                    loading={visitsLoading}
+                    error={visitsError}
+                    onRetry={() => setRefresh((n) => n + 1)}
+                    compact
+                    onViewAll={() => setTab("visits")}
+                  />
+                </>
+              )}
+            </div>
+          ) : tab === "visits" ? (
+            <MyVisits
+              items={visits}
+              loading={visitsLoading}
+              error={visitsError}
+              onRetry={() => setRefresh((n) => n + 1)}
+            />
+          ) : tab === "incentives" ? (
+            <IncentiveLedger summary={summary} highlight={updated} loading={summaryLoading} variant="full" />
+          ) : (
+            <ProfileView
+              worker={worker}
+              demo={demo}
+              caps={caps}
+              mic={mic}
+              checks={checks}
+              reachable={apiReachable === true}
+              onChangeLanguage={() => { setLang(null); setPack(null); setTab("home"); setVisitPhase("idle"); }}
+              onToggleMode={() => choose("live")}
+            />
           )}
         </main>
+
+        {workerId && !isFocusedVisit && (
+          <MobileBottomNav
+            active={isVisitActive ? "record" : tab}
+            lang={pack.code}
+            onSelect={handleNav}
+            visitCount={totalVisits}
+          />
+        )}
       </div>
     </I18nContext.Provider>
   );

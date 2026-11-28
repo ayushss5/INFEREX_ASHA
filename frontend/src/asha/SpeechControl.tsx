@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StopIcon, VolumeIcon } from "../components/Icons";
 import { type SpeechState, speech } from "../shared/audio";
 import { useI18n } from "../shared/i18n";
 
@@ -13,12 +14,14 @@ export function SpeechControl({ url, failed }: { url: string | null | undefined;
   return (
     <div className="speech-control" data-testid="speech" data-state={state}>
       {active ? (
-        <button type="button" className="speech-stop" onClick={() => speech.stop()} data-testid="speech-stop">
-          <span aria-hidden="true">■</span> {t("speak_stop")}
+        <button type="button" className="btn btn-secondary btn-sm speech-stop" onClick={() => speech.stop()} data-testid="speech-stop">
+          <StopIcon size={14} />
+          <span>{t("speak_stop")}</span>
         </button>
       ) : (
-        <button type="button" className="speech-replay" onClick={() => void speech.play(url)} data-testid="speech-replay">
-          <span aria-hidden="true">▶</span> {t("speak_again")}
+        <button type="button" className="btn btn-subtle btn-sm speech-replay" onClick={() => void speech.play(url)} data-testid="speech-replay">
+          <VolumeIcon size={16} />
+          <span>{t("speak_again")}</span>
         </button>
       )}
       {state === "loading" && <span className="speech-note" aria-live="polite">{t("speech_preparing")}</span>}
