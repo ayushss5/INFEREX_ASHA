@@ -1,0 +1,126 @@
+[
+ {
+  "lang": "en",
+  "phrase": "Yes, it is correct.",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "en",
+  "phrase": "Everything is correct.",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "en",
+  "phrase": "Yes, please save it.",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "en",
+  "phrase": "There is a mistake.",
+  "model_intent": "correct",
+  "model_ops": [
+   {
+    "op": "set",
+    "path": "entries/abbf1c473a60429b9690bccf6e22103a/symptoms",
+    "value": "fever",
+    "evidence": "There is a mistake."
+   }
+  ],
+  "settled": "correct",
+  "final_intent": "correct",
+  "next": "ask"
+ },
+ {
+  "lang": "hi",
+  "phrase": "हाँ, सब सही है।",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "hi",
+  "phrase": "बिल्कुल सही है।",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "hi",
+  "phrase": "इसमें गलती है।",
+  "model_intent": "correct",
+  "model_ops": [
+   {
+    "op": "set",
+    "path": "entries/cca9f5c721014f84bae577b8c4b8d57b/symptoms",
+    "value": "गलती है",
+    "evidence": "गलती है"
+   }
+  ],
+  "settled": "correct",
+  "final_intent": "correct",
+  "next": "readback"
+ },
+ {
+  "lang": "bn",
+  "phrase": "হ্যাঁ সব ঠিক আছে",
+  "model_intent": "confirm",
+  "model_ops": [],
+  "settled": "unclear",
+  "final_intent": "unclear",
+  "next": "repeat"
+ },
+ {
+  "lang": "bn",
+  "phrase": "হ্যাঁ, কিন্তু নামটা ভুল।",
+  "model_intent": "correct",
+  "model_ops": [
+   {
+    "op": "set",
+    "path": "entries/b237645b8daa4e33ba58d7c8eeb9a7a3/patient_name",
+    "value": "নামটা ভুল",
+    "evidence": "নামটা ভুল"
+   }
+  ],
+  "settled": "correct",
+  "final_intent": "correct",
+  "next": "readback"
+ },
+ {
+  "lang": "bn",
+  "phrase": "এখানে ভুল আছে।",
+  "model_intent": "correct",
+  "model_ops": [
+   {
+    "op": "set",
+    "path": "entries/b237645b8daa4e33ba58d7c8eeb9a7a3/symptoms",
+    "value": "ভুল আছে",
+    "evidence": "ভুল আছে"
+   },
+   {
+    "op": "set",
+    "path": "entries/b237645b8daa4e33ba58d7c8eeb9a7a3/duration_days",
+    "value": "ভুল আছে",
+    "evidence": "ভুল আছে"
+   }
+  ],
+  "settled": "correct",
+  "final_intent": "correct",
+  "next": "ask"
+ }
+]

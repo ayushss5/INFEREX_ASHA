@@ -1,4 +1,4 @@
-# Starts Bolo ASHA in scripted demo mode. No API keys, .env file or model downloads needed.
+# Starts Bolo ASHA with typed input and rule-based extraction. Scripted samples are opt-in.
 services:
   app:
     build: .
@@ -10,10 +10,9 @@ services:
       - path: .env
         required: false
     environment:
-      # Gemma 4 runs in Ollama natively on the host (never in this image). If it is not there, a 2 s probe fails
-      # and the app stays in labelled demo mode, so judges need nothing installed.
+      # Opt in to host Ollama explicitly. The default never probes a host model.
       # The older OLLAMA_URL / OLLAMA_MODEL names are still honoured.
-      GEMMA_ENABLED: ${GEMMA_ENABLED:-true}
+      GEMMA_ENABLED: ${GEMMA_ENABLED:-false}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-${OLLAMA_URL:-http://host.docker.internal:11434}}
       GEMMA_MODEL: ${GEMMA_MODEL:-${OLLAMA_MODEL:-gemma4:latest}}
       # Visits and the confirmation signing key are kept on the bolo-data volume (/data), so both survive restarts,

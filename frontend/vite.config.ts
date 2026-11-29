@@ -22,7 +22,8 @@ export default defineConfig({
               /^\/api\/(capabilities|languages\/|demo\/|incentives|workers|visits$)/.test(url.pathname),
             handler: "NetworkFirst", options: { cacheName: "bolo-data", networkTimeoutSeconds: 4 } },
           { urlPattern: ({ url, request }) => !request.headers.has("range") &&
-              (url.pathname.startsWith("/demo-audio/") || url.pathname.startsWith("/api/speak/")),
+              (url.pathname.startsWith("/demo-audio/") ||
+                (url.pathname.startsWith("/api/speak/") && url.searchParams.get("demo") === "1")),
             handler: "CacheFirst", options: { cacheName: "bolo-audio", expiration: { maxEntries: 200 } } },
         ],
       },

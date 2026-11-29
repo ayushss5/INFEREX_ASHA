@@ -1,0 +1,26 @@
+E       AssertionError: {'kind': 'readback', 'path': None, 'text': 'आपने रामपुर में 1 घर देखे। क्या सब सही है?', 'audio_url': None, ...}
+E       assert False
+E        +  where False = asks('person_name')
+E        +    where asks = <tests.live.test_conversation_live.Talk object at 0x1095b6d20>.asks
+E           AssertionError: {'extraction': 'ollama:gemma4:latest', 'fell_back': False}
+E           assert ('ollama:gemma4:latest' == 'deterministic-identity'
+E             
+E             - deterministic-identity
+E             + ollama:gemma4:latest)
+________ test_c_d_e_duration_is_asked_once_and_read_from_a_short_answer ________
+E       AssertionError: {'kind': 'ask', 'path': 'entries/dde786f11f9443c2872f5f4290efcefd/symptoms', 'text': 'What problem does Rahul have?', 'audio_url': None, ...}
+E       assert (False)
+E        +  where False = asks('duration_days')
+E        +    where asks = <tests.live.test_conversation_live.Talk object at 0x1096a6c90>.asks
+E           AssertionError: {'extraction': 'ollama:gemma4:latest', 'fell_back': False}
+E           assert ('ollama:gemma4:latest' == 'deterministic-identity'
+E             
+E             - deterministic-identity
+E             + ollama:gemma4:latest)
+E           AttributeError: 'NoneType' object has no attribute 'split'
+FAILED tests/live/test_conversation_live.py::test_a_a_name_answer_is_the_patient[hi-\u0930\u093e\u0939\u0941\u0932\u0964]
+FAILED tests/live/test_conversation_live.py::test_b_an_explicit_relation_is_kept[hi-\u092e\u0947\u0930\u0940 \u092e\u093e\u0901 \u0938\u0940\u0924\u093e\u0964-\u0938\u0940\u0924\u093e-mother]
+FAILED tests/live/test_conversation_live.py::test_c_d_e_duration_is_asked_once_and_read_from_a_short_answer
+FAILED tests/live/test_conversation_live.py::test_i_a_name_correction_renames_the_same_patient[hi-\u0930\u093e\u0939\u0941\u0932\u0964-\u092e\u093e\u092b\u093c \u0915\u0940\u091c\u093f\u090f, \u0928\u093e\u092e \u0930\u094b\u0939\u093f\u0924 \u0939\u0948\u0964-\u0930\u094b\u0939\u093f\u0924]
+FAILED tests/live/test_conversation_live.py::test_the_whole_visit_is_saved_once_as_read_back[hi-\u0930\u093e\u0939\u0941\u0932\u0964-\u0924\u0940\u0928 \u0926\u093f\u0928 \u0938\u0947\u0964-\u0939\u093e\u0901-\u092a\u0940 \u090f\u091a \u0938\u0940-\u0924\u0940\u0938 \u0938\u093e\u0932\u0964]
+5 failed, 42 passed in 630.22s (0:10:30)

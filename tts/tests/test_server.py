@@ -97,3 +97,34 @@ def test_an_api_key_protects_synthesis_but_not_health(monkeypatch):
         assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}).status_code == 401
         assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}, headers={"Authorization": "Bearer wrong"}).status_code == 401
         assert c.post("/synthesize", json={"text": "नमस्ते", "lang": "hi"}, headers={"Authorization": "Bearer k-tts"}).status_code == 200
+
+
+def _pcm(wav: bytes) -> np.ndarray:
+    with wave.open(io.BytesIO(wav)) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+
+
+def test_hindi_is_brought_to_the_level_of_the_other_voices():
+    # 29 Nov: the Hindi voice came out about 6.5 dB louder than the Bengali one (active level -18.9 against -25.4 dBFS,
+    # peaks near -3 dBFS); the same fake audio is now 6 dB quieter in Hindi and unchanged in Bengali and English
+    with client() as c:
+        hi = _pcm(c.post("/synthesize", json={"text": "क्या सब सही है?", "lang": "hi"}).content)
+        bn = _pcm(c.post("/synthesize", json={"text": "সব ঠিক আছে?", "lang": "bn"}).content)
+        en = _pcm(c.post("/synthesize", json={"text": "Is everything correct?", "lang": "en"}).content)
+    assert int(np.max(bn)) == int(np.max(en)) == round(0.1 * 32767)
+    assert abs(int(np.max(hi)) - round(0.1 * 10 ** (-6 / 20) * 32767)) <= 1
+
+
+def test_a_voice_can_be_chosen_for_one_language(monkeypatch):
+    from tts.server import _settings
+    monkeypatch.setenv("TTS_VOICES", "hi=male")
+    assert _settings()["voices"] == {"hi": "male"}
+    monkeypatch.delenv("TTS_VOICES")
+    assert _settings()["voices"] == {} and _settings()["voice"] == "female"     # by default one female voice for all
+    for bad in ("hi=baritone", "ta=male", "hi"):
+        monkeypatch.setenv("TTS_VOICES", bad)
+        try:
+            _settings()
+        except ValueError:
+            continue
+        raise AssertionError(f"TTS_VOICES={bad!r} was accepted")

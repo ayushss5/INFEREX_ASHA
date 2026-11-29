@@ -1,0 +1,713 @@
+{
+  "synthetic": true,
+  "load_ms": 2156.46,
+  "first_inference_ms": 5864.95,
+  "peak_process_mib": 2006,
+  "profiles": {
+    "current": {
+      "summary": {
+        "transcripts": 8,
+        "cases": 8,
+        "wer": 0.0857,
+        "cer": 0.053,
+        "critical": {
+          "entity": [
+            16,
+            20
+          ],
+          "place": [
+            0,
+            1
+          ],
+          "number": [
+            3,
+            3
+          ],
+          "name": [
+            1,
+            1
+          ],
+          "age": [
+            1,
+            1
+          ],
+          "negation": [
+            3,
+            4
+          ],
+          "term": [
+            3,
+            4
+          ],
+          "date": [
+            1,
+            1
+          ]
+        },
+        "median_rtf": 1.5551,
+        "p50_ms": 6138.3,
+        "p95_ms": null,
+        "p99_ms": null
+      },
+      "cases": [
+        {
+          "id": "households",
+          "group": "en",
+          "reference": "Today I visited twelve households in Rampur.",
+          "text": "Today, I visited 12 households in Rampa.",
+          "ms": 5885.81,
+          "rtf": 1.646,
+          "word_errors": 1,
+          "word_count": 7,
+          "character_errors": 2,
+          "character_count": 33,
+          "critical": {
+            "entity": [
+              false,
+              true
+            ],
+            "place": [
+              false
+            ],
+            "number": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "patient",
+          "group": "en",
+          "reference": "The patient is Anjali. She is seven years old.",
+          "text": "The patient is Anjali. She is 7 years old.",
+          "ms": 6019.82,
+          "rtf": 1.3473,
+          "word_errors": 0,
+          "word_count": 9,
+          "character_errors": 0,
+          "character_count": 32,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "name": [
+              true
+            ],
+            "age": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "no-fever",
+          "group": "en",
+          "reference": "No fever.",
+          "text": "NO FAVOR",
+          "ms": 6072.42,
+          "rtf": 4.8427,
+          "word_errors": 2,
+          "word_count": 2,
+          "character_errors": 2,
+          "character_count": 7,
+          "critical": {
+            "entity": [
+              false
+            ],
+            "negation": [
+              false
+            ]
+          }
+        },
+        {
+          "id": "mixed-negation",
+          "group": "en",
+          "reference": "He has a cough, but no fever and no vomiting.",
+          "text": "He has a cough, but no fever and no vomiting",
+          "ms": 6204.17,
+          "rtf": 1.9153,
+          "word_errors": 0,
+          "word_count": 10,
+          "character_errors": 0,
+          "character_count": 34,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "count-correction",
+          "group": "en",
+          "reference": "I visited fifteen houses. Sorry, I meant thirteen.",
+          "text": "I visited 15 houses. Sorry, I mean 13.",
+          "ms": 6235.12,
+          "rtf": 1.4641,
+          "word_errors": 1,
+          "word_count": 8,
+          "character_errors": 1,
+          "character_count": 29,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "number": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "referral-chc",
+          "group": "en",
+          "reference": "The baby was not feeding, so we took her to the CHC.",
+          "text": "The baby was not feeding, so we took her to the CHC",
+          "ms": 5926.69,
+          "rtf": 1.4299,
+          "word_errors": 0,
+          "word_count": 12,
+          "character_errors": 0,
+          "character_count": 39,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true
+            ],
+            "term": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "vaccine-anm",
+          "group": "en",
+          "reference": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "text": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "ms": 6978.29,
+          "rtf": 1.0931,
+          "word_errors": 0,
+          "word_count": 14,
+          "character_errors": 0,
+          "character_count": 59,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "term": [
+              true,
+              true
+            ],
+            "date": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "ors",
+          "group": "en",
+          "reference": "I gave ORS to the child with diarrhoea.",
+          "text": "I gave Ogaris to the child with dergue",
+          "ms": 7373.49,
+          "rtf": 2.2442,
+          "word_errors": 2,
+          "word_count": 8,
+          "character_errors": 9,
+          "character_count": 31,
+          "critical": {
+            "entity": [
+              false,
+              true,
+              false
+            ],
+            "term": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    "beam3": {
+      "summary": {
+        "transcripts": 8,
+        "cases": 8,
+        "wer": 0.0857,
+        "cer": 0.053,
+        "critical": {
+          "entity": [
+            16,
+            20
+          ],
+          "place": [
+            0,
+            1
+          ],
+          "number": [
+            3,
+            3
+          ],
+          "name": [
+            1,
+            1
+          ],
+          "age": [
+            1,
+            1
+          ],
+          "negation": [
+            3,
+            4
+          ],
+          "term": [
+            3,
+            4
+          ],
+          "date": [
+            1,
+            1
+          ]
+        },
+        "median_rtf": 1.569,
+        "p50_ms": 5981.97,
+        "p95_ms": null,
+        "p99_ms": null
+      },
+      "cases": [
+        {
+          "id": "households",
+          "group": "en",
+          "reference": "Today I visited twelve households in Rampur.",
+          "text": "Today, I visited 12 households in Rampa.",
+          "ms": 5717.49,
+          "rtf": 1.5989,
+          "word_errors": 1,
+          "word_count": 7,
+          "character_errors": 2,
+          "character_count": 33,
+          "critical": {
+            "entity": [
+              false,
+              true
+            ],
+            "place": [
+              false
+            ],
+            "number": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "patient",
+          "group": "en",
+          "reference": "The patient is Anjali. She is seven years old.",
+          "text": "The patient is Anjali. She is 7 years old.",
+          "ms": 5958.76,
+          "rtf": 1.3337,
+          "word_errors": 0,
+          "word_count": 9,
+          "character_errors": 0,
+          "character_count": 32,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "name": [
+              true
+            ],
+            "age": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "no-fever",
+          "group": "en",
+          "reference": "No fever.",
+          "text": "NO FAVOR",
+          "ms": 5982.54,
+          "rtf": 4.771,
+          "word_errors": 2,
+          "word_count": 2,
+          "character_errors": 2,
+          "character_count": 7,
+          "critical": {
+            "entity": [
+              false
+            ],
+            "negation": [
+              false
+            ]
+          }
+        },
+        {
+          "id": "mixed-negation",
+          "group": "en",
+          "reference": "He has a cough, but no fever and no vomiting.",
+          "text": "He has a cough, but no fever and no vomiting",
+          "ms": 5981.4,
+          "rtf": 1.8466,
+          "word_errors": 0,
+          "word_count": 10,
+          "character_errors": 0,
+          "character_count": 34,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "count-correction",
+          "group": "en",
+          "reference": "I visited fifteen houses. Sorry, I meant thirteen.",
+          "text": "I visited 15 houses. Sorry, I mean 13.",
+          "ms": 5982.66,
+          "rtf": 1.4048,
+          "word_errors": 1,
+          "word_count": 8,
+          "character_errors": 1,
+          "character_count": 29,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "number": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "referral-chc",
+          "group": "en",
+          "reference": "The baby was not feeding, so we took her to the CHC.",
+          "text": "The baby was not feeding, so we took her to the CHC",
+          "ms": 6379.71,
+          "rtf": 1.5392,
+          "word_errors": 0,
+          "word_count": 12,
+          "character_errors": 0,
+          "character_count": 39,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true
+            ],
+            "term": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "vaccine-anm",
+          "group": "en",
+          "reference": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "text": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "ms": 6144.88,
+          "rtf": 0.9626,
+          "word_errors": 0,
+          "word_count": 14,
+          "character_errors": 0,
+          "character_count": 59,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "term": [
+              true,
+              true
+            ],
+            "date": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "ors",
+          "group": "en",
+          "reference": "I gave ORS to the child with diarrhoea.",
+          "text": "I gave Ogaris to the child with dergue",
+          "ms": 5800.74,
+          "rtf": 1.7655,
+          "word_errors": 2,
+          "word_count": 8,
+          "character_errors": 9,
+          "character_count": 31,
+          "critical": {
+            "entity": [
+              false,
+              true,
+              false
+            ],
+            "term": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    "fever_hint": {
+      "summary": {
+        "transcripts": 8,
+        "cases": 8,
+        "wer": 0.0857,
+        "cer": 0.053,
+        "critical": {
+          "entity": [
+            17,
+            20
+          ],
+          "place": [
+            1,
+            1
+          ],
+          "number": [
+            3,
+            3
+          ],
+          "name": [
+            1,
+            1
+          ],
+          "age": [
+            1,
+            1
+          ],
+          "negation": [
+            3,
+            4
+          ],
+          "term": [
+            3,
+            4
+          ],
+          "date": [
+            1,
+            1
+          ]
+        },
+        "median_rtf": 1.5676,
+        "p50_ms": 5968.41,
+        "p95_ms": null,
+        "p99_ms": null
+      },
+      "cases": [
+        {
+          "id": "households",
+          "group": "en",
+          "reference": "Today I visited twelve households in Rampur.",
+          "text": "Today, I visited 12 households in Rampur",
+          "ms": 5858.11,
+          "rtf": 1.6382,
+          "word_errors": 0,
+          "word_count": 7,
+          "character_errors": 0,
+          "character_count": 33,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "place": [
+              true
+            ],
+            "number": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "patient",
+          "group": "en",
+          "reference": "The patient is Anjali. She is seven years old.",
+          "text": "The patient is Anjali. She is 7 years old.",
+          "ms": 6275.86,
+          "rtf": 1.4046,
+          "word_errors": 0,
+          "word_count": 9,
+          "character_errors": 0,
+          "character_count": 32,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "name": [
+              true
+            ],
+            "age": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "no-fever",
+          "group": "en",
+          "reference": "No fever.",
+          "text": "NO FAVOR",
+          "ms": 6073.39,
+          "rtf": 4.8435,
+          "word_errors": 2,
+          "word_count": 2,
+          "character_errors": 2,
+          "character_count": 7,
+          "critical": {
+            "entity": [
+              false
+            ],
+            "negation": [
+              false
+            ]
+          }
+        },
+        {
+          "id": "mixed-negation",
+          "group": "en",
+          "reference": "He has a cough, but no fever and no vomiting.",
+          "text": "He has a cough, but no fever and no vomiting.",
+          "ms": 5883.3,
+          "rtf": 1.8163,
+          "word_errors": 0,
+          "word_count": 10,
+          "character_errors": 0,
+          "character_count": 34,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "count-correction",
+          "group": "en",
+          "reference": "I visited fifteen houses. Sorry, I meant thirteen.",
+          "text": "I visited 15 houses. Sorry, I mean 13.",
+          "ms": 5841.79,
+          "rtf": 1.3717,
+          "word_errors": 1,
+          "word_count": 8,
+          "character_errors": 1,
+          "character_count": 29,
+          "critical": {
+            "entity": [
+              true,
+              true
+            ],
+            "number": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "id": "referral-chc",
+          "group": "en",
+          "reference": "The baby was not feeding, so we took her to the CHC.",
+          "text": "The baby was not feeding, so we took her to the CHC",
+          "ms": 6205.1,
+          "rtf": 1.4971,
+          "word_errors": 0,
+          "word_count": 12,
+          "character_errors": 0,
+          "character_count": 39,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true
+            ],
+            "negation": [
+              true
+            ],
+            "term": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "vaccine-anm",
+          "group": "en",
+          "reference": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "text": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+          "ms": 5978.72,
+          "rtf": 0.9366,
+          "word_errors": 0,
+          "word_count": 14,
+          "character_errors": 0,
+          "character_count": 59,
+          "critical": {
+            "entity": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "term": [
+              true,
+              true
+            ],
+            "date": [
+              true
+            ]
+          }
+        },
+        {
+          "id": "ors",
+          "group": "en",
+          "reference": "I gave ORS to the child with diarrhoea.",
+          "text": "I gave Ogaris to the child with their way.",
+          "ms": 5958.1,
+          "rtf": 1.8134,
+          "word_errors": 3,
+          "word_count": 8,
+          "character_errors": 11,
+          "character_count": 31,
+          "critical": {
+            "entity": [
+              false,
+              true,
+              false
+            ],
+            "term": [
+              false
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -129,11 +129,20 @@ def test_restored_question_can_prepare_its_audio_on_a_new_server(make_client):
     c = make_client(FakeTTS())
     assert c.get(question["audio_url"]).status_code == 404
     prepared = c.post("/api/speech/prepare", json={"lang": "hi", "text": question["text"]})
-    assert prepared.json()["audio_url"] == question["audio_url"]
-    audio = c.get(question["audio_url"], headers={"Range": "bytes=0-1"})
+    assert prepared.json()["audio_url"] != question["audio_url"]
+    audio = c.get(prepared.json()["audio_url"], headers={"Range": "bytes=0-1"})
     assert audio.status_code == 206
     assert audio.headers["content-range"] == f"bytes 0-1/{len(WAV)}"
+    assert audio.headers["cache-control"] == "no-store"
     assert audio.content == WAV[:2]
+
+
+def test_live_questions_from_separate_visits_do_not_share_an_audio_url(make_client):
+    c = make_client(FakeTTS())
+    first = start(c)["next"]
+    second = start(c)["next"]
+    assert first["text"] == second["text"] and first["audio_url"] != second["audio_url"]
+    assert c.get(first["audio_url"]).content == c.get(second["audio_url"]).content == WAV
 
 
 def test_the_read_back_is_spoken_too(make_client):

@@ -1,0 +1,150 @@
+candidate: 378 files, no .env
+compose config resolves without .env
+ Image bolovoice6729-app Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 614B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 732B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-slim
+#3 ...
+
+#4 [auth] library/node:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#5 [auth] library/python:pull token for registry-1.docker.io
+#5 DONE 0.0s
+
+#6 [internal] load metadata for docker.io/library/python:3.12-slim
+#6 DONE 1.8s
+
+#3 [internal] load metadata for docker.io/library/node:22-slim
+#3 DONE 1.8s
+
+#7 [internal] load .dockerignore
+#7 transferring context: 454B done
+#7 DONE 0.0s
+
+#8 [web 1/7] FROM docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#8 resolve docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb done
+#8 DONE 0.0s
+
+#9 [stage-1 1/9] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#9 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 done
+#9 DONE 0.0s
+
+#10 [internal] load build context
+#10 transferring context: 1.05MB 0.0s done
+#10 DONE 0.0s
+
+#11 [stage-1 3/9] COPY backend/requirements.txt ./requirements.txt
+#11 CACHED
+
+#12 [stage-1 2/9] WORKDIR /app
+#12 CACHED
+
+#13 [stage-1 4/9] RUN pip install --no-cache-dir -r requirements.txt
+#13 CACHED
+
+#14 [web 3/7] COPY frontend/package.json frontend/package-lock.json ./
+#14 CACHED
+
+#15 [web 2/7] WORKDIR /src/frontend
+#15 CACHED
+
+#16 [web 4/7] RUN npm ci
+#16 CACHED
+
+#17 [stage-1 5/9] COPY backend/app ./app
+#17 DONE 0.0s
+
+#18 [web 5/7] COPY frontend/ ./
+#18 DONE 0.0s
+
+#19 [stage-1 6/9] COPY languages ./languages
+#19 DONE 0.0s
+
+#20 [web 6/7] COPY languages/ /src/languages/
+#20 DONE 0.0s
+
+#21 [stage-1 7/9] COPY demo ./demo
+#21 DONE 0.0s
+
+#22 [web 7/7] RUN npm run build
+#22 0.171 
+#22 0.171 > bolo-asha-frontend@0.1.0 build
+#22 0.171 > tsc -p . && vite build
+#22 0.171 
+#22 0.422 vite v8.4.0 building client environment for production...
+#22 0.426 transforming...
+#22 0.476 ✓ 73 modules transformed.
+#22 0.492 rendering chunks...
+#22 0.515 computing gzip size...
+#22 0.518 dist/registerSW.js                                                   0.13 kB
+#22 0.518 dist/manifest.webmanifest                                            0.22 kB
+#22 0.518 dist/index.html                                                      0.68 kB │ gzip:   0.40 kB
+#22 0.518 dist/assets/anek-latin-vietnamese-wght-normal-DzXCloSq.woff2        11.62 kB
+#22 0.518 dist/assets/anek-latin-latin-ext-wght-normal-CzxqaSOW.woff2         36.49 kB
+#22 0.518 dist/assets/anek-bangla-latin-wght-normal-SsiSBGyZ.woff2            42.81 kB
+#22 0.518 dist/assets/anek-latin-latin-wght-normal-DZcssQ26.woff2             44.79 kB
+#22 0.518 dist/assets/anek-devanagari-latin-wght-normal-DCLURZaE.woff2        45.50 kB
+#22 0.518 dist/assets/anek-bangla-bengali-wght-normal-fF1wxCIt.woff2         155.67 kB
+#22 0.518 dist/assets/anek-devanagari-devanagari-wght-normal-B8fb2BTn.woff2  257.65 kB
+#22 0.518 dist/assets/index-BjbfKxPr.css                                      67.91 kB │ gzip:  18.17 kB
+#22 0.518 dist/assets/index-CHgrTNij.js                                      369.37 kB │ gzip: 113.27 kB
+#22 0.518 
+#22 0.519 ✓ built in 97ms
+#22 1.415 
+#22 1.415 PWA v2.0.0
+#22 1.415 mode      generateSW
+#22 1.415 precache  13 entries (962.15 KiB)
+#22 1.415 files generated
+#22 1.415   dist/sw.js
+#22 1.415   dist/workbox-5cb67add.js
+#22 DONE 1.5s
+
+#23 [stage-1 8/9] COPY --from=web /src/frontend/dist ./static
+#23 DONE 0.0s
+
+#24 [stage-1 9/9] RUN mkdir -p /data
+#24 DONE 0.1s
+
+#25 exporting to image
+#25 exporting layers 0.0s done
+#25 exporting manifest sha256:e6b81eb5583df6768a3c1d80267d2e9b8a837cab9543b2f478f1ae7258b46af1 done
+#25 exporting config sha256:95d87c19d407b128c0bc30c0ffc10e0e2586ac99914b1a696172ab7ec84f914c done
+#25 exporting attestation manifest sha256:443ced121da0657662e69697e89233453d267c7a7868451e0b55d4b004f999ce done
+#25 exporting manifest list sha256:d1045c7282c8c5ac6236084770997c32fa5d2a5f7bd672e756350f09ab3d5eaa done
+#25 naming to docker.io/library/bolovoice6729-app:latest done
+#25 unpacking to docker.io/library/bolovoice6729-app:latest 0.0s done
+#25 DONE 0.1s
+
+#26 resolving provenance for metadata file
+#26 DONE 0.0s
+ Image bolovoice6729-app Built 
+ Network bolovoice6729_default Creating 
+ Volume bolovoice6729_bolo-data Creating 
+ Volume bolovoice6729_bolo-data Created 
+ Network bolovoice6729_default Created 
+ Container bolovoice6729-app-1 Creating 
+ Container bolovoice6729-app-1 Created 
+ Container bolovoice6729-app-1 Starting 
+ Container bolovoice6729-app-1 Started 
+ Container bolovoice6729-app-1 Waiting 
+ Container bolovoice6729-app-1 Healthy 
+container: bolovoice6729-app-1 Up 15 seconds (healthy)
+the app's page is served at /
+health: {'ok': True, 'database': 'ok'} | extraction: {'provider': 'rules', 'live': False} | stt: False | tts: False
+[en] read-back: You visited 5 houses in Rampur. You reported fever for 2 months for Ramesh ji's son and a referral to PHC. Age 30 years. Is everything correct?
+     'Yes, everything is correct.' -> confirm -> saved once; duration '2 months'
+[hi] read-back: आपने रामपुर में 5 घर देखे। आपने बताया कि रमेश जी के बेटे को डेढ़ महीने से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+     'हाँ, सब सही है।' -> confirm -> saved once; duration '1.5 months'
+[bn] read-back: আপনি রামপুর-এ 5টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রমেশে-এর ছেলের 5 মাস ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে। বয়স 30 বছর। সব ঠিক আছে?
+     'হ্যাঁ সব ঠিক আছে' -> confirm -> saved once; duration '5 months'
+[en] 'There is a mistake.' -> ask what to change, record unchanged; stale read-back yes -> read back again
+export: duration column ['2 months', '1.5 months', '5 months'] | duration_days ['', '', '']
+SMOKE OK
+restart count: 0

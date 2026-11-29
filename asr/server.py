@@ -22,7 +22,7 @@ import traceback
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -131,7 +131,7 @@ def create_app(loader=default_loader, *, english_loader=None, background: bool =
         return status
 
     @app.post("/transcribe")
-    async def transcribe(audio: UploadFile = File(...), lang: str = Form(...), decoder: str | None = Form(None),
+    async def transcribe(response: Response, audio: UploadFile = File(...), lang: str = Form(...), decoder: str | None = Form(None),
                          authorization: str | None = Header(None)) -> dict:
         _require_key(authorization, "ASR_API_KEY")
         try:
@@ -149,18 +149,25 @@ def create_app(loader=default_loader, *, english_loader=None, background: bool =
             engine = model_state.engine
             if engine is None:
                 raise HTTPException(status_code=503, detail=model_state.detail or LOADING)
+            preflight = time.perf_counter()
             try:
                 samples, seconds = prepare(await audio.read(MAX_BYTES + 1))
             except AudioError as exc:
                 raise HTTPException(status_code=exc.status, detail=str(exc))
-            started = time.monotonic()
+            prepared = time.perf_counter()
             async with lock:  # one utterance at a time through the model
+                started = time.perf_counter()
                 try:
                     text = await run_in_threadpool(engine.transcribe, samples, model_lang, decoder)
                 except Exception as exc:
                     log.error("transcription failed (%s)", type(exc).__name__)
                     raise HTTPException(status_code=500, detail=f"transcription failed ({type(exc).__name__})")
-            log.info("transcribed %.1f s of %s audio (%s) in %.2f s", seconds, lang, decoder, time.monotonic() - started)
+            elapsed = time.perf_counter() - started
+            response.headers["Server-Timing"] = (
+                f"prep;dur={(prepared - preflight) * 1000:.2f}, queue;dur={(started - prepared) * 1000:.2f}, "
+                f"asr;dur={elapsed * 1000:.2f}"
+            )
+            log.info("transcribed %.1f s of %s audio (%s) in %.2f s", seconds, lang, decoder, elapsed)
             return {"text": text, "lang": lang, "seconds": round(seconds, 3)}
         finally:
             await audio.close()  # processed in memory; nothing is kept

@@ -1,0 +1,23 @@
+PASS  hi 'नहीं, घर नौ थे'                   expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'घर नौ थे'                         expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'नहीं, नौ घर थे'                   expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'आठ नहीं, नौ घर थे'                expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'मैंने नौ घर देखे'                 expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'घर आठ नहीं नौ थे'                 expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  hi 'हाँ, लेकिन उम्र आठ साल है'        expect accept -> by deterministic-correction intent=correct  age_years=(8, 'confirmed') next=readback
+PASS  hi 'नहीं, तीन दिन से'                 expect accept -> by deterministic-correction intent=correct  duration_days=(3, 'confirmed') next=readback
+PASS  hi 'घर नौ नहीं थे'                    expect refuse -> by ollama:gemma4:latest     intent=correct  households_visited=(9, 'needs_check') next=ask
+PASS  hi 'आठ या नौ घर'                      expect refuse -> by ollama:gemma4:latest     intent=correct  households_visited=(9, 'needs_check') next=ask
+PASS  en 'No, I visited nine houses.'       expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  en 'Nine houses, not eight.'          expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  en 'Not eight houses, nine.'          expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  en 'Yes, but she is eight years old.' expect accept -> by deterministic-correction intent=correct  age_years=(8, 'confirmed') next=readback
+PASS  en 'Not nine houses.'                 expect refuse -> by ollama:gemma4:latest     intent=correct  households_visited=(8, 'needs_check') next=ask
+PASS  en 'Eight or nine houses.'            expect refuse -> by ollama:gemma4:latest     intent=correct  households_visited=(9, 'needs_check') next=ask
+PASS  bn 'না, বাড়ি নয়টা ছিল'              expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  bn 'নয়টা বাড়ি'                      expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  bn 'না, নয়টা বাড়ি গিয়েছিলাম'       expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+PASS  bn 'হ্যাঁ, কিন্তু বয়স আট বছর'        expect accept -> by deterministic-correction intent=correct  age_years=(8, 'confirmed') next=readback
+PASS  bn 'আটটা না নয়টা বাড়ি'              expect accept -> by deterministic-correction intent=correct  households_visited=(9, 'confirmed') next=readback
+
+21 of 21 passed

@@ -100,6 +100,18 @@ def readback(body):
     return {"kind": "confirm", "readback": body["next"]["readback_token"]}
 
 
+TWO_DAYS = {"en": "Two days.", "hi": "दो दिन से।", "bn": "দুই দিন ধরে।"}
+
+
+def answer_duration(client, body):
+    """These reports give no duration, so it is asked after who is ill; a short answer is read without the model."""
+    assert body["next"]["kind"] == "ask" and body["next"]["path"].endswith("/duration_days"), body["next"]
+    answered = ok(turn(client, body, TWO_DAYS[body["visit"]["language"]], {"kind": "answer", "path": body["next"]["path"]}))
+    assert answered["provider"]["extraction"] == "deterministic-duration" and answered["inference"] is None
+    assert (patient(answered)["duration_days"]["value"], patient(answered)["duration_days"]["status"]) == (2, "confirmed")
+    return answered
+
+
 def test_recorded_report_does_not_reask_identity_or_age(client):
     body = start(client, RECORDED, extraction(
         "Priyanchu Saha", symptoms="severe Dengu", referred_to=None, house_phrase="one house",
@@ -110,7 +122,7 @@ def test_recorded_report_does_not_reask_identity_or_age(client):
     assert entry["relation"]["value"] == "self" and entry["relation"]["status"] == "confirmed"
     assert entry["age_years"]["value"] == 20 and entry["age_years"]["status"] == "confirmed"
     assert entry["symptoms"]["value"].casefold() == "severe dengu"
-    assert body["next"]["kind"] == "ask" and body["next"]["path"].endswith("/referred_to")
+    assert body["next"]["kind"] == "ask" and body["next"]["path"].endswith("/duration_days")
 
 
 def test_single_named_person_with_explicit_pronoun_is_the_patient(client):
@@ -118,7 +130,7 @@ def test_single_named_person_with_explicit_pronoun_is_the_patient(client):
     body = start(client, transcript, extraction("Rahul Das", age=25, referred_to=None))
     assert patient(body)["relation"]["value"] == "self"
     assert patient(body)["age_years"]["value"] == 25
-    assert body["next"]["path"].endswith("/referred_to")
+    assert body["next"]["path"].endswith("/duration_days")
 
 
 def test_same_named_encounter_does_not_add_an_empty_home_visit(client):
@@ -134,15 +146,71 @@ def test_same_named_encounter_does_not_add_an_empty_home_visit(client):
     assert "still need checking" not in answer["next"]["text"]
 
 
+@pytest.mark.parametrize("lang,reply", [("en", "Seven years old."), ("hi", "सात साल।"), ("bn", "সাত বছর।")])
+def test_short_age_answer_uses_the_open_field_without_model_inference(client, lang, reply):
+    reports = {
+        "en": ("I visited 1 house in Newtown. Rahul Das's mother has a fever and I referred her to the PHC.", "mother", "fever"),
+        "hi": ("Newtown में मैंने 1 house देखा। Rahul Das की माँ को बुखार है और उसे PHC भेजा।", "माँ", "बुखार"),
+        "bn": ("Newtown এ আমি 1 house গিয়েছি। Rahul Das এর মা অসুস্থ, জ্বর আছে, PHC পাঠিয়েছি।", "মা", "জ্বর"),
+    }
+    report, mother, symptom = reports[lang]
+    body = start(client, report, extraction("Rahul Das", relation=("mother", mother), symptoms=symptom, age=None), lang=lang)
+    body = answer_duration(client, body)
+    assert body["next"]["path"].endswith("/age_years")
+    result = ok(turn(client, body, reply, {"kind": "answer", "path": body["next"]["path"]}))
+    assert result["provider"]["extraction"] == "deterministic-age"
+    assert result["inference"] is None
+    assert patient(result)["age_years"]["value"] == 7 and patient(result)["age_years"]["status"] == "confirmed"
+
+
+@pytest.mark.parametrize("reply", ["Seven months.", "She is 7 months old.", "-7 years."])
+def test_age_in_wrong_units_or_negative_is_not_confirmed_from_a_clipped_quote(client, reply):
+    report = "I visited 1 house in Newtown. Rahul Das's mother has a fever and I referred her to the PHC."
+    initial = answer_duration(client, start(client, report, extraction("Rahul Das", relation=("mother", "mother"), age=None)))
+    path = initial["next"]["path"]
+    assert path.endswith("/age_years")
+    mock_ollama(client, {}, reply={"intent": "answer", "ops": [
+        {"op": "set", "path": path, "value": 7, "evidence": "Seven" if reply.startswith("Seven") else "7"},
+    ]})
+    result = ok(turn(client, initial, reply, {"kind": "answer", "path": path}))
+    assert patient(result)["age_years"]["status"] != "confirmed"
+    assert result["next"]["path"] == path
+
+
+@pytest.mark.parametrize("utterance,evidence,expected_age", [
+    ("Actually, she is nine years old.", "nine years old", 7),
+    ("Aman Sen's daughter is nine years old.", "nine years old", 9),
+    ("Aman Sen's daughter is older.", "60 years old", 7),
+])
+def test_multi_patient_corrections_need_current_evidence_and_a_target(client, utterance, evidence, expected_age):
+    report = ("I visited two houses in Newtown. Rahul Das's mother is 60 years old. She has a fever and I referred her to the PHC. "
+              "Aman Sen's daughter is 7 years old. She has a cough and I referred her to the CHC.")
+    draft = extraction("Rahul Das", relation=("mother", "mother"), age=60)
+    draft["households_visited"] = field(2, "two houses")
+    draft["entries"].append(extraction("Aman Sen", relation=("daughter", "daughter"), age=7,
+                                        symptoms="cough", referred_to="CHC")["entries"][0])
+    initial = start(client, report, draft)
+    path = f"entries/{initial['visit']['entries'][1]['id']}/age_years"
+    mock_ollama(client, {}, reply={"intent": "correct", "ops": [
+        {"op": "set", "path": path, "value": 60 if evidence.startswith("60") else 9, "evidence": evidence},
+    ]})
+    amended = ok(turn(client, initial, utterance, readback(initial)))
+    assert [entry["age_years"]["value"] for entry in amended["visit"]["entries"]] == [60, expected_age]
+    assert amended["visit"]["confirmed_at"] is None
+
+
 def test_explicit_no_referral_is_recorded_without_referral_incentive(client):
     body = start(client, RECORDED, extraction(
         "Priyanchu Saha", symptoms="severe Dengu", referred_to=None, house_phrase="one house",
     ))
     assert patient(body)["referred_to"]["status"] == "missing"
+    body = answer_duration(client, body)
+    assert body["next"]["path"].endswith("/referred")
     answer = ok(turn(client, body, "No", {"kind": "answer", "path": body["next"]["path"]}))
     assert patient(answer)["referred_to"]["value"] == "No referral"
     assert patient(answer)["referred_to"]["status"] == "confirmed"
-    assert "You reported no referral." in answer["next"]["text"]
+    assert (patient(answer)["referred"]["value"], patient(answer)["referred"]["status"]) == ("no", "confirmed")
+    assert "You did not refer Priyanchu Saha." in answer["next"]["text"]
     confirmed = ok(turn(client, answer, "Yes, that's correct.", readback(answer)))
     assert confirmed["next"]["kind"] == "ready_to_save"
     incentives = compute_incentives([Visit.model_validate(confirmed["visit"])])
@@ -204,7 +272,7 @@ def test_third_party_illness_does_not_bind_to_the_named_contact(client):
     assert entry["person_name"]["value"] == "Rahul Das"
     assert entry["relation"]["value"] == "mother" and entry["relation"]["status"] == "confirmed"
     assert "mother" in body["next"]["text"]
-    assert body["next"]["path"].endswith("/referred_to")
+    assert body["next"]["path"].endswith("/duration_days")
 
 
 @pytest.mark.parametrize("lang,answer", [
@@ -230,7 +298,7 @@ def test_short_identity_answers_use_the_open_question(client, lang, answer):
     entry = patient(clarified)
     assert entry["person_name"]["value"] == "Rahul Das"
     assert entry["relation"]["value"] == "self" and entry["relation"]["status"] == "confirmed"
-    assert clarified["next"]["kind"] == "readback"
+    assert clarified["next"]["kind"] == "ask" and clarified["next"]["path"].endswith("/duration_days")
     assert entry["relation"]["evidence"] and entry["relation"]["evidence"] in " ".join(clarified["visit"]["transcript"])
 
 
@@ -291,7 +359,7 @@ def test_near_match_gets_focused_confirmation_before_renaming(client, decision):
         assert patient(reply)["person_name"]["value"].casefold() == "priyanshu saha"
         assert patient(reply)["relation"]["value"] == "self"
         assert patient(reply)["relation"]["status"] == "confirmed"
-        assert reply["next"]["kind"] == "readback"
+        assert reply["next"]["kind"] == "ask" and reply["next"]["path"].endswith("/duration_days")
         assert reply["visit"]["confirmed_at"] is None
     else:
         assert patient(reply)["person_name"]["value"] == "Priyanchu Saha"
@@ -364,7 +432,8 @@ def test_identity_recovery_allows_explicitly_naming_another_patient(client):
     assert entry["relation"]["value"] == "self" and entry["relation"]["status"] == "confirmed"
     assert entry["age_years"] == patient(initial)["age_years"]
     assert entry["symptoms"] == patient(initial)["symptoms"]
-    assert body["next"]["kind"] == "readback" and body["visit"]["confirmed_at"] is None
+    assert body["next"]["kind"] == "ask" and body["next"]["path"].endswith("/duration_days")
+    assert body["visit"]["confirmed_at"] is None
 
 
 def test_corrected_age_requires_fresh_readback_and_persists_once(settings, tmp_path):
@@ -374,7 +443,7 @@ def test_corrected_age_requires_fresh_readback_and_persists_once(settings, tmp_p
             "display_name": "Fictional QA worker", "village": "Newtown", "language": "en",
         }).json()["id"]
         original = start(client, AMBIGUOUS, extraction("Rahul Das"), worker=worker)
-        clarified = ok(turn(client, original, "Rahul Das", relation_question(original)))
+        clarified = answer_duration(client, ok(turn(client, original, "Rahul Das", relation_question(original))))
         age_path = f"entries/{patient(clarified)['id']}/age_years"
         mock_ollama(client, extraction("Rahul Das"), reply={
             "intent": "correct",

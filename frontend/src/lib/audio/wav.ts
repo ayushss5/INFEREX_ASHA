@@ -41,11 +41,14 @@ export function downsample(input: Float32Array, fromRate: number, toRate = TARGE
     const centre = i * step;
     const base = Math.floor(centre + 1e-9);
     const kernel = phases ? kernels[i % phases] : null;
+    const left = base - half;
+    const first = Math.max(0, -left);
+    const end = Math.min(taps, input.length - left);
     let acc = 0;
-    for (let j = 0; j < taps; j++) {
-      const k = base - half + j;
-      if (k < 0 || k >= input.length) continue;
-      acc += input[k] * (kernel ? kernel[j] : tap(k - centre));
+    if (kernel) {
+      for (let j = first; j < end; j++) acc += input[left + j] * kernel[j];
+    } else {
+      for (let j = first; j < end; j++) acc += input[left + j] * tap(left + j - centre);
     }
     out[i] = acc;
   }

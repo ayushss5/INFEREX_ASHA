@@ -1,0 +1,43 @@
+
+### [en] REPORT: Today I visited one house in Rampur. Someone in the house has a fever.
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "fever[c]"}]
+   APP  (ask, person_name): What is the sick person's name?
+   WORKER: Rahul.   -> intent=answer engine=gemma
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "None[m]", "symptoms": "fever[c]"}]
+   APP  (ask, relation): Who is unwell — Rahul, or someone in their family?
+   WORKER: Rahul.   -> intent=answer engine=None
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (ask, referred_to): Did you refer Rahul? If so, where?
+   WORKER: Rahul.   -> intent=unclear engine=gemma
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (repeat): Sorry, I didn't catch that. Did you refer Rahul? If so, where?
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[n]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (ask, relation): Who is unwell — Rahul, or someone in their family?
+   WORKER: Yes.   -> intent=unclear engine=deterministic-yes-no
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[n]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (repeat, relation): Sorry, I didn't catch that. Who is unwell — Rahul, or someone in their family?
+   WORKER: PHC.   -> intent=unclear engine=gemma
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[n]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (picker): I’m still unsure who is unwell. Choose Rahul, a family relationship, or I don’t know.
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul has had a fever for four days. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[n]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "4[c]"}]
+   APP  (ask, relation): Who is unwell — Rahul, or someone in their family?
+   WORKER: No, I did not refer him.   -> intent=answer engine=gemma
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[n]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "4[c]"}]
+   APP  (repeat): Sorry, I didn't catch that. Who is unwell — Rahul, or someone in their family?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। घर में किसी को बुखार है।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "बुखार[c]"}]
+   APP  (ask, person_name): बीमार व्यक्ति का नाम क्या है?
+   WORKER: राहुल।   -> intent=answer engine=gemma
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "None[m]", "symptoms": "बुखार[c]"}]
+   APP  (ask, relation): बीमार कौन है — राहुल खुद, या उनके परिवार में कोई और?
+   WORKER: राहुल।   -> intent=answer engine=None
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (ask, referred_to): क्या आपने राहुल को रेफ़र किया? अगर हाँ, तो कहाँ?
+   WORKER: राहुल।   -> intent=unclear engine=gemma
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (repeat): माफ़ कीजिए, समझ नहीं आया। क्या आपने राहुल को रेफ़र किया? अगर हाँ, तो कहाँ?

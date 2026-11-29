@@ -3,6 +3,8 @@
 import json
 import logging
 import re
+import secrets
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,18 +13,22 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text as sql
 
-from app.engine.identity import entry_for_path, looks_like_name, self_answer, spelling_candidate
+from app.engine.answers import destination_answer, duration_answer, referral_answer
+from app.engine.confirm import nothing_to_change, readback_reply
+from app.engine.identity import (entry_for_path, looks_like_name, name_answer, name_correction, relative_answer,
+                                 self_answer, spelling_candidate)
 from app.engine.patch import PatchError, apply_patch
 from app.engine.planner import identity_recovery, plan_next, spelling_check
-from app.engine.turn import explicit_age_correction
-from app.engine.validate import validate_visit
-from app.lang.normalize import normalize
+from app.engine.turn import (explicit_age_answer, explicit_age_correction, explicit_duration_answer,
+                             explicit_duration_correction, explicit_numeric_correction)
+from app.engine.validate import relation_codes, required_fields, validate_visit
+from app.lang.normalize import contains, normalize
 from app.lang.packs import list_demo_languages, load_pack, load_registry
 from app.lang.yesno import classify_short
 from app.providers.base import NoClip, ProviderError
 from app.providers.stt_indicconformer import InvalidAudio, TranscriptionFailed, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
-from app.schemas import ENTRY_FIELDS, NO_REFERRAL, REQUIRED, SELF, Next, PatchOp, UtteranceSource, Visit
+from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, REQUIRED, SELF, Next, PatchOp, UtteranceSource, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
@@ -32,6 +38,10 @@ STT_UNAVAILABLE = "live speech recognition is unavailable right now; type the vi
 STT_NO_LANGUAGE = "live speech recognition does not support this language"
 SPEECH_UNAVAILABLE = "speech output is unavailable right now; read the text on screen"
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # the browser sends at most 30 s of 16 kHz mono PCM16 (~0.96 MB)
+# A recurring English homophone in the fictional speech audit. Ask for review without guessing what was spoken.
+SPEECH_REVIEW = {"en": re.compile(r"\b(?:no|has|have|had)\s+(?:a\s+)?favou?r\b", re.IGNORECASE)}
+# while one of these is asked, a name in the reply answers that question; it is not a correction of a name
+IDENTITY_FIELDS = {"person_name", "relation", "patient_name"}
 
 
 class StartBody(BaseModel):
@@ -112,6 +122,9 @@ async def _prepare_speech(request: Request, text: str, lang: str, *, demo: bool 
         return f"/api/speak/{lang}/{key}?demo=1"
     if not await p.can_speak(lang):
         return None
+    # A stable key is safe for the shared opening prompt. Each personalized prompt gets its own replay URL.
+    if not demo and text != _pack(lang).prompts["press_to_speak"]:
+        key = secrets.token_hex(16)
     p.remember_speech(key, text, lang)
     p.prefetch_speech(key)
     return f"/api/speak/{lang}/{key}"
@@ -144,8 +157,9 @@ def _field_counts(visit: Visit) -> dict:
     counts = {"confirmed": 0, "needs_check": 0, "missing": 0}
     fields = [visit.village, visit.households_visited]
     for e in visit.entries:
-        fields += [getattr(e, f) for f in REQUIRED[e.type]]
-        fields += [getattr(e, f) for f in ENTRY_FIELDS if f not in REQUIRED[e.type] and getattr(e, f).value is not None]
+        required = required_fields(e)
+        fields += [getattr(e, f) for f in required]
+        fields += [getattr(e, f) for f in ENTRY_FIELDS if f not in required and getattr(e, f).value is not None]
     for f in fields:
         counts[f.status] += 1
     return counts
@@ -193,6 +207,58 @@ def _named_patient(path: str, name: str) -> list[PatchOp]:
             PatchOp(op="set", path=path, value=SELF, evidence=name)]
 
 
+def _current_value(visit: Visit, path: str):
+    parts = path.split("/")
+    if len(parts) == 1 and parts[0] in REQUIRED["visit"]:
+        return getattr(visit, parts[0]).value
+    entry = next((e for e in visit.entries if len(parts) == 3 and e.id == parts[1] and parts[2] in ENTRY_FIELDS), None)
+    return getattr(entry, parts[2]).value if entry else None
+
+
+def _restated(visit: Visit, op: PatchOp, text: str, pack) -> bool:
+    """A model op that only repeats a field's current value, quoting words that are not in this reply. It changes
+    nothing, so it is dropped instead of making the reply's real, quoted change look ungrounded."""
+    if op.op != "set" or op.value is None or (op.evidence and contains(text, op.evidence, pack)):
+        return False
+    current = _current_value(visit, op.path)
+    return current is not None and normalize(str(current), pack) == normalize(str(op.value), pack)
+
+
+def _model_ops_grounded(visit: Visit, ops: list[PatchOp], text: str, expecting: dict, pack) -> bool:
+    """Require this reply's evidence and disambiguate affected people before applying any model patch."""
+    focused = expecting.get("path", "").split("/") if expecting.get("kind") == "answer" else []
+    entries = {entry.id: entry for entry in visit.entries}
+    keywords = {normalize(k, pack): f for k, f in pack.lexicon.field_keywords.items()}
+    named = {keywords[t] for t in normalize(text, pack).split() if t in keywords} & NUMERIC_FIELDS   # "घर" → houses
+    for op in ops:
+        if op.op != "set" or not op.evidence or not contains(text, op.evidence, pack):
+            return False
+        field = op.path.split("/")[-1]
+        if field in NUMERIC_FIELDS and named and field not in named:   # her number is of something else
+            return False
+        if op.value is None and not any(contains(text, phrase, pack) for phrase in pack.lexicon.dont_know):
+            return False
+        parts = op.path.split("/")
+        if len(parts) != 3 or len(entries) < 2 or parts[:2] == focused[:2]:
+            continue
+        target = entries.get(parts[1])
+        if target:
+            field = parts[2]
+            competitors = [entry for entry in entries.values() if entry.id != target.id and
+                           (field in REQUIRED[entry.type] or field in ENTRY_FIELDS and getattr(entry, field).value is not None)]
+            if not competitors:
+                continue
+        if not target or target.person_name.status != "confirmed" or not contains(text, str(target.person_name.value), pack):
+            return False
+        same_name = [entry for entry in entries.values() if contains(str(entry.person_name.value), str(target.person_name.value), pack)]
+        if len(same_name) > 1 and (
+            target.relation.status != "confirmed" or relation_codes(text, pack) != {target.relation.value}
+            or sum(entry.relation.value == target.relation.value for entry in same_name) != 1
+        ):
+            return False
+    return True
+
+
 @router.post("/visit/turn")
 async def visit_turn(body: TurnBody, request: Request) -> dict:
     pack = _pack(body.lang)
@@ -220,7 +286,11 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
         intent, ops, source_for_patch = "answer", _named_patient(path, text), "picker"
     elif expected == "answer" and (body.picker_value is not None or body.dont_know):
         intent = "dont_know" if body.dont_know else "answer"
-        ops = [PatchOp(op="set", path=body.expecting["path"], value=None if body.dont_know else body.picker_value)]
+        value = None if body.dont_know else body.picker_value
+        if isinstance(value, str) and body.expecting["path"].endswith("/duration_days"):
+            value = duration_answer(value, pack)   # typed "2 months" keeps its unit; "a few days" is not a duration
+            intent = "answer" if value is not None else "unclear"
+        ops = [PatchOp(op="set", path=body.expecting["path"], value=value)] if intent != "unclear" else []
         source_for_patch = "picker"
     else:
         text, source = _utterance(request, body, pack)
@@ -245,19 +315,59 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
               and (candidate := spelling_candidate(visit, entry, text, pack))):
             provider, intent, ops = "deterministic-identity", "unclear", []
             next_override = spelling_check(visit, pack, relation_path, candidate)
+        # the answer to "what is the patient's name?": "Rahul." is Rahul himself, "My mother Sita." is her mother
+        elif (expected == "answer" and entry and path == f"entries/{entry.id}/person_name"
+              and (ops := name_answer(visit, entry, text, pack))):
+            provider, intent = "deterministic-identity", "answer"
+        # the answer to "is Ramesh ji the one who is unwell?" that names the relative: "His son Amit."
+        elif focus and entry.person_name.status == "confirmed" and (ops := relative_answer(visit, entry, text, pack)):
+            provider, intent = "deterministic-identity", "answer"
+        # "Sorry, I meant Rohit." / "Not Priya, Pooja.": the same patient, renamed; nothing else changes
+        elif ((expected in {"confirm", "correction"} or (expected == "answer" and path.split("/")[-1] not in IDENTITY_FIELDS))
+              and (ops := name_correction(visit, text, pack))):
+            provider, intent = "deterministic-correction", "correct"
         elif expected in {"confirm", "correction"} and (op := explicit_age_correction(visit, text, pack)):
             provider, intent, ops = "deterministic-correction", "correct", [op]
-        elif entry and path.endswith("/referred_to") and (
-            classify_short(text, pack) == "no" or normalize(text, pack) == normalize(pack.prompts["referral.none"], pack)
-        ):
+        # one number corrected at the read-back ("नहीं, घर नौ थे"): its field and value are in her words, so Gemma is
+        # not asked to choose (it sometimes wrote the houses into the patient's "count")
+        # how long she has been ill, changed at the read-back ("No, it has been two months.", "नहीं, दो साल से"):
+        # before the number corrections, which would read "साल" as an age
+        elif expected in {"confirm", "correction"} and (op := explicit_duration_correction(visit, text, pack)):
+            provider, intent, ops = "deterministic-correction", "correct", [op]
+        elif expected in {"confirm", "correction"} and (op := explicit_numeric_correction(visit, text, pack)):
+            provider, intent, ops = "deterministic-correction", "correct", [op]
+        # the read-back answered as a whole: "Yes, it is correct." confirms, "হ্যাঁ, কিন্তু নামটা ভুল।" asks what to change,
+        # "Maybe…" asks again. Gemma is not asked: it confirmed these, but also wrote "the name is wrong" into the name.
+        # A plain yes / no / don't know keeps its own path; any reply with a value goes on to Gemma below.
+        elif (expected == "confirm" and classify_short(text, pack) not in {"yes", "no", "dont_know"}
+              and (reply := readback_reply(text, pack))):
+            provider, intent, ops = "deterministic-yes-no", reply, []
+        # after "What should I change?", "No, nothing." / "कुछ नहीं" / "Yes, everything is correct": there is no read-back
+        # token at this step, so this "confirm" is refused below and the record is read back again for a fresh yes
+        elif expected == "correction" and nothing_to_change(text, pack):
+            provider, intent, ops = "deterministic-yes-no", "confirm", []
+        elif expected == "answer" and not visit.is_synthetic and (op := explicit_age_answer(path, text, pack)):
+            provider, intent, ops = "deterministic-age", "answer", [op]
+        elif expected == "answer" and (op := explicit_duration_answer(path, text, pack)):
+            provider, intent, ops = "deterministic-duration", "answer", [op]
+        # referral is a fixed sequence the backend owns: did she refer them, and only after a yes, where
+        elif entry and path.endswith("/referred") and (ops := referral_answer(entry, text, pack)):
             provider, intent = "deterministic-referral", "answer"
-            ops = [PatchOp(op="set", path=path, value=NO_REFERRAL, evidence=text)]
+        elif entry and path.endswith("/referred_to") and (ops := destination_answer(entry, text, pack)):
+            provider, intent = "deterministic-referral", "answer"
         else:
             result, rec = await _providers(request).call_extraction(
                 "interpret", visit, text, body.expecting, pack, demo=visit.is_synthetic
             )
             intent, ops = _settled_intent(result.intent, result.ops, text, body.expecting, pack), result.ops
             provider, fell_back = rec.provider_label, rec.fallback
+            if rec.engine in {"gemma", "ollama-model"}:
+                changes = [op for op in ops if not _restated(visit, op, text, pack)]
+                if (ops and not changes and intent in {"answer", "correct"}) or not _model_ops_grounded(
+                        visit, changes, text, body.expecting, pack):
+                    intent, ops = "unclear", []
+                else:
+                    ops = changes
         source_for_patch = SOURCE_FOR_INTENT.get(intent, "corrected")
     confirmations = request.app.state.confirmations
     planned = intent
@@ -281,7 +391,7 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
 
 
 @router.post("/transcribe")
-async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile = File(...)) -> dict:
+async def transcribe(request: Request, response: Response, lang: str = Form(...), audio: UploadFile = File(...)) -> dict:
     _pack(lang)
     stt = _providers(request).stt_live
     try:
@@ -294,6 +404,7 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
         wav = await audio.read(MAX_AUDIO_BYTES + 1)
         if len(wav) > MAX_AUDIO_BYTES:
             raise HTTPException(status_code=413, detail="recording is too long")
+        sent = time.perf_counter()
         try:
             text = await stt.transcribe(wav, lang)
         except UnsupportedLanguage:
@@ -306,10 +417,17 @@ async def transcribe(request: Request, lang: str = Form(...), audio: UploadFile 
         except ProviderError as exc:  # sidecar down, model not loaded, timeout: the client falls back to typing / clips
             log.warning("live speech recognition failed (%s)", type(exc).__name__)
             raise HTTPException(status_code=503, detail=STT_UNAVAILABLE)
+        received = time.perf_counter()
         if not text.strip():
             raise HTTPException(status_code=422, detail="no speech recognized; please record again")
         english = getattr(stt, "english", None) if lang == "en" else None
-        return {"transcript": text, "provider": (english or {}).get("provider") or stt.name}
+        result = {"transcript": text, "provider": (english or {}).get("provider") or stt.name}
+        if (pattern := SPEECH_REVIEW.get(lang)) and (matches := list(dict.fromkeys(pattern.findall(text)))):
+            result["review"] = matches
+        response.headers["Server-Timing"] = (
+            f"asr_proxy;dur={(received - sent) * 1000:.2f}, postprocess;dur={(time.perf_counter() - received) * 1000:.2f}"
+        )
+        return result
     finally:
         await audio.close()  # audio is processed in memory and never kept
 
@@ -339,7 +457,7 @@ async def speak(lang: str, key: str, request: Request, demo: bool = False):
         raise HTTPException(status_code=503, detail=SPEECH_UNAVAILABLE)
     if audio is None:
         raise HTTPException(status_code=404)
-    headers = {"cache-control": "private, max-age=3600", "accept-ranges": "bytes"}
+    headers = {"cache-control": "no-store", "accept-ranges": "bytes"}
     requested = request.headers.get("range")
     if not requested:
         return Response(audio, media_type="audio/wav", headers=headers)

@@ -1,0 +1,57 @@
+.F..........................                                             [100%]
+=================================== FAILURES ===================================
+_________________ test_hindi_visit_end_to_end_with_real_gemma __________________
+
+client = <starlette.testclient.TestClient object at 0x10b0baf90>
+
+    def test_hindi_visit_end_to_end_with_real_gemma(client):
+>       asked, saved = run_visit(
+            client, "hi", "demo-asha-1",
+            "आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, सी एच सी भेजा।",
+            answers={"age_years": "सात साल", "households_visited": "आठ घर", "village": "सीतापुर"},
+            correction="नहीं, घर नौ थे", corrected=("households_visited", 9), confirm="हाँ, सही है")
+
+tests/live/test_gemma_live.py:148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x10b0baf90>, lang = 'hi'
+worker = 'demo-asha-1'
+transcript = 'आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, सी एच सी भेजा।'
+answers = {'age_years': 'सात साल', 'households_visited': 'आठ घर', 'village': 'सीतापुर'}
+correction = 'नहीं, घर नौ थे', corrected = ('households_visited', 9)
+confirm = 'हाँ, सही है'
+
+    def run_visit(client, lang, worker, transcript, answers, correction, corrected, confirm):
+        pack = load_pack(lang)
+        body = start(client, lang, worker, transcript)
+        confirmed_evidence_is_real(body["visit"], pack)
+        asked = []
+        while body["next"]["kind"] in ("ask", "repeat"):          # one question at a time, answered through Gemma
+            path = body["next"]["path"]
+            field = path.split("/")[-1]
+            assert field in answers, f"unexpected question for {path}: {body['next']['text']}"
+            asked.append(field)
+            check = age_step if field == "age_years" else gemma_step
+            body = check(turn(client, lang, body, answers[field], {"kind": "answer", "path": path, "attempt": len(asked) - 1}))
+            assert body["intent"] == "answer" and body["visit"]["history"][-1]["source"] == "clarified"
+            assert len(asked) <= 4, "clarification did not converge"
+        assert body["next"]["kind"] == "readback", body["next"]
+        before = body["visit"]
+        body = gemma_step(turn(client, lang, body, correction, confirm_after(body)))
+>       assert body["intent"] == "correct", body
+E       AssertionError: {'visit': {'id': '959e88f278bc452fa611a99e244e6c7e', 'worker_id': 'demo-asha-1', 'language': 'hi', 'village': {'value'...t': 'माफ़ कीजिए, समझ नहीं आया। कृपया हाँ या नहीं बोलिए।', 'audio_url': None, ...}, 'transcript': 'नहीं, घर नौ थे', ...}
+E       assert 'unclear' == 'correct'
+E         
+E         - correct
+E         + unclear
+
+tests/live/test_gemma_live.py:121: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     bolo.voice:voice.py:148 visit 959e88f278bc452fa611a99e244e6c7e started (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "extract", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "44b7a29d344f", "lang": "hi", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 11540, "model_duration_ms": 11522, "fields": {"confirmed": 8, "needs_check": 0, "missing": 1}}
+INFO     bolo.voice:voice.py:336 visit 959e88f278bc452fa611a99e244e6c7e turn intent=answer (typed, deterministic-age)
+INFO     bolo.voice:voice.py:336 visit 959e88f278bc452fa611a99e244e6c7e turn intent=unclear (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "interpret", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "636af9c87de4", "lang": "hi", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 16520, "model_duration_ms": 16509, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+=========================== short test summary info ============================
+FAILED tests/live/test_gemma_live.py::test_hindi_visit_end_to_end_with_real_gemma
+1 failed, 27 passed in 333.29s (0:05:33)

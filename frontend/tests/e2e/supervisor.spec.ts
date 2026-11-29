@@ -42,5 +42,5 @@ test("supervisor filters, opens a corrected visit and exports CSV", async ({ pag
 
   const csv = await (await page.request.get(await page.getByTestId("export").getAttribute("href") ?? "")).text();
   expect(csv.split(/\r?\n/)[0].replace("﻿", "")).toBe(
-    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,flagged_fields,is_synthetic,pregnancy_month,anc_checkups,baby_age_days,delivery_place,breastfeeding,child_age_months,immunization_up_to_date");
+    "visit_id,worker_id,worker_name,date,language,village,households_visited,entry_type,person_name,relation,age_years,vaccine,count,symptoms,duration_days,referred_to,needs_attention,flagged_fields,is_synthetic,pregnancy_month,anc_checkups,baby_age_days,delivery_place,breastfeeding,child_age_months,immunization_up_to_date,patient_name,referred,duration");   // duration: how long, in her unit (29 Nov)
 });

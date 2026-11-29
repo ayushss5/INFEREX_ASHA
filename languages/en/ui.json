@@ -40,7 +40,7 @@
   "field.vaccine": "Vaccine",
   "field.count": "Children",
   "field.symptoms": "Reported problem",
-  "field.duration_days": "Days unwell",
+  "field.duration_days": "Unwell for",
   "field.referred_to": "Referral",
   "entry.sick_referral": "Illness reported",
   "entry.vaccine_due": "Vaccine due",
@@ -114,5 +114,9 @@
   "field.child_age_months": "Age (months)",
   "field.immunization_up_to_date": "Vaccines up to date",
   "choice.delivery_place.home": "Home",
-  "choice.delivery_place.facility": "Health facility"
+  "choice.delivery_place.facility": "Health facility",
+  "field.patient_name": "Patient's own name",
+  "field.referred": "Referred",
+  "rel.brother": "brother",
+  "rel.sister": "sister"
 }

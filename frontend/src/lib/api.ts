@@ -61,11 +61,11 @@ export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit
   return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest, ...mode }), TURN_TIMEOUT_MS);
 }
 
-export async function transcribe(lang: string, wav: Blob): Promise<string> {
+export async function transcribe(lang: string, wav: Blob): Promise<{ transcript: string; review?: string[] }> {
   const form = new FormData();
   form.append("lang", lang);
   form.append("audio", wav, "visit.wav");
-  return (await request<{ transcript: string }>("/api/transcribe", { method: "POST", body: form }, 60_000)).transcript;
+  return request<{ transcript: string; review?: string[] }>("/api/transcribe", { method: "POST", body: form }, 60_000);
 }
 
 export const putVisit = (visit: Visit) =>

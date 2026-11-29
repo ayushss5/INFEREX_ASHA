@@ -217,21 +217,24 @@ def load_voice(directory: Path, device: str, speaker: str, synthesizer_class=Non
 
 
 def load_engine(languages: tuple[str, ...] = SUPPORTED, *, device: str = "auto", voice: str = DEFAULT_VOICE,
-                home: Path | None = None, seed: int = DEFAULT_SEED, threads: int | None = None) -> Engine:
-    """Download (first run), slim and load one checkpoint per language, then warm each one up."""
+                home: Path | None = None, seed: int = DEFAULT_SEED, threads: int | None = None,
+                voices: dict[str, str] | None = None) -> Engine:
+    """Download (first run), slim and load one checkpoint per language, then warm each one up. `voices` picks another
+    speaker of a checkpoint for one language ({"hi": "male"}); every other language uses `voice`."""
     import torch
 
     quiet_library_loggers()
-    if voice not in VOICES:
+    voices = voices or {}
+    if voice not in VOICES or any(v not in VOICES for v in voices.values()):
         raise ValueError(f"TTS_VOICE must be one of {', '.join(VOICES)}")
     if threads:
         torch.set_num_threads(threads)
     device = resolve_device(device)
-    voices = {}
+    loaded = {}
     for lang in languages:
         directory = prepare_checkpoint(APP_TO_CHECKPOINT[lang], home)
-        voices[lang] = load_voice(directory, device, voice)
-    engine = Engine(voices, device, seed=seed)
+        loaded[lang] = load_voice(directory, device, voices.get(lang, voice))
+    engine = Engine(loaded, device, seed=seed)
     for lang in languages:
         engine.synthesize(WARMUP[lang], lang)
     return engine

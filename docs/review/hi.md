@@ -26,7 +26,7 @@ Record in a quiet room on a phone, natural pace, as an ASHA worker would speak. 
 
 New in this round (each line is what the app produced in its tests):
 
-- Who is sick, when she names someone but not who is ill (*"सीता को तीन दिन से बुखार है"*): **बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?**
+- Who is sick, when she names a household but not who is ill (*"रमेश जी के घर में तीन दिन से बुखार है"*): **क्या बीमार रमेश जी खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो रमेश जी से उनका क्या रिश्ता है?** (Since 29 Nov, *"सीता को तीन दिन से बुखार है"* is taken to mean Sita is ill, and nothing is asked: see section E.)
 - If she does not know who is sick, the app asks nothing more about the patient, and the read-back names the household instead: **रमेश जी के परिवार के मरीज़ को 3 दिन से बुखार है, PHC भेजा।**
 - After an unsure answer (*"शायद सात साल"*): **ठीक-ठीक बताइए — रमेश जी के बेटे की उम्र कितनी है? पक्का न पता हो तो 'पता नहीं' कहिए।**
 
@@ -40,10 +40,10 @@ New in this round (each line is what the app produced in its tests):
 | `ask.count` | कितने बच्चों का टीका? |
 | `ask.person_name` | बीमार व्यक्ति का नाम क्या है? |
 | `ask.symptoms` | {who} को क्या तकलीफ़ है? |
-| `ask.referred_to` | {who} को कहाँ भेजा? |
+| `ask.referred_to` | {who} को कहाँ रेफ़र किया? |
 | `ask.age_years` | {who} की उम्र कितनी है? |
-| `ask.duration_days` | {who} को कितने दिन से तकलीफ़ है? |
-| `ask.relation` | बीमार कौन है — {person_name} खुद, या उनके परिवार में कोई और? |
+| `ask.duration_days` | {who} को बीमार हुए कितने दिन हो गए? |
+| `ask.relation` | क्या बीमार {person_name} खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो {person_name} से उनका क्या रिश्ता है? |
 | `who.relation` | {person_name} {relation} |
 | `who.self` | {person_name} |
 | `who.unknown` | मरीज़ |
@@ -146,3 +146,38 @@ Questions for the reviewer:
 2. "प्रसव-पूर्व जाँचें (ANC)" — do workers say ANC, "जाँच", or "चेकअप"?
 3. "क्या {who} को उम्र के हिसाब से सारे टीके लग चुके हैं (MCP कार्ड के अनुसार)?" — clear and correct?
 4. Words the app accepts for "born in a facility": अस्पताल, हॉस्पिटल, PHC, CHC, स्वास्थ्य केंद्र, सरकारी अस्पताल. Anything missing (e.g. "डिलीवरी सेंटर")?
+
+## E. Who is ill, how long, and the referral (new, 29 Nov 2026)
+
+What changed: a name given in reply to "बीमार व्यक्ति का नाम क्या है?" is taken as the patient; the app now always asks
+how long the person has been ill; and it asks first whether she referred the person, and only after a "हाँ", where.
+Each line below is what the app produced in its tests (fictional names).
+
+- *"राहुल।"* in reply to the name question → no question about who is ill; next: **राहुल को बीमार हुए कितने दिन हो गए?**
+- *"मेरी माँ सीता।"* → the patient is Sita, her mother; read-back: **आपने बताया कि आपकी माँ सीता को 2 दिन से बुखार है और उन्हें जिला अस्पताल भेजा।**
+- Referral, first: **क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?** After *"हाँ"*: **राहुल को कहाँ रेफ़र किया?** After *"नहीं, रेफ़र नहीं किया।"* nothing more is asked, and the read-back says **आपने बताया कि राहुल को रेफ़र नहीं किया।**
+- A name correction, *"माफ़ कीजिए, नाम रोहित है।"*, renames the same patient and keeps everything else.
+
+| Key | Text |
+|---|---|
+| `ask.relation` | क्या बीमार {person_name} खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो {person_name} से उनका क्या रिश्ता है? |
+| `ask.duration_days` | {who} को बीमार हुए कितने दिन हो गए? |
+| `ask.referred` | क्या आपने {who} को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया? |
+| `ask.referred_to` | {who} को कहाँ रेफ़र किया? |
+| `who.patient` | {person_name} {relation} {patient_name} (e.g. "रमेश जी के बेटे राहुल") |
+| `who.patient_speaker` | आप{relation} {patient_name} (e.g. "आपकी माँ सीता") |
+| `who.patient_relation` | {relation_nom} {patient_name} (e.g. "बेटी प्रिया", when whose daughter is not said) |
+| `rel.brother` / `rel.sister` | के भाई / की बहन |
+| `readback.no_referral` | आपने बताया कि {who} को रेफ़र नहीं किया। |
+| `readback.referred_place_unknown` | आपने {who} को रेफ़र किया, पर कहाँ, यह पता नहीं। |
+| `field.patient_name` (screen) | मरीज़ का अपना नाम |
+| `field.referred` (screen) | रेफ़र किया |
+
+Words the app listens for (`languages/hi/lexicon.json`): how long — "दिन", "हफ्ते/हफ़्ते", "कल से" (= 1 day), "परसों से" (= 2 days);
+not referred — "रेफ़र नहीं किया", "नहीं भेजा", "अभी नहीं"; referred — "रेफ़र किया", "भेज दिया"; brother and sister only after
+"मेरा/मेरी/उसका/उनका…" ("मेरा भाई"), because "भाई" alone is also a form of address ("रमेश भाई").
+
+Questions for the reviewer:
+1. "राहुल को बीमार हुए कितने दिन हो गए?" — natural? (Suggested alternative: "राहुल कितने दिनों से बीमार है?", which does not fit every name form, e.g. "रमेश जी के बेटे".)
+2. Is "कल से" (since yesterday) always 1 day in this context, or could workers mean "from tomorrow"?
+3. "आपकी माँ सीता" — natural for "my mother Sita" said by a worker? Or would she be quoting the household?

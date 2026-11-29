@@ -10,7 +10,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
-from app.schemas import ENTRY_FIELDS, REQUIRED, Entry, Field, Visit
+from app.engine.validate import required_fields
+from app.schemas import ENTRY_FIELDS, Entry, Field, Visit
 
 INT32 = range(-(2**31), 2**31)
 
@@ -102,8 +103,9 @@ def flagged_fields(visit: Visit, entry: Entry | None) -> list[str]:
     (a value still to be checked, an unsupported relation, something she said she does not know)."""
     out = [name for name in ("village", "households_visited") if getattr(visit, name).status != "confirmed"]
     if entry is not None:
+        required = required_fields(entry)
         out += [f for f in ENTRY_FIELDS if getattr(entry, f).status != "confirmed"
-                and (f in REQUIRED[entry.type] or _unresolved(getattr(entry, f)))]
+                and (f in required or _unresolved(getattr(entry, f)))]
     return out
 
 

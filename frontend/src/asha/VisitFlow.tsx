@@ -103,7 +103,7 @@ export function VisitFlow({
   const [micProblem, setMicProblem] = useState<MicProblem | null>(null);
   const [sttDown, setSttDown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [heard, setHeard] = useState<{ text: string; original: string } | null>(null);
+  const [heard, setHeard] = useState<{ text: string; original: string; review: string[] } | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
   const recording = useRef<Recording | null>(null);
   const mounted = useRef(false);
@@ -265,12 +265,13 @@ export function VisitFlow({
         setNotice(usable.reason === "too_quiet" ? t("recording_silent") : t("too_short"));
         return;
       }
-      const text = (await transcribe(pack.code, encodeWav(samples))).trim();
+      const result = await transcribe(pack.code, encodeWav(samples));
+      const text = result.transcript.trim();
       if (!mounted.current || seq !== transcribeSeq.current) return;
       setMic("idle");
       if (!text) { setNotice(t("too_short")); return; }
       onServiceCheck?.("asr", "passed");
-      setHeard({ text, original: text });          // shown to her first: she can correct it before it is used
+      setHeard({ text, original: text, review: result.review ?? [] });
     } catch (e) {
       if (!mounted.current || seq !== transcribeSeq.current) return;
       setMic("idle");
@@ -485,21 +486,28 @@ export function VisitFlow({
           <div className="saved-stamp" role="img" aria-label={t("visit_saved_title")}>
             {t("visit_saved_title")}
           </div>
-          {state.visit && (
-            <div className="saved-summary">
-              {state.visit.village.value && (
-                <StatusPill tone="sage">{String(state.visit.village.value)}</StatusPill>
-              )}
-              {state.visit.households_visited.value != null && (
-                <StatusPill tone="neutral">
-                  {t("field.households_visited")}: {String(state.visit.households_visited.value)}
-                </StatusPill>
-              )}
-              {state.visit.entries.map((entry) => (
-                <StatusPill key={entry.id} tone="neutral">{t(`entry.${entry.type}`)}</StatusPill>
-              ))}
-            </div>
-          )}
+          {state.visit && (() => {
+            const visibleEntries = state.visit.entries.filter((entry) => entry.type !== "sick_referral");
+            const hasSummary = Boolean(state.visit.village.value)
+              || state.visit.households_visited.value != null
+              || visibleEntries.length > 0;
+            if (!hasSummary) return null;
+            return (
+              <div className="saved-summary">
+                {state.visit.village.value && (
+                  <StatusPill tone="sage">{String(state.visit.village.value)}</StatusPill>
+                )}
+                {state.visit.households_visited.value != null && (
+                  <StatusPill tone="neutral">
+                    {t("field.households_visited")}: {String(state.visit.households_visited.value)}
+                  </StatusPill>
+                )}
+                {visibleEntries.map((entry) => (
+                  <StatusPill key={entry.id} tone="neutral">{t(`entry.${entry.type}`)}</StatusPill>
+                ))}
+              </div>
+            );
+          })()}
           <div className="saved-actions">
             <Button
               type="button"
@@ -580,6 +588,9 @@ export function VisitFlow({
                 disabled={busy}
               />
               <p className="heard-hint">{t("heard_hint")}</p>
+              {heard.review.length > 0 && (
+                <p className="heard-hint" role="status">{t("heard_review", "Check this wording before sending")} {heard.review.map((part) => `“${part}”`).join(", ")}</p>
+              )}
               <div className="heard-actions">
                 <Button type="submit" variant="primary" disabled={busy || !heard.text.trim()} data-testid="heard-send">
                   {t("send")}

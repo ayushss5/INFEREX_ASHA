@@ -1677,6 +1677,14 @@
   margin-top: 0.45rem;
 }
 
+.register-entry.is-headless {
+  margin-top: 0;
+}
+
+.register-entry.is-headless + .register-entry.is-headless {
+  margin-top: 0.45rem;
+}
+
 .register-entry h3 {
   position: relative;
   display: flex;
@@ -1969,9 +1977,9 @@
 }
 
 @keyframes stamp-press {
-  0% { transform: scale(1.45); opacity: 0; }
-  60% { transform: scale(0.95); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+  0% { transform: scale(1.45); }
+  60% { transform: scale(0.95); }
+  100% { transform: scale(1); }
 }
 
 .saved-summary {

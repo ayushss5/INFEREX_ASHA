@@ -6,6 +6,28 @@ Hackathon prototype — Scaler × Wispr Flow, Round 2 (Healthcare access). One c
 
 > **Everything in this repository is synthetic demo data.** Incentive amounts use illustrative sample rates — **not official NHM/government rates**.
 
+## Quick Start — Hackathon Evaluation
+
+Use Docker Desktop, or Docker Engine with Docker Compose 2.24 or later. The first build needs internet access for the base images and dependencies. Have port 8080 available.
+
+```bash
+git clone https://github.com/ayushss5/INFEREX_ASHA.git
+cd INFEREX_ASHA
+docker compose up --build
+```
+
+Open **http://127.0.0.1:8080/** once the terminal shows that Uvicorn is running. Bolo ASHA opens on the Hindi, Bengali, and English language picker. The container creates its SQLite database and signing key in a named volume on first start.
+
+- **Try a scripted visit.** Select **Try the demo** or open **http://127.0.0.1:8080/?demo=1**. Pick a language and start a visit. Use the labelled sample lines to report a visit, answer the missing age question, correct a value at read-back, and explicitly confirm the revised record. Open **My Visits** to review it.
+- **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. The service status shows rule-based extraction and unavailable speech services. Rules work best with the sample scenarios and close paraphrases.
+- **Review and export.** Open **http://127.0.0.1:8080/supervisor?demo=1** to include the scripted visits. Use **Export CSV**. The local evaluation dashboard is open for fictional data.
+
+The default command needs no `.env`, API keys, model downloads, Python, or Node.js on the host. If the page cannot connect, run `docker compose ps` and `docker compose logs app`. **http://127.0.0.1:8080/api/health** checks the API and database. If Docker reports that port 8080 is in use, free that port and rerun the startup command. To stop the evaluation and keep its records, run `docker compose down`.
+
+### Optional live AI setup
+
+For a separate live configuration, follow [Enabling the live components](#enabling-the-live-components-optional). Gemma in Docker requires `GEMMA_ENABLED=true` and a reachable Ollama with the model installed. Live speech requires the ASR and TTS sidecars. Typed input and the explicit demo work without them.
+
 ## Run locally in live mode
 
 Use the project's backend Python environment (`backend/.venv`) and install the frontend dependencies with `npm ci --prefix frontend` if needed. Start Ollama locally and check `ollama list` for `gemma4:latest`. Start each command below in its own terminal, from the repository root.
@@ -68,13 +90,15 @@ medicines) are not asked about. A general household visit is never pushed into a
 
 Copy `.env.example` to `.env` and set only what you need. `.env` is never committed.
 
-**Gemma 4 extraction.** Install [Ollama](https://ollama.com) **natively on the host** (Docker on macOS has no GPU access) and `ollama pull gemma4`. Nothing else is needed: `docker compose up` points the backend at `http://host.docker.internal:11434`, a native run at `http://localhost:11434`. The browser never talks to Ollama, and Ollama stays bound to the host's loopback. The app loads the model when it first finds Ollama and keeps it loaded for `GEMMA_KEEP_ALIVE` (30 min).
+**Gemma 4 extraction.** Install [Ollama](https://ollama.com) **natively on the host** (Docker on macOS has no GPU access) and run `ollama pull gemma4`. For Docker Compose, set `GEMMA_ENABLED=true` in `.env` and run `docker compose up`. The default Ollama address is `http://host.docker.internal:11434` in Compose and `http://localhost:11434` for a native run. Set `OLLAMA_BASE_URL` if your Ollama uses a different reachable address. The backend loads the model when it first uses it and keeps it loaded for `GEMMA_KEEP_ALIVE` (30 min).
 
 Check it with `curl localhost:8080/api/health/extraction`: it reports whether Ollama is reachable, whether `GEMMA_MODEL` is installed and loaded, and why not. The worker's screen shows "Extraction: live · ollama:gemma4:latest", or the demo banner.
 
 Measured on a 16 GB MacBook Air: Gemma 4 (8B, Q4_K_M) uses about 3.9 GB, fully on the GPU; the app container about 65 MB. A visit's first extraction takes about 6–12 s (median 8 s), each later answer or correction about 2 s, and a cold model load about 3 s. Ollama serves one request at a time: three simultaneous visits finished in 9, 17 and 26 s, all within the 30 s limit; a fourth would fall back to rules, with the notice. Loading a second model at the same time (e.g. while benchmarking) is what pushed this machine into memory pressure. Lower `GEMMA_KEEP_ALIVE` if memory is tight.
 
 **AI4Bharat speech recognition.** See [`asr/README.md`](asr/README.md). You accept the model's terms on Hugging Face, put `HF_TOKEN` in `.env`, run the sidecar natively (about 2.4 GB download), and set `ASR_URL=http://host.docker.internal:8765`. The microphone then appears for Hindi and Bengali. For English, install and cache the separate local Whisper checkpoint using the English setup in the sidecar guide.
+
+**AI4Bharat speech output.** Follow [`tts/README.md`](tts/README.md) to start the TTS sidecar and set `TTS_URL=http://host.docker.internal:8766` for Compose. Questions and read-back remain available as text without TTS.
 
 **Supabase.** See [`supabase/README.md`](supabase/README.md). Apply `supabase/migrations/20261127000000_init.sql`, then set `DATABASE_URL` to the project's Postgres connection string. Row-level security is enabled with no public policies, so the Supabase API keys cannot read the tables; only the server's own connection can.
 
@@ -186,7 +210,7 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GEMMA_ENABLED` | `true` | `false` = never call Ollama (rule-based extraction only) |
+| `GEMMA_ENABLED` | `false` in Docker Compose, `true` natively | `true` attempts live extraction when Ollama is reachable. `false` uses rules only |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` natively; `http://host.docker.internal:11434` in `docker compose` | Where the backend finds Ollama (old name `OLLAMA_URL` also works) |
 | `GEMMA_MODEL` | `gemma4:latest` | Must match `ollama list`; chosen by [benchmark](benchmark/RESULTS.md) (old name `OLLAMA_MODEL` also works) |
 | `GEMMA_TIMEOUT_S` | `30` | After this a Gemma step falls back to rules, with a notice (the browser waits 45 s) |

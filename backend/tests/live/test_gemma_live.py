@@ -63,6 +63,22 @@ def local_step(r):
     return body
 
 
+def age_step(r):
+    body = _ok(r)
+    assert body["provider"] == {"extraction": "deterministic-age", "fell_back": False}
+    assert body["inference"] is None
+    return body
+
+
+def correction_step(r):
+    """A one-number correction at the read-back ("नहीं, घर नौ थे") is decided from her words, not by the model (29 Nov
+    2026: Gemma intermittently wrote the houses into the patient's "count")."""
+    body = _ok(r)
+    assert body["provider"] == {"extraction": "deterministic-correction", "fell_back": False}
+    assert body["inference"] is None
+    return body
+
+
 def start(client, lang, worker, transcript):
     return gemma_step(client.post("/api/visit/start", json={"lang": lang, "worker_id": worker, "transcript": transcript}))
 
@@ -104,12 +120,13 @@ def run_visit(client, lang, worker, transcript, answers, correction, corrected, 
         field = path.split("/")[-1]
         assert field in answers, f"unexpected question for {path}: {body['next']['text']}"
         asked.append(field)
-        body = gemma_step(turn(client, lang, body, answers[field], {"kind": "answer", "path": path, "attempt": len(asked) - 1}))
+        check = age_step if field == "age_years" else gemma_step
+        body = check(turn(client, lang, body, answers[field], {"kind": "answer", "path": path, "attempt": len(asked) - 1}))
         assert body["intent"] == "answer" and body["visit"]["history"][-1]["source"] == "clarified"
         assert len(asked) <= 4, "clarification did not converge"
     assert body["next"]["kind"] == "readback", body["next"]
     before = body["visit"]
-    body = gemma_step(turn(client, lang, body, correction, confirm_after(body)))
+    body = correction_step(turn(client, lang, body, correction, confirm_after(body)))
     assert body["intent"] == "correct", body
     path, value = corrected
     after = body["visit"]
@@ -250,13 +267,29 @@ def test_hedged_value_is_asked_because_gemma_is_unsure(client, lang, transcript,
 
 # --- Who is sick is asked about, never assumed or invented (real Gemma) ---
 
-def test_a_patient_named_directly_is_asked_about_not_assumed(client):
+def test_a_patient_named_as_the_subject_of_the_illness_is_not_asked_about(client):
+    # "सीता को तीन दिन से बुखार है" says that Sita is ill (changed 29 Nov 2026: this used to ask who was ill)
     body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। सीता को तीन दिन से बुखार है, पी एच सी भेजा।")
     entry = sick(body["visit"])
-    assert entry["relation"]["status"] != "confirmed", entry["relation"]
-    assert body["next"]["path"] == f"entries/{entry['id']}/relation", body["next"]
-    assert body["next"]["text"] == "बीमार कौन है — सीता खुद, या उनके परिवार में कोई और?"
-    body = _ok(turn(client, "hi", body, "सीता खुद", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
+    assert (entry["person_name"]["value"], entry["relation"]["value"], entry["relation"]["status"]) == (
+        "सीता", "self", "confirmed"), entry
+    assert body["next"]["text"] == "सीता की उम्र कितनी है?", body["next"]
+
+
+def test_a_named_household_is_asked_about_not_assumed(client):
+    # "fever in Sita's house" does not say who is ill: the app asks, and a short answer settles it without the model
+    body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। सीता के घर में तीन दिन से बुखार है, पी एच सी भेजा।")
+    entry = sick(body["visit"])
+    assert not (entry["relation"]["value"] == "self" and entry["relation"]["status"] == "confirmed"), entry["relation"]
+    path = body["next"]["path"]
+    assert path in (f"entries/{entry['id']}/relation", f"entries/{entry['id']}/person_name"), body["next"]
+    if path.endswith("/relation"):
+        assert body["next"]["text"] == "क्या बीमार सीता खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो सीता से उनका क्या रिश्ता है?"
+        reply = "सीता खुद"
+    else:
+        assert body["next"]["text"] == "बीमार व्यक्ति का नाम क्या है?"
+        reply = "सीता"
+    body = _ok(turn(client, "hi", body, reply, {"kind": "answer", "path": path, "attempt": 0}))
     assert body["provider"] == {"extraction": "deterministic-identity", "fell_back": False}
     assert body["inference"] is None
     rel = sick(body["visit"])["relation"]
@@ -269,15 +302,18 @@ def test_english_contextual_spelling_and_age_correction(client):
                   "He has severe Dengu and he is of the age 20 years old.")
     body = start(client, "en", "demo-asha-1", transcript)
     entry = sick(body["visit"])
-    referral = f"entries/{entry['id']}/referred_to"
+    duration = f"entries/{entry['id']}/duration_days"   # asked before the referral since 29 Nov 2026
+    referral = f"entries/{entry['id']}/referred"
     assert (entry["relation"]["value"], entry["relation"]["status"]) == ("self", "confirmed")
-    assert entry["age_years"]["value"] == 20 and body["next"]["path"] == referral
-    body = _ok(turn(client, "en", body, "Priyanshu saha", {"kind": "answer", "path": referral}))
+    assert entry["age_years"]["value"] == 20 and body["next"]["path"] == duration
+    body = _ok(turn(client, "en", body, "Priyanshu saha", {"kind": "answer", "path": duration}))
     assert body["next"]["kind"] == "identity_check"
     body = _ok(turn(client, "en", body, "Yes", {"kind": "identity", "path": body["next"]["path"],
                                                  "candidate": body["next"]["candidate"]}))
     assert sick(body["visit"])["person_name"]["value"] == "Priyanshu saha"
-    assert body["next"]["path"] == referral and not body["visit"]["confirmed_at"]
+    assert body["next"]["path"] == duration and not body["visit"]["confirmed_at"]
+    body = _ok(turn(client, "en", body, "Two days.", {"kind": "answer", "path": duration}))
+    assert body["provider"]["extraction"] == "deterministic-duration" and body["next"]["path"] == referral
     body = _ok(turn(client, "en", body, "No", {"kind": "answer", "path": referral}))
     old_confirmation = confirm_after(body)
     body = _ok(turn(client, "en", body, "Actually, he is 22, not 20.", old_confirmation))
@@ -293,7 +329,7 @@ def test_english_relative_is_the_patient(client):
     entry = sick(body["visit"])
     assert entry["person_name"]["value"] == "Rahul Das"
     assert (entry["relation"]["value"], entry["relation"]["status"]) == ("mother", "confirmed")
-    assert entry["symptoms"]["value"] == "fever" and body["next"]["path"].endswith("/referred_to")
+    assert entry["symptoms"]["value"] == "fever" and body["next"]["path"].endswith("/duration_days")
     assert "Rahul Das's mother" in body["next"]["text"]
 
 
@@ -303,7 +339,7 @@ def test_a_misheard_relation_is_asked_about_not_invented(client):
     entry = sick(body["visit"])
     assert entry["relation"]["status"] != "confirmed", entry["relation"]
     assert entry["referred_to"]["status"] == "confirmed", entry["referred_to"]     # "পিএইচসিতে" is PHC
-    assert body["next"]["path"] == f"entries/{entry['id']}/relation" and body["next"]["text"].startswith("অসুস্থ কে — ")
+    assert body["next"]["path"] == f"entries/{entry['id']}/relation" and body["next"]["text"].startswith("অসুস্থ কি রহিম ভাইজ নিজে")
     body = gemma_step(turn(client, "bn", body, "ওঁর মেয়ে", {"kind": "answer", "path": body["next"]["path"], "attempt": 0}))
     rel = sick(body["visit"])["relation"]
     assert (rel["value"], rel["status"]) == ("daughter", "confirmed"), rel
@@ -337,7 +373,7 @@ def test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back(client, lan
     age = sick(body["visit"])["age_years"]
     assert age["status"] != "confirmed", age
     assert body["next"]["kind"] == "repeat" and body["next"]["text"].startswith(prefix), body["next"]
-    body = gemma_step(turn(client, lang, body, sure, {"kind": "answer", "path": path, "attempt": 1}))
+    body = age_step(turn(client, lang, body, sure, {"kind": "answer", "path": path, "attempt": 1}))
     assert sick(body["visit"])["age_years"]["status"] == "confirmed" and body["next"]["kind"] == "readback", body["next"]
 
 

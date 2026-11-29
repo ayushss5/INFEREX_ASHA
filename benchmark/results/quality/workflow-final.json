@@ -1,0 +1,291 @@
+{
+  "summary": {
+    "passed": 3,
+    "cases": 3,
+    "p50_ms": {
+      "confirm": 12.4,
+      "correct_count": 1998.5,
+      "corrected_readback_audio": 909.84,
+      "database_duplicate": 1.65,
+      "database_save": 19.06,
+      "explicit_age_answer": 18.1,
+      "extract": 8099.86,
+      "question_audio": 1703.8,
+      "readback_audio": 915.81,
+      "stale_confirmation": 24.6,
+      "uncertain_answer": 2666.78,
+      "unconfirmed_save": 1.11,
+      "worker": 1.88,
+      "worker_history": 1.98
+    }
+  },
+  "cases": [
+    {
+      "lang": "hi",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "worker",
+          "ms": 5.97,
+          "status": 201
+        },
+        {
+          "stage": "extract",
+          "ms": 8099.86,
+          "status": 200,
+          "model_ms": 8025
+        },
+        {
+          "stage": "question_audio",
+          "ms": 4868.43,
+          "status": 200
+        },
+        {
+          "stage": "uncertain_answer",
+          "ms": 2666.78,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 2644
+        },
+        {
+          "stage": "explicit_age_answer",
+          "ms": 18.1,
+          "status": 200,
+          "engine": "deterministic-age",
+          "model_ms": 0
+        },
+        {
+          "stage": "readback_audio",
+          "ms": 915.81,
+          "status": 200
+        },
+        {
+          "stage": "correct_count",
+          "ms": 1796.6,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 1759
+        },
+        {
+          "stage": "stale_confirmation",
+          "ms": 24.6,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "corrected_readback_audio",
+          "ms": 737.72,
+          "status": 200
+        },
+        {
+          "stage": "unconfirmed_save",
+          "ms": 1.11,
+          "status": 422
+        },
+        {
+          "stage": "confirm",
+          "ms": 12.4,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "database_save",
+          "ms": 15.7,
+          "status": 200
+        },
+        {
+          "stage": "database_duplicate",
+          "ms": 1.89,
+          "status": 200
+        },
+        {
+          "stage": "worker_history",
+          "ms": 1.98,
+          "status": 200
+        }
+      ],
+      "total_ms": 19167.31,
+      "passed": true
+    },
+    {
+      "lang": "bn",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "worker",
+          "ms": 1.88,
+          "status": 201
+        },
+        {
+          "stage": "extract",
+          "ms": 8397.36,
+          "status": 200,
+          "model_ms": 8354
+        },
+        {
+          "stage": "question_audio",
+          "ms": 1085.26,
+          "status": 200
+        },
+        {
+          "stage": "uncertain_answer",
+          "ms": 2643.31,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 2598
+        },
+        {
+          "stage": "explicit_age_answer",
+          "ms": 23.54,
+          "status": 200,
+          "engine": "deterministic-age",
+          "model_ms": 0
+        },
+        {
+          "stage": "readback_audio",
+          "ms": 958.62,
+          "status": 200
+        },
+        {
+          "stage": "correct_count",
+          "ms": 1998.5,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 1941
+        },
+        {
+          "stage": "stale_confirmation",
+          "ms": 29.47,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "corrected_readback_audio",
+          "ms": 1068.19,
+          "status": 200
+        },
+        {
+          "stage": "unconfirmed_save",
+          "ms": 0.89,
+          "status": 422
+        },
+        {
+          "stage": "confirm",
+          "ms": 23.97,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "database_save",
+          "ms": 19.06,
+          "status": 200
+        },
+        {
+          "stage": "database_duplicate",
+          "ms": 1.65,
+          "status": 200
+        },
+        {
+          "stage": "worker_history",
+          "ms": 1.14,
+          "status": 200
+        }
+      ],
+      "total_ms": 16253.19,
+      "passed": true
+    },
+    {
+      "lang": "en",
+      "round": 1,
+      "stages": [
+        {
+          "stage": "worker",
+          "ms": 1.88,
+          "status": 201
+        },
+        {
+          "stage": "extract",
+          "ms": 7914.71,
+          "status": 200,
+          "model_ms": 7876
+        },
+        {
+          "stage": "question_audio",
+          "ms": 1703.8,
+          "status": 200
+        },
+        {
+          "stage": "uncertain_answer",
+          "ms": 3196.62,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 3132
+        },
+        {
+          "stage": "explicit_age_answer",
+          "ms": 17.91,
+          "status": 200,
+          "engine": "deterministic-age",
+          "model_ms": 0
+        },
+        {
+          "stage": "readback_audio",
+          "ms": 820.89,
+          "status": 200
+        },
+        {
+          "stage": "correct_count",
+          "ms": 2031.87,
+          "status": 200,
+          "engine": "gemma",
+          "model_ms": 2002
+        },
+        {
+          "stage": "stale_confirmation",
+          "ms": 23.41,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "corrected_readback_audio",
+          "ms": 909.84,
+          "status": 200
+        },
+        {
+          "stage": "unconfirmed_save",
+          "ms": 1.69,
+          "status": 422
+        },
+        {
+          "stage": "confirm",
+          "ms": 12.31,
+          "status": 200,
+          "engine": "deterministic-yes-no",
+          "model_ms": null
+        },
+        {
+          "stage": "database_save",
+          "ms": 30.29,
+          "status": 200
+        },
+        {
+          "stage": "database_duplicate",
+          "ms": 1.65,
+          "status": 200
+        },
+        {
+          "stage": "worker_history",
+          "ms": 2.1,
+          "status": 200
+        }
+      ],
+      "total_ms": 16669.36,
+      "passed": true
+    }
+  ]
+}

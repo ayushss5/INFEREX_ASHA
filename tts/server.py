@@ -30,7 +30,8 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from .audio import join_sentences, to_wav
-from .languages import DEFAULT_VOICE, VOICES, UnsupportedLanguage, check_language, parse_languages
+from .languages import (DEFAULT_VOICE, OUTPUT_GAIN_DB, VOICES, UnsupportedLanguage, check_language, parse_languages,
+                        parse_voices)
 from .model import DEFAULT_SEED, DEVICES, MODEL_NAME, describe_load_error, load_engine
 from .text import NothingToSpeak, prepare
 
@@ -61,12 +62,14 @@ def _settings() -> dict:
         raise ValueError(f"TTS_VOICE must be one of {', '.join(VOICES)}")
     threads = os.environ.get("TTS_THREADS")
     return {"languages": parse_languages(os.environ.get("TTS_LANGUAGES")), "device": device, "voice": voice,
+            "voices": parse_voices(os.environ.get("TTS_VOICES")),
             "seed": int(os.environ.get("TTS_SEED", DEFAULT_SEED)), "threads": int(threads) if threads else None}
 
 
 def default_loader(languages: tuple[str, ...]):
     s = _settings()
-    return load_engine(languages, device=s["device"], voice=s["voice"], seed=s["seed"], threads=s["threads"])
+    return load_engine(languages, device=s["device"], voice=s["voice"], seed=s["seed"], threads=s["threads"],
+                       voices=s["voices"])
 
 
 def _redacted_traceback(exc: BaseException) -> str:
@@ -152,7 +155,7 @@ def create_app(loader=default_loader, *, background: bool = True, languages: tup
 
         def run():
             pieces = [engine.synthesize(sentence, lang) for sentence in sentences]
-            return join_sentences(pieces, engine.sample_rate)
+            return join_sentences(pieces, engine.sample_rate) * 10 ** (OUTPUT_GAIN_DB.get(lang, 0.0) / 20)
 
         async with lock:  # one synthesis at a time through the model
             started = time.monotonic()

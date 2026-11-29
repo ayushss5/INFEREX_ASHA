@@ -1,0 +1,150 @@
+[
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Someone in the house has a fever.",
+  "replies": [
+   "Rahul.",
+   "Rahul.",
+   "Rahul."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.",
+  "replies": [
+   "Yes.",
+   "PHC."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Rahul has had a fever for four days. He is 30 years old.",
+  "replies": [
+   "No, I did not refer him."
+  ]
+ },
+ {
+  "lang": "hi",
+  "report": "आज रामपुर में एक घर गई। घर में किसी को बुखार है।",
+  "replies": [
+   "राहुल।",
+   "राहुल।",
+   "राहुल।"
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Someone in the house has a fever.",
+  "replies": [
+   "Rahul.",
+   "Three days.",
+   "Yes.",
+   "PHC.",
+   "Thirty years."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.",
+  "replies": [
+   "Since yesterday.",
+   "No, I did not refer him."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Rahul has had a fever for four days. I referred Rahul to the PHC. He is 30 years old.",
+  "replies": []
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Someone in the house has a fever.",
+  "replies": [
+   "My mother Sita.",
+   "Three days.",
+   "Yes.",
+   "The district hospital.",
+   "Sixty years."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Someone in the house has a fever for two days. I referred them to the PHC.",
+  "replies": [
+   "The patient's name is Rahul.",
+   "Sorry, I meant Rohit.",
+   "Twenty five."
+  ]
+ },
+ {
+  "lang": "en",
+  "report": "Today I visited one house in Rampur. Ramesh ji's son Rahul has had a fever for three days and I referred him to the PHC. His daughter Priya has had a cough for two days and was not referred. Rahul is 7 years old.",
+  "replies": [
+   "Five years.",
+   "Not Priya, Pooja."
+  ]
+ },
+ {
+  "lang": "hi",
+  "report": "आज रामपुर में एक घर गई। घर में किसी को बुखार है।",
+  "replies": [
+   "राहुल।",
+   "तीन दिन से।",
+   "हाँ",
+   "पी एच सी",
+   "तीस साल।"
+  ]
+ },
+ {
+  "lang": "hi",
+  "report": "आज रामपुर में एक घर गई। राहुल को कल से बुखार है, उम्र 30 साल।",
+  "replies": [
+   "नहीं, रेफ़र नहीं किया।"
+  ]
+ },
+ {
+  "lang": "hi",
+  "report": "आज रामपुर में एक घर गई। राहुल को तीन दिन से fever है, उम्र 30 साल।",
+  "replies": [
+   "हाँ, PHC refer किया"
+  ]
+ },
+ {
+  "lang": "hi",
+  "report": "आज रामपुर में एक घर गई। घर में किसी को बुखार है।",
+  "replies": [
+   "मेरी माँ सीता।",
+   "दो दिन से।",
+   "हाँ",
+   "जिला अस्पताल",
+   "साठ साल।"
+  ]
+ },
+ {
+  "lang": "bn",
+  "report": "আজ সোনারপুরে একটা বাড়ি গেলাম। বাড়িতে কারও জ্বর।",
+  "replies": [
+   "রাহুল।",
+   "তিন দিন।",
+   "হ্যাঁ",
+   "সি এইচ সি",
+   "ত্রিশ বছর।"
+  ]
+ },
+ {
+  "lang": "bn",
+  "report": "আজ সোনারপুরে একটা বাড়ি গেলাম। রাহুলের গতকাল থেকে জ্বর, বয়স 30 বছর।",
+  "replies": [
+   "না, রেফার করিনি।"
+  ]
+ },
+ {
+  "lang": "bn",
+  "report": "আজ সোনারপুরে একটা বাড়ি গেলাম। বাড়িতে কারও fever, বয়স 60 বছর।",
+  "replies": [
+   "আমার মা সীতা।",
+   "3 days ধরে",
+   "হ্যাঁ, CHC তে refer করেছি"
+  ]
+ }
+]

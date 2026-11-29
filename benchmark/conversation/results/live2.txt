@@ -1,0 +1,60 @@
+
+tests/live/test_gemma_live.py:318: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     bolo.voice:voice.py:148 visit c59c7c54115e4dcc8a9df7f9879c358f started (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "extract", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "92739836837e", "lang": "en", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 12410, "model_duration_ms": 12398, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+_____________ test_a_misheard_relation_is_asked_about_not_invented _____________
+
+client = <starlette.testclient.TestClient object at 0x10ac46de0>
+
+    def test_a_misheard_relation_is_asked_about_not_invented(client):
+        heard = "আজ সোনারোপুরে বারোটা বাড়ি গেলাম রহিম ভাইজের মেজের তিন দিন ধরে জ্বর পিএইচসিতে পাঠিয়ে যেছি"  # real IndicConformer output
+        body = start(client, "bn", "demo-asha-3", heard)
+        entry = sick(body["visit"])
+        assert entry["relation"]["status"] != "confirmed", entry["relation"]
+        assert entry["referred_to"]["status"] == "confirmed", entry["referred_to"]     # "পিএইচসিতে" is PHC
+>       assert body["next"]["path"] == f"entries/{entry['id']}/relation" and body["next"]["text"].startswith("অসুস্থ কে — ")
+E       AssertionError: assert ('entries/e6c9...5/person_name' == 'entries/e6c9...d325/relation'
+E         
+E         - entries/e6c91447abcd47019c201a87d837d325/relation
+E         ?                                           ^^^^^
+E         + entries/e6c91447abcd47019c201a87d837d325/person_name
+E         ?                                          ++ ^  +++++)
+
+tests/live/test_gemma_live.py:330: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     bolo.voice:voice.py:148 visit c5a36fff5ee4476facadacb98f9eba00 started (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "extract", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "7e7b83f27be5", "lang": "bn", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 14288, "model_duration_ms": 14263, "fields": {"confirmed": 6, "needs_check": 1, "missing": 2}}
+_ test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back[bn-demo-asha-3-\u0986\u099c \u09b8\u09cb\u09a8\u09be\u09b0\u09aa\u09c1\u09b0\u09c7 \u09ac\u09be\u09b0\u09cb\u099f\u09be \u09ac\u09be\u09a1\u09bc\u09bf \u0997\u09c7\u09b2\u09be\u09ae\u0964 \u09b0\u09b9\u09bf\u09ae \u09ad\u09be\u0987\u09af\u09bc\u09c7\u09b0 \u09ae\u09c7\u09af\u09bc\u09c7\u09b0 \u09a4\u09bf\u09a8 \u09a6\u09bf\u09a8 \u09a7\u09b0\u09c7 \u099c\u09cd\u09ac\u09b0, \u09aa\u09bf \u098f\u0987\u099a \u09b8\u09bf-\u09a4\u09c7 \u09aa\u09be\u09a0\u09bf\u09af\u09bc\u09c7\u099b\u09bf\u0964-\u09ae\u09a8\u09c7 \u09b9\u09af\u09bc \u09b8\u09be\u09a4 \u09ac\u099b\u09b0-\u09b8\u09be\u09a4 \u09ac\u099b\u09b0-\u09a0\u09bf\u0995 \u0995\u09b0\u09c7 \u09ac\u09b2\u09c1\u09a8 \u2014 ] _
+
+client = <starlette.testclient.TestClient object at 0x10ac46de0>, lang = 'bn'
+worker = 'demo-asha-3'
+transcript = 'আজ সোনারপুরে বারোটা বাড়ি গেলাম। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, পি এইচ সি-তে পাঠিয়েছি।'
+unsure = 'মনে হয় সাত বছর', sure = 'সাত বছর', prefix = 'ঠিক করে বলুন — '
+
+    @pytest.mark.parametrize("lang,worker,transcript,unsure,sure,prefix", [
+        ("hi", "demo-asha-1", "आज रामपुर में बारह घर गई। रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा।",
+         "शायद सात साल", "सात साल", "ठीक-ठीक बताइए — "),
+        ("bn", "demo-asha-3", "আজ সোনারপুরে বারোটা বাড়ি গেলাম। রহিম ভাইয়ের মেয়ের তিন দিন ধরে জ্বর, পি এইচ সি-তে পাঠিয়েছি।",
+         "মনে হয় সাত বছর", "সাত বছর", "ঠিক করে বলুন — "),
+    ])
+    def test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back(client, lang, worker, transcript, unsure, sure, prefix):
+        body = start(client, lang, worker, transcript)
+        path = body["next"]["path"]
+>       assert path.endswith("/age_years"), body["next"]
+E       AssertionError: {'kind': 'ask', 'path': 'entries/29f391bb043c4181aa83717be8607580/relation', 'text': 'অসুস্থ কি রহিম ভাই নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, রহিম ভাই-এর সঙ্গে তাঁর সম্পর্ক কী?', 'audio_url': None, ...}
+E       assert False
+E        +  where False = <built-in method endswith of str object at 0x10b68ab50>('/age_years')
+E        +    where <built-in method endswith of str object at 0x10b68ab50> = 'entries/29f391bb043c4181aa83717be8607580/relation'.endswith
+
+tests/live/test_gemma_live.py:359: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     bolo.voice:voice.py:148 visit 0a70e68112fb4555886217302173581b started (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "extract", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "d1babdc8923a", "lang": "bn", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 13317, "model_duration_ms": 13299, "fields": {"confirmed": 7, "needs_check": 1, "missing": 1}}
+=========================== short test summary info ============================
+FAILED tests/live/test_gemma_live.py::test_hindi_visit_end_to_end_with_real_gemma
+FAILED tests/live/test_gemma_live.py::test_english_contextual_spelling_and_age_correction
+FAILED tests/live/test_gemma_live.py::test_english_relative_is_the_patient - ...
+FAILED tests/live/test_gemma_live.py::test_a_misheard_relation_is_asked_about_not_invented
+FAILED tests/live/test_gemma_live.py::test_an_unsure_answer_is_asked_again_and_a_sure_one_is_read_back[bn-demo-asha-3-\u0986\u099c \u09b8\u09cb\u09a8\u09be\u09b0\u09aa\u09c1\u09b0\u09c7 \u09ac\u09be\u09b0\u09cb\u099f\u09be \u09ac\u09be\u09a1\u09bc\u09bf \u0997\u09c7\u09b2\u09be\u09ae\u0964 \u09b0\u09b9\u09bf\u09ae \u09ad\u09be\u0987\u09af\u09bc\u09c7\u09b0 \u09ae\u09c7\u09af\u09bc\u09c7\u09b0 \u09a4\u09bf\u09a8 \u09a6\u09bf\u09a8 \u09a7\u09b0\u09c7 \u099c\u09cd\u09ac\u09b0, \u09aa\u09bf \u098f\u0987\u099a \u09b8\u09bf-\u09a4\u09c7 \u09aa\u09be\u09a0\u09bf\u09af\u09bc\u09c7\u099b\u09bf\u0964-\u09ae\u09a8\u09c7 \u09b9\u09af\u09bc \u09b8\u09be\u09a4 \u09ac\u099b\u09b0-\u09b8\u09be\u09a4 \u09ac\u099b\u09b0-\u09a0\u09bf\u0995 \u0995\u09b0\u09c7 \u09ac\u09b2\u09c1\u09a8 \u2014 ]
+5 failed, 23 passed in 376.39s (0:06:16)

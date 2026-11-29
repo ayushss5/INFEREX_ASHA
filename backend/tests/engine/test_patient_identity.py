@@ -52,14 +52,14 @@ def test_bengali_asks_who_is_sick_instead_of_taking_rahim_as_the_patient(bn, rel
     v = bn_visit(relation, evidence)
     nxt = plan_next(v, bn, None, None)
     assert nxt.kind == "ask" and nxt.path == rel_path(v)
-    assert nxt.text == "অসুস্থ কে — রহিম ভাই নিজে, নাকি ওঁর পরিবারের অন্য কেউ?"
+    assert nxt.text == "অসুস্থ কি রহিম ভাই নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, রহিম ভাই-এর সঙ্গে তাঁর সম্পর্ক কী?"
 
 
 def test_hindi_asks_who_is_sick_when_the_relation_word_was_misheard(hi):
     v = hi_visit()
     nxt = plan_next(v, hi, None, None)
     assert nxt.path == rel_path(v)
-    assert nxt.text == "बीमार कौन है — रमेश जी खुद, या उनके परिवार में कोई और?"
+    assert nxt.text == "क्या बीमार रमेश जी खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो रमेश जी से उनका क्या रिश्ता है?"
 
 
 def test_the_age_is_never_asked_before_the_patient_is_known(hi, bn):
@@ -74,7 +74,8 @@ def test_a_supported_relation_needs_no_identity_question(hi):
     v = validate_visit(Visit(worker_id="demo-asha-1", language="hi", entries=[sick], village=said("रामपुर", "रामपुर"),
                              households_visited=said(12, "बारह घर"),
                              transcript=["आज रामपुर में बारह घर गई रमेश जी के बेटे को बुखार है पी एच सी भेजा"]), hi)
-    assert plan_next(v, hi, None, None).text == "रमेश जी के बेटे की उम्र कितनी है?"
+    # no question about who is ill; the next one (how long, as no duration was said) names the son
+    assert plan_next(v, hi, None, None).text == "रमेश जी के बेटे को बीमार हुए कितना समय हो गया?"
 
 
 def test_a_relation_given_as_a_word_is_stored_as_its_code(bn):

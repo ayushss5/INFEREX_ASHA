@@ -43,6 +43,9 @@ def test_patient_identity_then_age_are_still_required(en):
     draft.transcript.append("The name is Anjali.")
     assert plan_next(validate_visit(draft, en), en, None, None).path.endswith("/relation")
     draft.entries[0].relation = Field(value="self", source="picker")
+    # no duration was said: how long is asked before the age
+    assert plan_next(validate_visit(draft, en), en, None, None).path.endswith("/duration_days")
+    draft.entries[0].duration_days = Field(value=2, source="picker")
     assert plan_next(validate_visit(draft, en), en, None, None).path.endswith("/age_years")
     draft.entries[0].relation = Field(source="picker")
     draft.entries[0].age_years = field(7, "about seven")

@@ -1,0 +1,377 @@
+{
+  "synthetic": true,
+  "endpoint": "http://127.0.0.1:8765",
+  "decoder": null,
+  "summary": {
+    "hi": {
+      "transcripts": 4,
+      "cases": 4,
+      "wer": 0.0652,
+      "cer": 0.0066,
+      "critical": {
+        "place": [
+          1,
+          1
+        ],
+        "number": [
+          3,
+          3
+        ],
+        "date": [
+          1,
+          1
+        ],
+        "name": [
+          1,
+          1
+        ],
+        "relationship": [
+          1,
+          1
+        ],
+        "age": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          1
+        ],
+        "negation": [
+          2,
+          2
+        ],
+        "term": [
+          3,
+          5
+        ]
+      },
+      "median_rtf": 0.1098,
+      "p50_ms": 469.43,
+      "p95_ms": null,
+      "p99_ms": null
+    },
+    "bn": {
+      "transcripts": 4,
+      "cases": 4,
+      "wer": 0.5,
+      "cer": 0.1905,
+      "critical": {
+        "place": [
+          1,
+          1
+        ],
+        "number": [
+          3,
+          3
+        ],
+        "date": [
+          1,
+          1
+        ],
+        "name": [
+          0,
+          1
+        ],
+        "relationship": [
+          0,
+          1
+        ],
+        "age": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          1
+        ],
+        "negation": [
+          2,
+          2
+        ],
+        "term": [
+          2,
+          5
+        ]
+      },
+      "median_rtf": 0.0742,
+      "p50_ms": 423.68,
+      "p95_ms": null,
+      "p99_ms": null
+    }
+  },
+  "cases": [
+    {
+      "id": "hi-count",
+      "group": "hi",
+      "reference": "आज तेरह जून को मैंने रामपुर में बारह घर देखे।",
+      "text": "आज तेरह जून को मैंने रामपुर में बारह घर देखे",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.13,
+        "queue": 0.0,
+        "asr": 481.19
+      },
+      "route": "hi",
+      "ms": 485.75,
+      "rtf": 0.1538,
+      "audio_seconds": 3.158,
+      "sha256": "d6d38b4bf552e15f8a06133a25febe1f732052e4a659bca2f489549db1336741",
+      "word_errors": 0,
+      "word_count": 10,
+      "character_errors": 0,
+      "character_count": 35,
+      "critical": {
+        "place": [
+          true
+        ],
+        "number": [
+          true
+        ],
+        "date": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-age",
+      "group": "hi",
+      "reference": "मीना की बेटी सात साल की है। उसे तीन दिन से खाँसी है लेकिन बुखार नहीं है।",
+      "text": "मीना की बेटी सात साल की है उसे तीन दिन से खाँसी है लेकिन बुखार नहीं है",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.21,
+        "queue": 0.0,
+        "asr": 582.44
+      },
+      "route": "hi",
+      "ms": 587.19,
+      "rtf": 0.109,
+      "audio_seconds": 5.385,
+      "sha256": "3875adde3297bd9a2a4c685fc4aad72b94843415f9b2d035d9045872dd6b639b",
+      "word_errors": 0,
+      "word_count": 17,
+      "character_errors": 0,
+      "character_count": 54,
+      "critical": {
+        "name": [
+          true
+        ],
+        "relationship": [
+          true
+        ],
+        "age": [
+          true
+        ],
+        "duration": [
+          true
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-programme",
+      "group": "hi",
+      "reference": "आंगनवाड़ी में आशा और ए एन एम ने टीकाकरण की तारीख बताई।",
+      "text": "आंगनवााड़ी में आशा और ए एनएम ने टीकाकरण की तारीख बताई",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.32,
+        "queue": 0.0,
+        "asr": 450.59
+      },
+      "route": "hi",
+      "ms": 453.1,
+      "rtf": 0.1106,
+      "audio_seconds": 4.098,
+      "sha256": "ba10b62f5e42fb1a5c995fea4a754b06bc4f9b153d7a8427c533fd8d6bc5ab87",
+      "word_errors": 3,
+      "word_count": 12,
+      "character_errors": 1,
+      "character_count": 42,
+      "critical": {
+        "term": [
+          false,
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-correction",
+      "group": "hi",
+      "reference": "सोलह घर गए। नहीं, सत्रह घर गए।",
+      "text": "सोलह घर गए नहीं सत्रह घर गए",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.15,
+        "queue": 0.0,
+        "asr": 207.67
+      },
+      "route": "hi",
+      "ms": 209.18,
+      "rtf": 0.0742,
+      "audio_seconds": 2.819,
+      "sha256": "95e4d7cb53ebcba6d31d5a7c0fada42fd469d71a55281d6c8f7e8b99ebf7d359",
+      "word_errors": 0,
+      "word_count": 7,
+      "character_errors": 0,
+      "character_count": 21,
+      "critical": {
+        "number": [
+          true,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-count",
+      "group": "bn",
+      "reference": "আজ তেরো জুন আমি লক্ষ্মীপুরে বারোটা বাড়ি গিয়েছি।",
+      "text": "আজ তেরো জুন আমি লক্ষ্মীপুরে বারোটা বারই গিজিরেছি",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.21,
+        "queue": 0.0,
+        "asr": 338.68
+      },
+      "route": "bn",
+      "ms": 340.45,
+      "rtf": 0.0731,
+      "audio_seconds": 4.656,
+      "sha256": "b2df3c9181cceffafd9fc6ff7ae94891c6d88c6f668b2495f40b269b5923ad8b",
+      "word_errors": 2,
+      "word_count": 8,
+      "character_errors": 6,
+      "character_count": 41,
+      "critical": {
+        "place": [
+          true
+        ],
+        "number": [
+          true
+        ],
+        "date": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-age",
+      "group": "bn",
+      "reference": "মীনার মেয়ের বয়স সাত বছর। তিন দিন ধরে কাশি আছে, জ্বর নেই।",
+      "text": "মিনার মেয়রের বড় সাত বছর তিন দিন ধরে কাশি আছে জ্বর নেই",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.3,
+        "queue": 0.0,
+        "asr": 506.84
+      },
+      "route": "bn",
+      "ms": 509.05,
+      "rtf": 0.0724,
+      "audio_seconds": 7.034,
+      "sha256": "c09b41b47dec605e26ee41a62a6f481794d81eecd8e066e94e8d4343acc89a0f",
+      "word_errors": 3,
+      "word_count": 12,
+      "character_errors": 4,
+      "character_count": 44,
+      "critical": {
+        "name": [
+          false
+        ],
+        "relationship": [
+          false
+        ],
+        "age": [
+          true
+        ],
+        "duration": [
+          true
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-programme",
+      "group": "bn",
+      "reference": "আশা আর এ এন এম অঙ্গনওয়াড়িতে টিকার তারিখ জানিয়েছেন।",
+      "text": "আশার এইএনএম অঙ্গনজারিতে টিকার তারিখ জানিয়ে রয়েছেন",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.36,
+        "queue": 0.0,
+        "asr": 384.31
+      },
+      "route": "bn",
+      "ms": 386.7,
+      "rtf": 0.0829,
+      "audio_seconds": 4.667,
+      "sha256": "545e2cccbc687582132abbe3d5e1fb06a5b3ca7d7cca047d4397d3ea5ad2c5c9",
+      "word_errors": 8,
+      "word_count": 9,
+      "character_errors": 11,
+      "character_count": 44,
+      "critical": {
+        "term": [
+          false,
+          false,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-correction",
+      "group": "bn",
+      "reference": "ষোলোটা বাড়ি গিয়েছি। না, সতেরোটা বাড়ি গিয়েছি।",
+      "text": "ষোলোটা বার্ডি গিজিয়েছি না সতেরোটা বার্ডি গি জিরেছি",
+      "status": 200,
+      "review": [],
+      "server_timing": {
+        "prep": 0.52,
+        "queue": 0.0,
+        "asr": 458.32
+      },
+      "route": "bn",
+      "ms": 460.66,
+      "rtf": 0.0753,
+      "audio_seconds": 6.117,
+      "sha256": "e3ede4b49a5d2b490cc96624e600826408c1ae554ec12dbe04698fc874e7547b",
+      "word_errors": 5,
+      "word_count": 7,
+      "character_errors": 11,
+      "character_count": 39,
+      "critical": {
+        "number": [
+          true,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    }
+  ]
+}

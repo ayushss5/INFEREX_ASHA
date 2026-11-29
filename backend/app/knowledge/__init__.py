@@ -16,6 +16,8 @@ PROGRAM_FOR_TYPE: dict[str, dict] = {p["entry_type"]: p for p in PROGRAMS}
 CHOICE_FIELDS: dict[str, tuple[str, ...]] = {
     name: tuple(spec["choices"]) for p in PROGRAMS for name, spec in p["fields"].items() if "choices" in spec
 }
+# not a programme rule: whether she referred a sick patient (app/schemas.py), answered yes or no like the fields above
+CHOICE_FIELDS["referred"] = ("yes", "no")
 PROGRAM_RANGES: dict[str, tuple[int, int]] = {name: tuple(r) for p in PROGRAMS for name, r in p["ranges"].items()}
 
 

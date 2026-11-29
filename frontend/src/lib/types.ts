@@ -16,6 +16,8 @@ export const ENTRY_FIELDS = [
   "person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to",
   // programme visits (backend/app/knowledge/programs.json)
   "pregnancy_month", "anc_checkups", "baby_age_days", "delivery_place", "breastfeeding", "child_age_months", "immunization_up_to_date",
+  // the patient's own name when they are someone's relative; whether she referred them ("yes" / "no")
+  "patient_name", "referred",
 ] as const;
 export type EntryFieldName = (typeof ENTRY_FIELDS)[number];
 

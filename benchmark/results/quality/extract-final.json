@@ -1,0 +1,2792 @@
+{
+  "model": "gemma4:latest",
+  "synthetic": true,
+  "summary": {
+    "cases": 20,
+    "schema_valid": 20,
+    "precision": 1.0,
+    "recall": 0.9725,
+    "f1": 0.986,
+    "raw_unsupported": [
+      2,
+      111
+    ],
+    "confirmed_unsupported": [
+      0,
+      106
+    ],
+    "fields": {
+      "village": [
+        17,
+        17
+      ],
+      "households_visited": [
+        13,
+        16
+      ],
+      "person_name": [
+        15,
+        15
+      ],
+      "relation": [
+        14,
+        14
+      ],
+      "age_years": [
+        4,
+        4
+      ],
+      "vaccine": [
+        6,
+        6
+      ],
+      "count": [
+        6,
+        6
+      ],
+      "symptoms": [
+        15,
+        15
+      ],
+      "duration_days": [
+        3,
+        3
+      ],
+      "referred_to": [
+        13,
+        13
+      ]
+    },
+    "next_step": [
+      5,
+      5
+    ],
+    "model_ms_p50": 9012.25,
+    "validation_ms_p50": 8.44,
+    "planning_ms_p50": 0.08
+  },
+  "cases": [
+    {
+      "id": "hi-plain",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 1,
+          "exact": 1
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "model_ms": 9116.85,
+      "validation_ms": 13.07,
+      "planning_ms": 0.08,
+      "ollama": {
+        "total_duration": 9055805375,
+        "load_duration": 31686834,
+        "prompt_eval_count": 842,
+        "prompt_eval_duration": 713126000,
+        "eval_count": 260,
+        "eval_duration": 8094974000
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "गीता",
+            "evidence": "गीता",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "बेटी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "दस्त",
+            "evidence": "दस्त",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "duration_days": {
+            "value": 2,
+            "evidence": "दो दिन",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "CHC",
+            "evidence": "सी एच सी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hi-selfcorr",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "model_ms": 8783.27,
+      "validation_ms": 7.41,
+      "planning_ms": 0.21,
+      "ollama": {
+        "total_duration": 8766461250,
+        "load_duration": 1810916,
+        "prompt_eval_count": 838,
+        "prompt_eval_duration": 129769000,
+        "eval_count": 264,
+        "eval_duration": 8624636000
+      },
+      "next": "readback",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": {
+            "value": "polio",
+            "evidence": "पोलियो का टीका",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 3,
+            "evidence": "तीन बच्चों को",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hi-codemix",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 8418.37,
+      "validation_ms": 5.64,
+      "planning_ms": 0.06,
+      "ollama": {
+        "total_duration": 8397155208,
+        "load_duration": 5792042,
+        "prompt_eval_count": 844,
+        "prompt_eval_duration": 153487000,
+        "eval_count": 259,
+        "eval_duration": 8205713000
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "मोहन जी",
+            "evidence": "मोहन जी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "son",
+            "evidence": "बेटे",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "fever",
+            "evidence": "fever",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "PHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hi-missing",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "fields": {
+        "village": {
+          "expected": 0,
+          "exact": 0
+        },
+        "households_visited": {
+          "expected": 0,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "model_ms": 6273.07,
+      "validation_ms": 2.02,
+      "planning_ms": 0.05,
+      "ollama": {
+        "total_duration": 6262019917,
+        "load_duration": 2643167,
+        "prompt_eval_count": 818,
+        "prompt_eval_duration": 149614000,
+        "eval_count": 185,
+        "eval_duration": 6094004000
+      },
+      "next": "village",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": {
+            "value": "measles",
+            "evidence": "खसरे का टीका",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 2,
+            "evidence": "दो बच्चों",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hi-contradiction",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 5
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 8492.03,
+      "validation_ms": 5.2,
+      "planning_ms": 0.06,
+      "ollama": {
+        "total_duration": 8481208792,
+        "load_duration": 1599167,
+        "prompt_eval_count": 831,
+        "prompt_eval_duration": 142767000,
+        "eval_count": 255,
+        "eval_duration": 8312673000
+      },
+      "next": "households_visited",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "रेखा",
+            "evidence": "रेखा",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "mother",
+            "evidence": "माँ",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "खांसी",
+            "evidence": "खांसी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "पी एच सी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bn-plain",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 1,
+          "exact": 1
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "model_ms": 8987.83,
+      "validation_ms": 19.44,
+      "planning_ms": 0.11,
+      "ollama": {
+        "total_duration": 8968468625,
+        "load_duration": 4040916,
+        "prompt_eval_count": 844,
+        "prompt_eval_duration": 317243000,
+        "eval_count": 268,
+        "eval_duration": 8483737999
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "গীতা",
+            "evidence": "গীতার",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "মেয়ের",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "পেট খারাপ",
+            "evidence": "পেট খারাপ",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "duration_days": {
+            "value": 2,
+            "evidence": "দুই দিন",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "CHC",
+            "evidence": "সি এইচ সি-তে",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bn-selfcorr",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "model_ms": 6586.21,
+      "validation_ms": 9.47,
+      "planning_ms": 0.08,
+      "ollama": {
+        "total_duration": 6571038583,
+        "load_duration": 4865417,
+        "prompt_eval_count": 843,
+        "prompt_eval_duration": 150697000,
+        "eval_count": 198,
+        "eval_duration": 6390633000
+      },
+      "next": "readback",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": {
+            "value": "polio",
+            "evidence": "পোলিওর",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 3,
+            "evidence": "তিনটে",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bn-codemix",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 8002.47,
+      "validation_ms": 17.54,
+      "planning_ms": 0.05,
+      "ollama": {
+        "total_duration": 7985515917,
+        "load_duration": 1376709,
+        "prompt_eval_count": 840,
+        "prompt_eval_duration": 138531000,
+        "eval_count": 257,
+        "eval_duration": 7831211000
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "করিম ভাই",
+            "evidence": "করিম ভাই",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "son",
+            "evidence": "ছেলের",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "fever",
+            "evidence": "fever",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "PHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bn-missing",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "fields": {
+        "village": {
+          "expected": 0,
+          "exact": 0
+        },
+        "households_visited": {
+          "expected": 0,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "model_ms": 6473.32,
+      "validation_ms": 4.2,
+      "planning_ms": 0.07,
+      "ollama": {
+        "total_duration": 6455525333,
+        "load_duration": 3887833,
+        "prompt_eval_count": 813,
+        "prompt_eval_duration": 152145000,
+        "eval_count": 183,
+        "eval_duration": 6285515000
+      },
+      "next": "village",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": {
+            "value": "measles",
+            "evidence": "হামের",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 2,
+            "evidence": "দুটো",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bn-contradiction",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 5
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 9036.67,
+      "validation_ms": 16.17,
+      "planning_ms": 0.09,
+      "ollama": {
+        "total_duration": 9012255541,
+        "load_duration": 5251333,
+        "prompt_eval_count": 832,
+        "prompt_eval_duration": 139276000,
+        "eval_count": 260,
+        "eval_duration": 8845376000
+      },
+      "next": "households_visited",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "রিনা",
+            "evidence": "রিনার",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "mother",
+            "evidence": "মায়ের",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "কাশি",
+            "evidence": "কাশি",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "পি এইচ সি-তে",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-plain",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 1,
+          "exact": 1
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "model_ms": 8852.28,
+      "validation_ms": 6.44,
+      "planning_ms": 0.05,
+      "ollama": {
+        "total_duration": 8838195542,
+        "load_duration": 4455125,
+        "prompt_eval_count": 1072,
+        "prompt_eval_duration": 319568000,
+        "eval_count": 260,
+        "eval_duration": 8342743000
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Geeta",
+            "evidence": "Geeta's",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "daughter",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "diarrhoea",
+            "evidence": "diarrhoea",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "duration_days": {
+            "value": 2,
+            "evidence": "two days",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "CHC",
+            "evidence": "CHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-selfcorr",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 13,
+        "predicted": 4
+      },
+      "model_ms": 10707.87,
+      "validation_ms": 5.19,
+      "planning_ms": 0.11,
+      "ollama": {
+        "total_duration": 10689457417,
+        "load_duration": 4518708,
+        "prompt_eval_count": 1056,
+        "prompt_eval_duration": 230261000,
+        "eval_count": 285,
+        "eval_duration": 10433100000
+      },
+      "next": "readback",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_given",
+          "vaccine": {
+            "value": "polio",
+            "evidence": "polio vaccine",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 3,
+            "evidence": "Three children",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-codemix",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 10921.68,
+      "validation_ms": 4.51,
+      "planning_ms": 0.06,
+      "ollama": {
+        "total_duration": 10903468458,
+        "load_duration": 1578375,
+        "prompt_eval_count": 1062,
+        "prompt_eval_duration": 180897000,
+        "eval_count": 260,
+        "eval_duration": 10699637000
+      },
+      "next": "age_years",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Mohan ji",
+            "evidence": "Mohan ji",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "son",
+            "evidence": "son",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "bukhaar",
+            "evidence": "bukhaar",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "PHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-missing",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "fields": {
+        "village": {
+          "expected": 0,
+          "exact": 0
+        },
+        "households_visited": {
+          "expected": 0,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 0,
+          "exact": 0
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 1,
+          "exact": 1
+        },
+        "count": {
+          "expected": 1,
+          "exact": 1
+        },
+        "symptoms": {
+          "expected": 0,
+          "exact": 0
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 15,
+        "predicted": 2
+      },
+      "model_ms": 8231.98,
+      "validation_ms": 1.74,
+      "planning_ms": 0.03,
+      "ollama": {
+        "total_duration": 8221720875,
+        "load_duration": 6317292,
+        "prompt_eval_count": 1033,
+        "prompt_eval_duration": 223794000,
+        "eval_count": 182,
+        "eval_duration": 7971035000
+      },
+      "next": "village",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "vaccine_due",
+          "vaccine": {
+            "value": "measles",
+            "evidence": "measles",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "count": {
+            "value": 2,
+            "evidence": "Two",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-contradiction",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 5
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 11016.82,
+      "validation_ms": 9.67,
+      "planning_ms": 0.05,
+      "ollama": {
+        "total_duration": 11005788792,
+        "load_duration": 1457167,
+        "prompt_eval_count": 1065,
+        "prompt_eval_duration": 236370000,
+        "eval_count": 258,
+        "eval_duration": 10755305000
+      },
+      "next": "households_visited",
+      "expected_next": null,
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Rekha",
+            "evidence": "Rekha's",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "mother",
+            "evidence": "Rekha's mother",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "cough",
+            "evidence": "cough",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "PHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-patients",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 20,
+        "predicted": 12
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 2,
+          "exact": 2
+        },
+        "relation": {
+          "expected": 2,
+          "exact": 2
+        },
+        "age_years": {
+          "expected": 2,
+          "exact": 2
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 2,
+          "exact": 2
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 2,
+          "exact": 2
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 20,
+        "predicted": 12
+      },
+      "model_ms": 19392.21,
+      "validation_ms": 22.97,
+      "planning_ms": 0.1,
+      "ollama": {
+        "total_duration": 19378384000,
+        "load_duration": 3786542,
+        "prompt_eval_count": 1124,
+        "prompt_eval_duration": 301729000,
+        "eval_count": 456,
+        "eval_duration": 19049854000
+      },
+      "next": "readback",
+      "expected_next": "readback",
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Rahul Das",
+            "evidence": "Rahul Das's",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "mother",
+            "evidence": "mother",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "age_years": {
+            "value": 60,
+            "evidence": "60 years old",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "fever",
+            "evidence": "fever",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "PHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        },
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Aman Sen",
+            "evidence": "Aman Sen's",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "daughter",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "age_years": {
+            "value": 7,
+            "evidence": "7 years old",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "cough",
+            "evidence": "cough",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "CHC",
+            "evidence": "CHC",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "english-uncertain",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 14,
+        "predicted": 3
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 0,
+          "exact": 0
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 0,
+          "exact": 0
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "unsupported": 1,
+        "unknown_slots": 14,
+        "predicted": 4
+      },
+      "model_ms": 16238.91,
+      "validation_ms": 5.65,
+      "planning_ms": 0.03,
+      "ollama": {
+        "total_duration": 16226261041,
+        "load_duration": 2234041,
+        "prompt_eval_count": 1059,
+        "prompt_eval_duration": 206631000,
+        "eval_count": 370,
+        "eval_duration": 16005163000
+      },
+      "next": "households_visited",
+      "expected_next": "households_visited",
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Rahul Das",
+            "evidence": "Rahul Das's house",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "fever",
+            "evidence": "fever",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "english-direct",
+      "lang": "en",
+      "valid": true,
+      "confirmed": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 1,
+          "exact": 1
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 0,
+          "exact": 0
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "model_ms": 16116.74,
+      "validation_ms": 20.24,
+      "planning_ms": 0.16,
+      "ollama": {
+        "total_duration": 16099550500,
+        "load_duration": 4471291,
+        "prompt_eval_count": 1064,
+        "prompt_eval_duration": 230860000,
+        "eval_count": 257,
+        "eval_duration": 15821859000
+      },
+      "next": "referred_to",
+      "expected_next": "referred_to",
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "Rahul Das",
+            "evidence": "Rahul Das",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "self",
+            "evidence": "I visited Rahul Das today. He is 25 years old and has a fever.",
+            "confidence": null,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "age_years": {
+            "value": 25,
+            "evidence": "25 years old",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "fever",
+            "evidence": "fever",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hindi-hedged-age",
+      "lang": "hi",
+      "valid": true,
+      "confirmed": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 11,
+        "predicted": 6
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 0,
+          "exact": 0
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 0,
+        "unsupported": 1,
+        "unknown_slots": 11,
+        "predicted": 7
+      },
+      "model_ms": 16705.24,
+      "validation_ms": 56.57,
+      "planning_ms": 2.62,
+      "ollama": {
+        "total_duration": 16621691083,
+        "load_duration": 14573916,
+        "prompt_eval_count": 847,
+        "prompt_eval_duration": 273191000,
+        "eval_count": 261,
+        "eval_duration": 16215442000
+      },
+      "next": "age_years",
+      "expected_next": "age_years",
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "रेखा",
+            "evidence": "रेखा",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "बेटी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "age_years": {
+            "value": 7,
+            "evidence": "7 साल",
+            "confidence": 0.5,
+            "status": "needs_check",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "खांसी",
+            "evidence": "खांसी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "PHC",
+            "evidence": "पी एच सी",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bengali-denied-symptom",
+      "lang": "bn",
+      "valid": true,
+      "confirmed": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "fields": {
+        "village": {
+          "expected": 1,
+          "exact": 1
+        },
+        "households_visited": {
+          "expected": 1,
+          "exact": 1
+        },
+        "person_name": {
+          "expected": 1,
+          "exact": 1
+        },
+        "relation": {
+          "expected": 1,
+          "exact": 1
+        },
+        "age_years": {
+          "expected": 1,
+          "exact": 1
+        },
+        "vaccine": {
+          "expected": 0,
+          "exact": 0
+        },
+        "count": {
+          "expected": 0,
+          "exact": 0
+        },
+        "symptoms": {
+          "expected": 1,
+          "exact": 1
+        },
+        "duration_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "referred_to": {
+          "expected": 1,
+          "exact": 1
+        },
+        "pregnancy_month": {
+          "expected": 0,
+          "exact": 0
+        },
+        "anc_checkups": {
+          "expected": 0,
+          "exact": 0
+        },
+        "baby_age_days": {
+          "expected": 0,
+          "exact": 0
+        },
+        "delivery_place": {
+          "expected": 0,
+          "exact": 0
+        },
+        "breastfeeding": {
+          "expected": 0,
+          "exact": 0
+        },
+        "child_age_months": {
+          "expected": 0,
+          "exact": 0
+        },
+        "immunization_up_to_date": {
+          "expected": 0,
+          "exact": 0
+        }
+      },
+      "raw": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "unsupported": 0,
+        "unknown_slots": 10,
+        "predicted": 7
+      },
+      "model_ms": 13892.19,
+      "validation_ms": 21.37,
+      "planning_ms": 0.13,
+      "ollama": {
+        "total_duration": 13789999250,
+        "load_duration": 25050416,
+        "prompt_eval_count": 848,
+        "prompt_eval_duration": 305523000,
+        "eval_count": 264,
+        "eval_duration": 13344463000
+      },
+      "next": "readback",
+      "expected_next": "readback",
+      "entries": [
+        {
+          "type": "sick_referral",
+          "person_name": {
+            "value": "রিনা",
+            "evidence": "রিনার",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "relation": {
+            "value": "daughter",
+            "evidence": "মেয়ের",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "age_years": {
+            "value": 7,
+            "evidence": "সাত বছর",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "symptoms": {
+            "value": "কাশি",
+            "evidence": "কাশি",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          },
+          "referred_to": {
+            "value": "হাসপাতালে",
+            "evidence": "হাসপাতালে",
+            "confidence": 1.0,
+            "status": "confirmed",
+            "source": "extracted"
+          }
+        }
+      ]
+    }
+  ]
+}

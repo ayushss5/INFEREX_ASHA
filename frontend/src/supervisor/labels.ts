@@ -1,3 +1,4 @@
+import { durationInEnglish } from "../lib/duration";
 import type { EntryFieldName, EntryType } from "../lib/types";
 
 // The supervisor view is in English (ANM desktop review); record content stays in the language it was spoken in.
@@ -10,7 +11,7 @@ export const FIELD_LABEL: Record<string, string> = {
   vaccine: "Vaccine",
   count: "Children",
   symptoms: "Problem (as reported)",
-  duration_days: "Days unwell",
+  duration_days: "Unwell for",
   referred_to: "Referral",
   pregnancy_month: "Months pregnant",
   anc_checkups: "ANC check-ups",
@@ -19,6 +20,8 @@ export const FIELD_LABEL: Record<string, string> = {
   breastfeeding: "Breastfeeding",
   child_age_months: "Age (months)",
   immunization_up_to_date: "Vaccines up to date (MCP card)",
+  patient_name: "Patient's own name",
+  referred: "Referred",
 };
 
 export const ENTRY_LABEL: Record<string, string> = {
@@ -70,17 +73,20 @@ export const RELATION_LABEL: Record<string, string> = {
   grandson: "Grandson",
   granddaughter: "Granddaughter",
   daughter_in_law: "Daughter-in-law",
+  brother: "Brother",
+  sister: "Sister",
 };
 
 export const CHOICE_LABEL: Record<string, Record<string, string>> = {
   delivery_place: { home: "Home", facility: "Health facility" },
   breastfeeding: { yes: "Yes", no: "No" },
   immunization_up_to_date: { yes: "Yes", no: "No" },
+  referred: { yes: "Yes", no: "No" },
 };
 
 // Mirrors backend REQUIRED (schemas.py + programs.json) so missing programme fields are never hidden in supervisor detail.
 export const REQUIRED_BY_TYPE: Record<EntryType, EntryFieldName[]> = {
-  sick_referral: ["person_name", "relation", "symptoms", "referred_to", "age_years"],
+  sick_referral: ["person_name", "relation", "symptoms", "duration_days", "referred", "referred_to", "age_years"],
   vaccine_due: ["vaccine", "count"],
   vaccine_given: ["vaccine", "count"],
   home_visit: [],
@@ -94,6 +100,7 @@ export function formatSupervisorValue(field: string, value: string | number | nu
   const str = String(value);
   if (field === "relation") return RELATION_LABEL[str] ?? str;
   if (field in CHOICE_LABEL) return CHOICE_LABEL[field][str] ?? str;
+  if (field === "duration_days") return durationInEnglish(value);   // "3 days", or her unit: "2 months"
   return value;
 }
 

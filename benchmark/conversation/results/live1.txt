@@ -1,0 +1,23 @@
+...............F
+=================================== FAILURES ===================================
+___________ test_a_patient_named_directly_is_asked_about_not_assumed ___________
+
+client = <starlette.testclient.TestClient object at 0x108d8bce0>
+
+    def test_a_patient_named_directly_is_asked_about_not_assumed(client):
+        body = start(client, "hi", "demo-asha-1", "आज रामपुर में बारह घर गई। सीता को तीन दिन से बुखार है, पी एच सी भेजा।")
+        entry = sick(body["visit"])
+>       assert entry["relation"]["status"] != "confirmed", entry["relation"]
+E       AssertionError: {'value': 'self', 'evidence': 'सीता को तीन दिन से बुखार है, पी एच सी भेजा।', 'confidence': None, 'status': 'confirmed', ...}
+E       assert 'confirmed' != 'confirmed'
+
+tests/live/test_gemma_live.py:264: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     bolo.voice:voice.py:148 visit 52fd411610914076b27f8165ae9074df started (typed, ollama:gemma4:latest)
+INFO     bolo.inference:voice.py:168 inference {"op": "extract", "provider_selected": "ollama:gemma4:latest", "model": "gemma4:latest", "request_id": "afa1c4041569", "lang": "hi", "engine": "gemma", "request_sent": true, "reached_ollama": true, "inference_completed": true, "schema_validation": "ok", "fallback": false, "fallback_reason": null, "duration_ms": 14429, "model_duration_ms": 14404, "fields": {"confirmed": 8, "needs_check": 0, "missing": 1}}
+--------------------------- Captured stdout teardown ---------------------------
+
+[live] 22 real Gemma calls: mean 9114 ms (model time 9092 ms)
+=========================== short test summary info ============================
+FAILED tests/live/test_gemma_live.py::test_a_patient_named_directly_is_asked_about_not_assumed
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!

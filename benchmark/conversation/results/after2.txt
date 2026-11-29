@@ -1,0 +1,209 @@
+
+### [en] REPORT: Today I visited one house in Rampur. Someone in the house has a fever.
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "fever[c]"}]
+   APP  (ask, person_name): What is the sick person's name?
+   WORKER: Rahul.   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (ask, duration_days): For how many days has Rahul been unwell?
+   WORKER: Rahul.   -> intent=answer by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (repeat, duration_days): Sorry, I didn't catch that. For how many days has Rahul been unwell?
+   WORKER: Rahul.   -> intent=answer by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (picker): For how many days has Rahul been unwell? Choose below.
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (ask, duration_days): For how many days has Rahul been unwell?
+   WORKER: Yes.   -> intent=unclear by=deterministic-yes-no
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (repeat, duration_days): Sorry, I didn't catch that. For how many days has Rahul been unwell?
+   WORKER: PHC.   -> intent=unclear by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (picker): For how many days has Rahul been unwell? Choose below.
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul has had a fever for four days. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "4[c]"}]
+   APP  (ask, referred): Did you refer Rahul to a health facility?
+   WORKER: No, I did not refer him.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "4[c]", "referred_to": "No referral[c]", "referred": "no[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 4 days for Rahul. You did not refer Rahul. Age 30 years. Is everything correct?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। घर में किसी को बुखार है।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "बुखार[c]"}]
+   APP  (ask, person_name): बीमार व्यक्ति का नाम क्या है?
+   WORKER: राहुल।   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (ask, duration_days): राहुल को बीमार हुए कितने दिन हो गए?
+   WORKER: राहुल।   -> intent=answer by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (repeat, duration_days): माफ़ कीजिए, समझ नहीं आया। राहुल को बीमार हुए कितने दिन हो गए?
+   WORKER: राहुल।   -> intent=answer by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (picker): राहुल को बीमार हुए कितने दिन हो गए? नीचे से चुनिए।
+
+### [en] REPORT: Today I visited one house in Rampur. Someone in the house has a fever.
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "fever[c]"}]
+   APP  (ask, person_name): What is the sick person's name?
+   WORKER: Rahul.   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]"}]
+   APP  (ask, duration_days): For how many days has Rahul been unwell?
+   WORKER: Three days.   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]", "duration_days": "3[c]"}]
+   APP  (ask, referred): Did you refer Rahul to a health facility?
+   WORKER: Yes.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred": "yes[c]"}]
+   APP  (ask, referred_to): Where did you refer Rahul?
+   WORKER: PHC.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): How old is Rahul?
+   WORKER: Thirty years.   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 3 days for Rahul and a referral to PHC. Age 30 years. Is everything correct?
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]"}]
+   APP  (ask, duration_days): For how many days has Rahul been unwell?
+   WORKER: Since yesterday.   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]", "duration_days": "1[c]"}]
+   APP  (ask, referred): Did you refer Rahul to a health facility?
+   WORKER: No, I did not refer him.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "cough[c]", "duration_days": "1[c]", "referred_to": "No referral[c]", "referred": "no[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported cough for 1 day for Rahul. You did not refer Rahul. Age 30 years. Is everything correct?
+
+### [en] REPORT: Today I visited one house in Rampur. Rahul has had a fever for four days. I referred Rahul to the PHC. He is 30 years old.
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "4[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 4 days for Rahul and a referral to PHC. Age 30 years. Is everything correct?
+
+### [en] REPORT: Today I visited one house in Rampur. Someone in the house has a fever.
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "fever[c]"}]
+   APP  (ask, person_name): What is the sick person's name?
+   WORKER: My mother Sita.   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "fever[c]", "patient_name": "Sita[c]"}]
+   APP  (ask, duration_days): For how many days has Sita been unwell?
+   WORKER: Three days.   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "patient_name": "Sita[c]"}]
+   APP  (ask, referred): Did you refer Sita to a health facility?
+   WORKER: Yes.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "patient_name": "Sita[c]", "referred": "yes[c]"}]
+   APP  (ask, referred_to): Where did you refer Sita?
+   WORKER: The district hospital.   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "District hospital[c]", "patient_name": "Sita[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): How old is Sita?
+   WORKER: Sixty years.   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "age_years": "60[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "District hospital[c]", "patient_name": "Sita[c]", "referred": "yes[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 3 days for your mother Sita and a referral to District hospital. Age 60 years. Is everything correct?
+
+### [en] REPORT: Today I visited one house in Rampur. Someone in the house has a fever for two days. I referred them to the PHC.
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "fever[c]", "duration_days": "2[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (ask, person_name): What is the sick person's name?
+   WORKER: The patient's name is Rahul.   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "Rahul[c]", "relation": "self[c]", "symptoms": "fever[c]", "duration_days": "2[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): How old is Rahul?
+   WORKER: Sorry, I meant Rohit.   -> intent=correct by=deterministic-correction
+   record: [{"type": "sick_referral", "person_name": "Rohit[c]", "relation": "self[c]", "symptoms": "fever[c]", "duration_days": "2[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): How old is Rohit?
+   WORKER: Twenty five.   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "Rohit[c]", "relation": "self[c]", "age_years": "25[c]", "symptoms": "fever[c]", "duration_days": "2[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 2 days for Rohit and a referral to PHC. Age 25 years. Is everything correct?
+
+### [en] REPORT: Today I visited one house in Rampur. Ramesh ji's son Rahul has had a fever for three days and I referred him to the PHC. His daughter Priya has had a cough for two days and was not referred. Rahul is 7 years old.
+   record: [{"type": "sick_referral", "person_name": "Ramesh ji[c]", "relation": "son[c]", "age_years": "7[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "patient_name": "Rahul[c]", "referred": "yes[c]"}, {"type": "sick_referral", "person_name": "None[m]", "relation": "daughter[c]", "symptoms": "cough[c]", "duration_days": "2[c]", "referred_to": "No referral[c]", "patient_name": "Priya[c]", "referred": "no[c]"}]
+   APP  (ask, age_years): How old is Priya?
+   WORKER: Five years.   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "Ramesh ji[c]", "relation": "son[c]", "age_years": "7[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "patient_name": "Rahul[c]", "referred": "yes[c]"}, {"type": "sick_referral", "person_name": "None[m]", "relation": "daughter[c]", "age_years": "5[c]", "symptoms": "cough[c]", "duration_days": "2[c]", "referred_to": "No referral[c]", "patient_name": "Priya[c]", "referred": "no[c]"}]
+   APP  (readback, ): You visited 1 house in Rampur. You reported fever for 3 days for Ramesh ji's son Rahul and a referral to PHC. Age 7 years. You reported cough for 2 days for Priya (daughter). You did not refer Priya (daughter). Age 5 years. Is everything correct?
+   WORKER: Not Priya, Pooja.   -> intent=correct by=deterministic-correction
+   record: [{"type": "sick_referral", "person_name": "Ramesh ji[c]", "relation": "son[c]", "age_years": "7[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "patient_name": "Rahul[c]", "referred": "yes[c]"}, {"type": "sick_referral", "person_name": "None[m]", "relation": "daughter[c]", "age_years": "5[c]", "symptoms": "cough[c]", "duration_days": "2[c]", "referred_to": "No referral[c]", "patient_name": "Pooja[c]", "referred": "no[c]"}]
+   APP  (readback): You visited 1 house in Rampur. You reported fever for 3 days for Ramesh ji's son Rahul and a referral to PHC. Age 7 years. You reported cough for 2 days for Pooja (daughter). You did not refer Pooja (daughter). Age 5 years. Is everything correct?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। घर में किसी को बुखार है।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "बुखार[c]"}]
+   APP  (ask, person_name): बीमार व्यक्ति का नाम क्या है?
+   WORKER: राहुल।   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]"}]
+   APP  (ask, duration_days): राहुल को बीमार हुए कितने दिन हो गए?
+   WORKER: तीन दिन से।   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]", "duration_days": "3[c]"}]
+   APP  (ask, referred): क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?
+   WORKER: हाँ   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]", "duration_days": "3[c]", "referred": "yes[c]"}]
+   APP  (ask, referred_to): राहुल को कहाँ रेफ़र किया?
+   WORKER: पी एच सी   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "symptoms": "बुखार[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): राहुल की उम्र कितनी है?
+   WORKER: तीस साल।   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "बुखार[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (readback): आपने रामपुर में 1 घर देखे। आपने बताया कि राहुल को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। राहुल को कल से बुखार है, उम्र 30 साल।
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "बुखार[c]", "duration_days": "1[c]"}]
+   APP  (ask, referred): क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?
+   WORKER: नहीं, रेफ़र नहीं किया।   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "बुखार[c]", "duration_days": "1[c]", "referred_to": "No referral[c]", "referred": "no[c]"}]
+   APP  (readback): आपने रामपुर में 1 घर देखे। आपने बताया कि राहुल को 1 दिन से बुखार है। आपने बताया कि राहुल को रेफ़र नहीं किया। उम्र 30 साल। क्या सब सही है?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। राहुल को तीन दिन से fever है, उम्र 30 साल।
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "3[c]"}]
+   APP  (ask, referred): क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?
+   WORKER: हाँ, PHC refer किया   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "राहुल[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "PHC[c]", "referred": "yes[c]"}]
+   APP  (readback): आपने रामपुर में 1 घर देखे। आपने बताया कि राहुल को 3 दिन से fever है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+
+### [hi] REPORT: आज रामपुर में एक घर गई। घर में किसी को बुखार है।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "बुखार[c]"}]
+   APP  (ask, person_name): बीमार व्यक्ति का नाम क्या है?
+   WORKER: मेरी माँ सीता।   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "बुखार[c]", "patient_name": "सीता[c]"}]
+   APP  (ask, duration_days): सीता को बीमार हुए कितने दिन हो गए?
+   WORKER: दो दिन से।   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "बुखार[c]", "duration_days": "2[c]", "patient_name": "सीता[c]"}]
+   APP  (ask, referred): क्या आपने सीता को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?
+   WORKER: हाँ   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "बुखार[c]", "duration_days": "2[c]", "patient_name": "सीता[c]", "referred": "yes[c]"}]
+   APP  (ask, referred_to): सीता को कहाँ रेफ़र किया?
+   WORKER: जिला अस्पताल   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "symptoms": "बुखार[c]", "duration_days": "2[c]", "referred_to": "जिला अस्पताल[c]", "patient_name": "सीता[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): सीता की उम्र कितनी है?
+   WORKER: साठ साल।   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "age_years": "60[c]", "symptoms": "बुखार[c]", "duration_days": "2[c]", "referred_to": "जिला अस्पताल[c]", "patient_name": "सीता[c]", "referred": "yes[c]"}]
+   APP  (readback): आपने रामपुर में 1 घर देखे। आपने बताया कि आपकी माँ सीता को 2 दिन से बुखार है और उन्हें जिला अस्पताल भेजा। उम्र 60 साल। क्या सब सही है?
+
+### [bn] REPORT: আজ সোনারপুরে একটা বাড়ি গেলাম। বাড়িতে কারও জ্বর।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "symptoms": "জ্বর[c]"}]
+   APP  (ask, person_name): অসুস্থ মানুষটির নাম কী?
+   WORKER: রাহুল।   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "রাহুল[c]", "relation": "self[c]", "symptoms": "জ্বর[c]"}]
+   APP  (ask, duration_days): রাহুল-এর কত দিন ধরে অসুখ?
+   WORKER: তিন দিন।   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "রাহুল[c]", "relation": "self[c]", "symptoms": "জ্বর[c]", "duration_days": "3[c]"}]
+   APP  (ask, referred): রাহুল-এর ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন?
+   WORKER: হ্যাঁ   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "রাহুল[c]", "relation": "self[c]", "symptoms": "জ্বর[c]", "duration_days": "3[c]", "referred": "yes[c]"}]
+   APP  (ask, referred_to): রাহুল-এর ক্ষেত্রে, কোথায় রেফার করেছেন?
+   WORKER: সি এইচ সি   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "রাহুল[c]", "relation": "self[c]", "symptoms": "জ্বর[c]", "duration_days": "3[c]", "referred_to": "CHC[c]", "referred": "yes[c]"}]
+   APP  (ask, age_years): রাহুল-এর বয়স কত?
+   WORKER: ত্রিশ বছর।   -> intent=answer by=deterministic-age
+   record: [{"type": "sick_referral", "person_name": "রাহুল[c]", "relation": "self[c]", "age_years": "30[c]", "symptoms": "জ্বর[c]", "duration_days": "3[c]", "referred_to": "CHC[c]", "referred": "yes[c]"}]
+   APP  (readback): আপনি সোনারপুর-এ 1টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রাহুল-এর 3 দিন ধরে জ্বর এবং CHC-তে পাঠানো হয়েছে। বয়স 30 বছর। সব ঠিক আছে?
+
+### [bn] REPORT: আজ সোনারপুরে একটা বাড়ি গেলাম। রাহুলের গতকাল থেকে জ্বর, বয়স 30 বছর।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "age_years": "30[c]", "symptoms": "জ্বর[c]", "duration_days": "1[c]"}]
+   APP  (ask, person_name): অসুস্থ মানুষটির নাম কী?
+   WORKER: না, রেফার করিনি।   -> intent=correct by=ollama:gemma4:latest
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "age_years": "30[c]", "symptoms": "জ্বর[c]", "duration_days": "1[c]", "referred_to": "No referral[c]", "referred": "no[c]"}]
+   APP  (ask): অসুস্থ মানুষটির নাম কী?
+
+### [bn] REPORT: আজ সোনারপুরে একটা বাড়ি গেলাম। বাড়িতে কারও fever, বয়স 60 বছর।
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "None[m]", "age_years": "60[c]", "symptoms": "fever[c]"}]
+   APP  (ask, person_name): অসুস্থ মানুষটির নাম কী?
+   WORKER: আমার মা সীতা।   -> intent=answer by=deterministic-identity
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "age_years": "60[c]", "symptoms": "fever[c]", "patient_name": "সীতা[c]"}]
+   APP  (ask, duration_days): সীতা-এর কত দিন ধরে অসুখ?
+   WORKER: 3 days ধরে   -> intent=answer by=deterministic-duration
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "age_years": "60[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "patient_name": "সীতা[c]"}]
+   APP  (ask, referred): সীতা-এর ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন?
+   WORKER: হ্যাঁ, CHC তে refer করেছি   -> intent=answer by=deterministic-referral
+   record: [{"type": "sick_referral", "person_name": "None[m]", "relation": "mother[c]", "age_years": "60[c]", "symptoms": "fever[c]", "duration_days": "3[c]", "referred_to": "CHC[c]", "patient_name": "সীতা[c]", "referred": "yes[c]"}]
+   APP  (readback): আপনি সোনারপুর-এ 1টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে আপনার মা সীতা-এর 3 দিন ধরে fever এবং CHC-তে পাঠানো হয়েছে। বয়স 60 বছর। সব ঠিক আছে?

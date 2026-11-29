@@ -4,7 +4,18 @@ __pycache__/
 *.pyc
 .venv/
 .env
+**/.env.*
+!.env.example
 *.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx
 # the server's signing key, kept beside a SQLite database (backend/app/engine/confirmation.py)
 bolo-confirmation.key
 backend/static/
@@ -14,6 +25,18 @@ test-results/
 playwright-report/
 .DS_Store
 .vscode/
+.aws/
+.codex/
+
+# Local recordings. Only reviewed synthetic samples belong in demo/audio/.
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.webm
+*.flac
+!demo/audio/**/*.wav
+!demo/audio/**/*.mp3
 
 # local AI-tool working folders (worktrees, agent settings)
 .claude/

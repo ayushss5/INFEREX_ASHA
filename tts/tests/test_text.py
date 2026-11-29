@@ -16,9 +16,22 @@ def test_numbers_are_spoken_in_the_visit_language():
 
 
 def test_a_hindi_question_with_an_english_term_is_spoken_in_hindi_script():
-    # the Hindi voice only knows Devanagari: "PHC" must reach it as पीएचसी, not be dropped
+    # the Hindi voice only knows Devanagari: "PHC" must reach it as पी एच सी, not be dropped
     assert prepare("रमेश जी के बेटे को 3 दिन से बुखार है, PHC भेजा।", "hi") == [
-        "रमेश जी के बेटे को तीन दिन से बुखार है, पीएचसी भेजा."]
+        "रमेश जी के बेटे को तीन दिन से बुखार है, पी एच सी भेजा."]
+
+
+def test_hindi_acronyms_are_spoken_letter_by_letter():
+    # 29 Nov: written as one word (एएनएम, ओआरएस) the Hindi voice ran the letters together; the speech recogniser heard
+    # "एनएम" and "रएस" (benchmark/voice_repair/results/tts_experiment.txt). Each letter name is now its own word.
+    assert prepare("ASHA दीदी ने ANM को बताया कि ORS और CHC की जानकारी PHC पर मिलेगी।", "hi") == [
+        "आशा दीदी ने ए एन एम को बताया कि ओ आर एस और सी एच सी की जानकारी पी एच सी पर मिलेगी."]
+    assert prepare("OK", "hi") == ["ओके ."]                  # a word, not letters
+
+
+def test_bengali_and_english_acronyms_are_unchanged():
+    assert prepare("PHC-তে পাঠানো হয়েছে।", "bn") == ["পিএইচসি-তে পাঠানো হয়েছে."]
+    assert prepare("a referral to PHC.", "en") == ["a referral to pee ech see."]
 
 
 def test_english_read_back():

@@ -18,22 +18,28 @@ UtteranceSource = Literal["live", "typed", "scripted", "picker"]
 
 PROGRAM_FIELDS = ["pregnancy_month", "anc_checkups", "baby_age_days", "delivery_place", "breastfeeding", "child_age_months",
                   "immunization_up_to_date"]
+# patient_name and referred are appended so the existing field order (and the CSV columns built from it) is unchanged
 ENTRY_FIELDS = ["person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to",
-                *PROGRAM_FIELDS]
+                *PROGRAM_FIELDS, "patient_name", "referred"]
 NUMERIC_FIELDS = {"households_visited", "age_years", "count", "duration_days",
                   "pregnancy_month", "anc_checkups", "baby_age_days", "child_age_months"}
 RANGES = {"age_years": (0, 120), "duration_days": (0, 365), "households_visited": (0, 200), "count": (1, 50),
           **PROGRAM_RANGES}
-# Who the sick person is to the named person. No other relation is recorded: anything else stays unresolved.
-RELATIONS = ("son", "daughter", "wife", "husband", "mother", "father", "grandson", "granddaughter", "daughter_in_law")
-SELF = "self"  # the named person is the patient, recorded only when she says so
+# relation: who the sick person is to the named person (person_name). When no one else is named and she gives the
+# patient as her own relative ("my mother Sita"), it is the relation to the person speaking, and patient_name holds the
+# patient's own name. No other relation is recorded: anything else stays unresolved.
+RELATIONS = ("son", "daughter", "wife", "husband", "mother", "father", "grandson", "granddaughter", "daughter_in_law",
+             "brother", "sister")
+SELF = "self"  # the named person is the patient: she said so, named the patient in reply to "what is the name?", or
+               # made the name the subject of the illness ("Rahul is unwell", "राहुल को बुखार है")
 NO_REFERRAL = "No referral"  # explicit absence, distinct from a missing or unknown destination
 REQUIRED: dict[str, list[str]] = {
     "visit": ["village", "households_visited"],
     "vaccine_due": ["vaccine", "count"],
     "vaccine_given": ["vaccine", "count"],
-    # relation right after the name: every later question and the read-back say who the patient is
-    "sick_referral": ["person_name", "relation", "symptoms", "referred_to", "age_years"],
+    # relation right after the name: every later question and the read-back say who the patient is. Then how long they
+    # have been unwell, whether she referred them, and only then where (validate.required_fields adjusts this list)
+    "sick_referral": ["person_name", "relation", "symptoms", "duration_days", "referred", "referred_to", "age_years"],
     "home_visit": [],
     # programme visits: required fields come only from the verified knowledge file
     **{p["entry_type"]: list(p["required_fields"]) for p in PROGRAMS},
@@ -70,6 +76,8 @@ class Entry(BaseModel):
     breastfeeding: Field = PField(default_factory=Field)
     child_age_months: Field = PField(default_factory=Field)
     immunization_up_to_date: Field = PField(default_factory=Field)
+    patient_name: Field = PField(default_factory=Field)   # the patient's own name when the patient is someone's relative
+    referred: Field = PField(default_factory=Field)       # "yes" / "no": did she refer the patient (referred_to says where)
 
 
 class HistoryItem(BaseModel):

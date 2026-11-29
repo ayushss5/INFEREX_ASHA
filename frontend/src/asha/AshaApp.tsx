@@ -55,6 +55,7 @@ export function AshaApp() {
   const [sttDown, setSttDown] = useState(false);
   const [tab, setTab] = useState<AshaTab>("home");
   const [visitPhase, setVisitPhase] = useState<Phase>("idle");
+  const [visitSession, setVisitSession] = useState(0);
   const [autoStartKey, setAutoStartKey] = useState(0);
   const [statusExpanded, setStatusExpanded] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
@@ -189,6 +190,10 @@ export function AshaApp() {
       setAutoStartKey((k) => k + 1);
       return;
     }
+    if (visitPhase === "saved") {
+      setVisitPhase("idle");
+      setVisitSession((session) => session + 1);
+    }
     setTab(nextTab);
   };
 
@@ -303,7 +308,7 @@ export function AshaApp() {
 
               {/* Primary Start New Visit Action & Active Visit Flow */}
               <VisitFlow
-                key={`${mode}:${pack.code}:${workerId}`}
+                key={`${mode}:${pack.code}:${workerId}:${visitSession}`}
                 caps={caps}
                 scenario={scenario}
                 workerId={workerId}

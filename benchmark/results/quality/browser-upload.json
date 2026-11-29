@@ -1,0 +1,26 @@
+{
+  "transport": "Chromium CDP sendEnd minus sendStart (loopback)",
+  "stages": [
+    {
+      "seconds": 1,
+      "wav_bytes": 32044,
+      "runs": 21,
+      "p50_ms": 0.142,
+      "p95_ms": 0.224
+    },
+    {
+      "seconds": 6,
+      "wav_bytes": 192044,
+      "runs": 21,
+      "p50_ms": 0.444,
+      "p95_ms": 0.647
+    },
+    {
+      "seconds": 30,
+      "wav_bytes": 960044,
+      "runs": 21,
+      "p50_ms": 1.489,
+      "p95_ms": 2.276
+    }
+  ]
+}

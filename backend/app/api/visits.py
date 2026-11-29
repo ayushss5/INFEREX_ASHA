@@ -17,6 +17,7 @@ from app.api.auth import require_supervisor
 from app.engine.validate import is_complete, validate_visit
 from app.incentives import IncentiveSummary, compute_incentives
 from app.lang.packs import list_demo_languages, load_pack
+from app.engine.answers import duration_label
 from app.orm import VisitRow, WorkerRow, entry_rows, flagged_fields, needs_attention
 from app.schemas import PROGRAM_FIELDS, Visit
 
@@ -29,6 +30,10 @@ CSV_COLUMNS = [
     # programme visits (app/knowledge/programs.json); appended so existing columns keep their positions
     "pregnancy_month", "anc_checkups", "baby_age_days", "delivery_place", "breastfeeding", "child_age_months",
     "immunization_up_to_date",
+    # who the patient is when they are someone's relative, and whether she referred them (appended in the same way)
+    "patient_name", "referred",
+    # how long, in her own unit ("2 months", "12 hours", "3 days"); duration_days above holds only an exact day count
+    "duration",
 ]
 
 
@@ -154,13 +159,18 @@ def export_csv(request: Request, worker_id: str | None = None, date_from: date |
             name = workers[row.worker_id].display_name if row.worker_id in workers else ""
             for entry in visit.entries or [None]:
                 get = (lambda f: getattr(entry, f).value) if entry else (lambda f: None)
+                days = get("duration_days")
+                days = days if isinstance(days, int) and not isinstance(days, bool) else None   # "2 months" is not days
                 writer.writerow([
                     visit.id, visit.worker_id, name, row.confirmed_at.date().isoformat(), visit.language,
                     visit.village.value, visit.households_visited.value, entry.type if entry else "",
-                    *[get(f) for f in ("person_name", "relation", "age_years", "vaccine", "count", "symptoms", "duration_days", "referred_to")],
+                    *[get(f) for f in ("person_name", "relation", "age_years", "vaccine", "count", "symptoms")],
+                    days, get("referred_to"),
                     "yes" if needs_attention(visit, entry) else "no", ";".join(flagged_fields(visit, entry)),
                     "yes" if visit.is_synthetic else "no",
                     *[get(f) for f in PROGRAM_FIELDS],
+                    get("patient_name"), get("referred"),
+                    duration_label(get("duration_days")),
                 ])
     body = "﻿" + out.getvalue()
     return Response(body.encode("utf-8"), media_type="text/csv; charset=utf-8",

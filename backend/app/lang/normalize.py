@@ -29,6 +29,12 @@ def _strip_punct(text: str) -> str:
     return "".join(out)
 
 
+# Speech recognition sometimes repeats a vowel sign ("पाांच" for "पांच", five). The repeat is undone only for a word
+# that is then a number word or a known term: a name keeps its letters, so a model's misspelling of a name ("রমেেশ")
+# never passes for what she said ("রমেশের").
+_DOUBLED_SIGN = re.compile(r"([\u093e-\u094c\u09be-\u09cc])\1+")
+
+
 def _base(text: str) -> str:
     text = unicodedata.normalize("NFC", text).casefold().replace("’", "'")
     return _SPACE.sub(" ", _strip_punct(text)).strip()
@@ -80,10 +86,28 @@ def _strip_number_suffix(token: str, pack) -> str:
     return token
 
 
+def _word(token: str, pack, table) -> str:
+    """The token with a classifier removed ("বারোটা" → 12); a repeated vowel sign is undone only if that makes it a
+    number word or a known term ("पाांच" → पांच)."""
+    stripped = _strip_number_suffix(token, pack)
+    if stripped != token or (token,) in table:
+        return stripped
+    single = _DOUBLED_SIGN.sub(r"\1", token)
+    if single != token and ((single,) in table or _strip_number_suffix(single, pack) != single):
+        return _strip_number_suffix(single, pack)
+    return token
+
+
 def normalize(text: str, pack) -> str:
     table, longest = _pack_table(pack)
-    tokens = [_strip_number_suffix(t, pack) for t in _base(text).split()]
+    tokens = [_word(t, pack, table) for t in _base(text).split()]
     return " ".join(_replace_phrases(tokens, table, longest))
+
+
+def surface_tokens(text: str) -> list[str]:
+    """The words as written, case kept ("Rahul", not "rahul"), split as normalize() splits them before it replaces
+    number words and terms: a name is copied from these."""
+    return _SPACE.sub(" ", _strip_punct(unicodedata.normalize("NFC", text).replace("’", "'"))).strip().split()
 
 
 def parse_int(text: str, pack) -> int | None:

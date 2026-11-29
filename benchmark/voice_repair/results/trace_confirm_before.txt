@@ -1,0 +1,10 @@
+[en] 'Yes, it is correct.'            model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[en] 'Everything is correct.'         model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[en] 'Yes, please save it.'           model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[en] 'There is a mistake.'            model=correct   ops=[{"op": "set", "path": "entries/abbf1c473a60429b9690bccf6e22103a/symptoms", "value": "fever", "evidence": "There is a mistake."}] -> settled=correct final=correct next=ask
+[hi] 'हाँ, सब सही है।'                model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[hi] 'बिल्कुल सही है।'                model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[hi] 'इसमें गलती है।'                 model=correct   ops=[{"op": "set", "path": "entries/cca9f5c721014f84bae577b8c4b8d57b/symptoms", "value": "गलती है", "evidence": "गलती है"}] -> settled=correct final=correct next=readback
+[bn] 'হ্যাঁ সব ঠিক আছে'               model=confirm   ops=[] -> settled=unclear final=unclear next=repeat
+[bn] 'হ্যাঁ, কিন্তু নামটা ভুল।'       model=correct   ops=[{"op": "set", "path": "entries/b237645b8daa4e33ba58d7c8eeb9a7a3/patient_name", "value": "নামটা ভুল", "evidence": "নামটা ভুল"}] -> settled=correct final=correct next=readback
+[bn] 'এখানে ভুল আছে।'                 model=correct   ops=[{"op": "set", "path": "entries/b237645b8daa4e33ba58d7c8eeb9a7a3/symptoms", "value": "ভুল আছে", "evidence": "ভুল আছে"}, {"op": "set", "path": "entries -> settled=correct final=correct next=ask

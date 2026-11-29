@@ -89,7 +89,7 @@ test("the mic returns only once the app has verified speech recognition is avail
 
 test("a spoken report is sent and shown as spoken, not typed", async () => {
   const { pack, onServiceCheck } = renderFlow("bn", live(["bn"]));
-  vi.spyOn(api, "transcribe").mockResolvedValue("আজ সোনারপুরে বারোটা বাড়ি গেলাম");
+  vi.spyOn(api, "transcribe").mockResolvedValue({ transcript: "আজ সোনারপুরে বারোটা বাড়ি গেলাম" });
   const blank: Field = { value: null, evidence: null, confidence: null, status: "missing", source: "extracted" };
   const visit: Visit = { id: "v", worker_id: "w", language: "bn", village: { ...blank, value: "সোনারপুর", status: "confirmed" },
     households_visited: { ...blank, value: 12, status: "confirmed" }, entries: [], transcript: ["আজ সোনারপুরে বারোটা বাড়ি গেলাম"],
@@ -112,7 +112,7 @@ test("a spoken report is sent and shown as spoken, not typed", async () => {
 
 test("a transcript she corrects before sending is sent as she wrote it, marked typed", async () => {
   renderFlow("hi", live(["hi"]));
-  vi.spyOn(api, "transcribe").mockResolvedValue("आज रामपुर में बालक घर गई");      // a real mishearing: बारह → बालक
+  vi.spyOn(api, "transcribe").mockResolvedValue({ transcript: "आज रामपुर में बालक घर गई" });  // ASR heard बालक for बारह
   const turn = vi.spyOn(api, "sendTurn").mockRejectedValue(new api.NetworkError("x"));
   await speakAndStop();
   const box = await screen.findByTestId("heard-text");
@@ -124,7 +124,7 @@ test("a transcript she corrects before sending is sent as she wrote it, marked t
 
 test("record again throws the heard text away and listens again", async () => {
   renderFlow("hi", live(["hi"]));
-  vi.spyOn(api, "transcribe").mockResolvedValue("गलत");
+  vi.spyOn(api, "transcribe").mockResolvedValue({ transcript: "गलत" });
   const turn = vi.spyOn(api, "sendTurn");
   await speakAndStop();
   await screen.findByTestId("heard-text");

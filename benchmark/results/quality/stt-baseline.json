@@ -1,0 +1,1119 @@
+{
+  "synthetic": true,
+  "endpoint": "http://127.0.0.1:8080",
+  "decoder": null,
+  "summary": {
+    "en": {
+      "transcripts": 21,
+      "cases": 21,
+      "wer": 0.0738,
+      "cer": 0.0471,
+      "critical": {
+        "entity": [
+          49,
+          64
+        ],
+        "place": [
+          1,
+          2
+        ],
+        "number": [
+          4,
+          4
+        ],
+        "name": [
+          3,
+          5
+        ],
+        "age": [
+          3,
+          3
+        ],
+        "relationship": [
+          2,
+          2
+        ],
+        "duration": [
+          3,
+          3
+        ],
+        "term": [
+          6,
+          8
+        ],
+        "negation": [
+          7,
+          8
+        ],
+        "date": [
+          1,
+          1
+        ]
+      },
+      "median_rtf": 1.1805,
+      "p50_ms": 5004.66,
+      "p95_ms": 6345.31,
+      "p99_ms": null
+    },
+    "hi": {
+      "transcripts": 4,
+      "cases": 4,
+      "wer": 0.0652,
+      "cer": 0.0066,
+      "critical": {
+        "place": [
+          1,
+          1
+        ],
+        "number": [
+          3,
+          3
+        ],
+        "date": [
+          1,
+          1
+        ],
+        "name": [
+          1,
+          1
+        ],
+        "relationship": [
+          1,
+          1
+        ],
+        "age": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          1
+        ],
+        "negation": [
+          2,
+          2
+        ],
+        "term": [
+          3,
+          5
+        ]
+      },
+      "median_rtf": 0.0824,
+      "p50_ms": 400.96,
+      "p95_ms": null,
+      "p99_ms": null
+    },
+    "hi-en": {
+      "transcripts": 2,
+      "cases": 2,
+      "wer": 0.4615,
+      "cer": 0.2584,
+      "critical": {
+        "name": [
+          1,
+          1
+        ],
+        "negation": [
+          0,
+          1
+        ],
+        "term": [
+          2,
+          3
+        ],
+        "number": [
+          1,
+          1
+        ]
+      },
+      "median_rtf": 0.0971,
+      "p50_ms": 421.31,
+      "p95_ms": null,
+      "p99_ms": null
+    },
+    "bn": {
+      "transcripts": 4,
+      "cases": 4,
+      "wer": 0.5,
+      "cer": 0.1905,
+      "critical": {
+        "place": [
+          1,
+          1
+        ],
+        "number": [
+          3,
+          3
+        ],
+        "date": [
+          1,
+          1
+        ],
+        "name": [
+          0,
+          1
+        ],
+        "relationship": [
+          0,
+          1
+        ],
+        "age": [
+          1,
+          1
+        ],
+        "duration": [
+          1,
+          1
+        ],
+        "negation": [
+          2,
+          2
+        ],
+        "term": [
+          2,
+          5
+        ]
+      },
+      "median_rtf": 0.0597,
+      "p50_ms": 382.71,
+      "p95_ms": null,
+      "p99_ms": null
+    },
+    "bn-en": {
+      "transcripts": 2,
+      "cases": 2,
+      "wer": 0.75,
+      "cer": 0.3882,
+      "critical": {
+        "name": [
+          0,
+          1
+        ],
+        "negation": [
+          0,
+          1
+        ],
+        "term": [
+          1,
+          3
+        ],
+        "number": [
+          1,
+          1
+        ]
+      },
+      "median_rtf": 0.0596,
+      "p50_ms": 410.5,
+      "p95_ms": null,
+      "p99_ms": null
+    }
+  },
+  "cases": [
+    {
+      "id": "households",
+      "group": "en",
+      "reference": "Today I visited twelve households in Rampur.",
+      "text": "Today, I visited 12 households in Rampa.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 6345.31,
+      "rtf": 1.7745,
+      "audio_seconds": 3.576,
+      "sha256": "b58cea24c62dafdbbcfc3c2534165afd98537402b8941d8f6579e5cb700922e4",
+      "word_errors": 1,
+      "word_count": 7,
+      "character_errors": 2,
+      "character_count": 33,
+      "critical": {
+        "entity": [
+          false,
+          true
+        ],
+        "place": [
+          false
+        ],
+        "number": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "patient",
+      "group": "en",
+      "reference": "The patient is Anjali. She is seven years old.",
+      "text": "The patient is Anjali. She is 7 years old.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4822.26,
+      "rtf": 1.0793,
+      "audio_seconds": 4.468,
+      "sha256": "3409f8375556e77bbbfd1461f5ed1d3a8155140a1ddc9c4e43772cde3478b9a6",
+      "word_errors": 0,
+      "word_count": 9,
+      "character_errors": 0,
+      "character_count": 32,
+      "critical": {
+        "entity": [
+          true,
+          true
+        ],
+        "name": [
+          true
+        ],
+        "age": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "relationship",
+      "group": "en",
+      "reference": "Ravi is her husband. Her mother is Kamala.",
+      "text": "Ava is her husband. Her mother is Kamala.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4986.57,
+      "rtf": 1.1805,
+      "audio_seconds": 4.224,
+      "sha256": "5b34b11a8d7c58ecf2c5ae77c682d5500c395f6c1c790f964a0f598c340e107b",
+      "word_errors": 1,
+      "word_count": 8,
+      "character_errors": 2,
+      "character_count": 33,
+      "critical": {
+        "entity": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "name": [
+          false,
+          true
+        ],
+        "relationship": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "neighbour",
+      "group": "en",
+      "reference": "I spoke with Sita, her neighbour, and her child.",
+      "text": "I spoke with Sita, her neighbour, and her child.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4803.82,
+      "rtf": 1.5268,
+      "audio_seconds": 3.146,
+      "sha256": "392148a5999f16dccbb9dc442d54fce10bf2ecf6b1e17f353ab23caf9adaf352",
+      "word_errors": 0,
+      "word_count": 9,
+      "character_errors": 0,
+      "character_count": 37,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "duration",
+      "group": "en",
+      "reference": "She has had diarrhoea for three days and cough for two weeks.",
+      "text": "She has had diarrhoea for three days and coke for two weeks",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4918.06,
+      "rtf": 1.235,
+      "audio_seconds": 3.982,
+      "sha256": "67b32f15b397d31887ff3dea18f745ea31b26f85f034fb1fba00677397a355a1",
+      "word_errors": 1,
+      "word_count": 12,
+      "character_errors": 3,
+      "character_count": 43,
+      "critical": {
+        "entity": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "duration": [
+          true,
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "frequency",
+      "group": "en",
+      "reference": "The child has a cough twice a day.",
+      "text": "The child has a coke twice a day.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4832.19,
+      "rtf": 1.685,
+      "audio_seconds": 2.868,
+      "sha256": "bbf8461b3a7fbb4a78f4934f287249b0cdbfb55827d79aeb9d9ca17ace83be5d",
+      "word_errors": 1,
+      "word_count": 8,
+      "character_errors": 3,
+      "character_count": 26,
+      "critical": {
+        "entity": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "no-fever",
+      "group": "en",
+      "reference": "No fever.",
+      "text": "NO FAVOR",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4770.73,
+      "rtf": 3.8046,
+      "audio_seconds": 1.254,
+      "sha256": "0ec8caf781a70cc2ad617fe561cdc9235904539e9236391651a1f9ff6cd7ee14",
+      "word_errors": 2,
+      "word_count": 2,
+      "character_errors": 2,
+      "character_count": 7,
+      "critical": {
+        "entity": [
+          false
+        ],
+        "negation": [
+          false
+        ]
+      }
+    },
+    {
+      "id": "mixed-negation",
+      "group": "en",
+      "reference": "He has a cough, but no fever and no vomiting.",
+      "text": "He has a cough, but no fever and no vomiting",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4871.13,
+      "rtf": 1.5038,
+      "audio_seconds": 3.239,
+      "sha256": "33312b0c137a74487d07337b567e4d16538c3a2831bd30bb95bef3d3a6310af9",
+      "word_errors": 0,
+      "word_count": 10,
+      "character_errors": 0,
+      "character_count": 34,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true
+        ],
+        "negation": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "contrast",
+      "group": "en",
+      "reference": "She does not have a headache. Her mother has a fever.",
+      "text": "she does not have a headache. Her mother has a favour.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4926.05,
+      "rtf": 0.9987,
+      "audio_seconds": 4.932,
+      "sha256": "627a9bbbb8ce1aa40e1d70ccdab7c6ea57fc0f7fc29d927074e35a440c0e8d02",
+      "word_errors": 1,
+      "word_count": 11,
+      "character_errors": 3,
+      "character_count": 41,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          false
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "id": "count-correction",
+      "group": "en",
+      "reference": "I visited fifteen houses. Sorry, I meant thirteen.",
+      "text": "I visited 15 houses. Sorry, I mean 13.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4906.44,
+      "rtf": 1.1521,
+      "audio_seconds": 4.259,
+      "sha256": "8a8b22498115ce9b8bc9ba1ccf62b77c34a7faead6c327b92ba1c60febbf3558",
+      "word_errors": 1,
+      "word_count": 8,
+      "character_errors": 1,
+      "character_count": 29,
+      "critical": {
+        "entity": [
+          true,
+          true
+        ],
+        "number": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "identity-correction",
+      "group": "en",
+      "reference": "It was Priya. No, sorry, it was Meena, Priya's sister.",
+      "text": "it was pray, no sorry, it was Mina, Praha's sister",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5004.66,
+      "rtf": 0.9436,
+      "audio_seconds": 5.304,
+      "sha256": "be7e30faadd1140b1f9ac2ea6f70a9740a65ee6fd23c6d42f738eb2fbeb88069",
+      "word_errors": 3,
+      "word_count": 11,
+      "character_errors": 6,
+      "character_count": 39,
+      "critical": {
+        "entity": [
+          false,
+          false,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "fast-visit",
+      "group": "en",
+      "reference": "I visited nine houses. Meena's son is five years old and has had a fever for four days.",
+      "text": "I visited nine houses. Meena's son is five years old and has had a fever for four days.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5074.79,
+      "rtf": 0.7423,
+      "audio_seconds": 6.837,
+      "sha256": "780631e83c17973ab3b793b71e49dca3c8187171b0530842641d05bd9859f064",
+      "word_errors": 0,
+      "word_count": 19,
+      "character_errors": 0,
+      "character_count": 58,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "name": [
+          true
+        ],
+        "number": [
+          true
+        ],
+        "age": [
+          true
+        ],
+        "duration": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "slow-age",
+      "group": "en",
+      "reference": "Rani is eleven years old. Her brother is eight.",
+      "text": "Ania is 11 years old. Her brother is 8.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 4981.24,
+      "rtf": 0.84,
+      "audio_seconds": 5.93,
+      "sha256": "065c505c0a7a6d9b1b9ceff493bc1e48be8449960eec81f5ec6ae67a89c96a71",
+      "word_errors": 1,
+      "word_count": 9,
+      "character_errors": 2,
+      "character_count": 29,
+      "critical": {
+        "entity": [
+          false,
+          true
+        ],
+        "name": [
+          false
+        ],
+        "age": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "noisy-negation",
+      "group": "en",
+      "reference": "Sunita has no fever. Her daughter has a cough for two days.",
+      "text": "Soneta has no fever. Her daughter has a coat for two days.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5031.95,
+      "rtf": 0.9364,
+      "audio_seconds": 5.374,
+      "sha256": "064e7a6f42618045c9a2d72a99ee18f1e052c112212b6047e1c1976a58dba237",
+      "word_errors": 2,
+      "word_count": 12,
+      "character_errors": 5,
+      "character_count": 44,
+      "critical": {
+        "entity": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "noisy-correction",
+      "group": "en",
+      "reference": "There were sixteen households. Actually, there were seventeen.",
+      "text": "there were 16 households, actually there were 17",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5097.32,
+      "rtf": 0.9738,
+      "audio_seconds": 5.234,
+      "sha256": "ae168b301a57e3ae331efef3213cdaa9136ab3e54fb78e9e851c3c077225f7d8",
+      "word_errors": 0,
+      "word_count": 8,
+      "character_errors": 0,
+      "character_count": 40,
+      "critical": {
+        "entity": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "long-visit",
+      "group": "en",
+      "reference": "This morning I went to Rampur and visited twelve households. I spoke to Rekha about her daughter Anjali. Anjali is seven years old. She has had a cough for three days, but no fever. Rekha said her daughter was eating normally and drinking water.",
+      "text": "This morning I went to Rampur and visited twelve households. I spoke to Rekha about her daughter Anjali. Anjali is seven years old. She has had a coke for three days but no fever. Rekha said her daughter was eating normally and drinking water.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5815.76,
+      "rtf": 0.2946,
+      "audio_seconds": 19.741,
+      "sha256": "eac549ff5be117ccfcc5bd7bfc6e97fed215a49ce14789ac8b403f49d75821b7",
+      "word_errors": 1,
+      "word_count": 44,
+      "character_errors": 3,
+      "character_count": 184,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "referral-phc",
+      "group": "en",
+      "reference": "Her son has had a fever for three days, so I sent him to the PHC.",
+      "text": "Her son has had a favor for three days, so I sent him to the PHC.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 6697.46,
+      "rtf": 1.3081,
+      "audio_seconds": 5.12,
+      "sha256": "046542d1d0ff2a0fe5be715f742770aaf9d972429995ff21f655052af4d6f626",
+      "word_errors": 1,
+      "word_count": 16,
+      "character_errors": 2,
+      "character_count": 44,
+      "critical": {
+        "entity": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "referral-chc",
+      "group": "en",
+      "reference": "The baby was not feeding, so we took her to the CHC.",
+      "text": "The baby was not feeding, so we took her to the CHC",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5794.28,
+      "rtf": 1.398,
+      "audio_seconds": 4.145,
+      "sha256": "454db444abf9411bd00d981539f4f40e92bc3cc34282ab1cc2559205b61295d6",
+      "word_errors": 0,
+      "word_count": 12,
+      "character_errors": 0,
+      "character_count": 39,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "vaccine-anm",
+      "group": "en",
+      "reference": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+      "text": "Two children are due for the measles vaccine. The ANM will come on Thursday.",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5349.73,
+      "rtf": 0.838,
+      "audio_seconds": 6.384,
+      "sha256": "3b0fad27c30547c453964453ffbac57d11d3d221a7691400bad275ce7929af81",
+      "word_errors": 0,
+      "word_count": 14,
+      "character_errors": 0,
+      "character_count": 59,
+      "critical": {
+        "entity": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "term": [
+          true,
+          true
+        ],
+        "date": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "ors",
+      "group": "en",
+      "reference": "I gave ORS to the child with diarrhoea.",
+      "text": "I gave Ogaris to the child with dergue",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 5189.96,
+      "rtf": 1.5796,
+      "audio_seconds": 3.286,
+      "sha256": "f28fa6c01816705dcca0b60f445817c5e3de584b75bade5adde6f1c0cbb27280",
+      "word_errors": 2,
+      "word_count": 8,
+      "character_errors": 9,
+      "character_count": 31,
+      "critical": {
+        "entity": [
+          false,
+          true,
+          false
+        ],
+        "term": [
+          false
+        ]
+      }
+    },
+    {
+      "id": "siliguri",
+      "group": "en",
+      "reference": "Today I visited five houses in Siliguri.",
+      "text": "Today I visited 5 houses in Siliguri",
+      "status": 200,
+      "route": "faster-whisper",
+      "ms": 6244.05,
+      "rtf": 1.8937,
+      "audio_seconds": 3.297,
+      "sha256": "14e098d15bdaffbd8c94783c0e3b6a44ac2b7d00685ea96e895295e2fb9d9709",
+      "word_errors": 0,
+      "word_count": 7,
+      "character_errors": 0,
+      "character_count": 30,
+      "critical": {
+        "entity": [
+          true,
+          true
+        ],
+        "place": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-count",
+      "group": "hi",
+      "reference": "आज तेरह जून को मैंने रामपुर में बारह घर देखे।",
+      "text": "आज तेरह जून को मैंने रामपुर में बारह घर देखे",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 4231.41,
+      "rtf": 1.3399,
+      "audio_seconds": 3.158,
+      "sha256": "d6d38b4bf552e15f8a06133a25febe1f732052e4a659bca2f489549db1336741",
+      "word_errors": 0,
+      "word_count": 10,
+      "character_errors": 0,
+      "character_count": 35,
+      "critical": {
+        "place": [
+          true
+        ],
+        "number": [
+          true
+        ],
+        "date": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-age",
+      "group": "hi",
+      "reference": "मीना की बेटी सात साल की है। उसे तीन दिन से खाँसी है लेकिन बुखार नहीं है।",
+      "text": "मीना की बेटी सात साल की है उसे तीन दिन से खाँसी है लेकिन बुखार नहीं है",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 530.31,
+      "rtf": 0.0985,
+      "audio_seconds": 5.385,
+      "sha256": "3875adde3297bd9a2a4c685fc4aad72b94843415f9b2d035d9045872dd6b639b",
+      "word_errors": 0,
+      "word_count": 17,
+      "character_errors": 0,
+      "character_count": 54,
+      "critical": {
+        "name": [
+          true
+        ],
+        "relationship": [
+          true
+        ],
+        "age": [
+          true
+        ],
+        "duration": [
+          true
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-programme",
+      "group": "hi",
+      "reference": "आंगनवाड़ी में आशा और ए एन एम ने टीकाकरण की तारीख बताई।",
+      "text": "आंगनवााड़ी में आशा और ए एनएम ने टीकाकरण की तारीख बताई",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 271.62,
+      "rtf": 0.0663,
+      "audio_seconds": 4.098,
+      "sha256": "ba10b62f5e42fb1a5c995fea4a754b06bc4f9b153d7a8427c533fd8d6bc5ab87",
+      "word_errors": 3,
+      "word_count": 12,
+      "character_errors": 1,
+      "character_count": 42,
+      "critical": {
+        "term": [
+          false,
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-correction",
+      "group": "hi",
+      "reference": "सोलह घर गए। नहीं, सत्रह घर गए।",
+      "text": "सोलह घर गए नहीं सत्रह घर गए",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 185.14,
+      "rtf": 0.0657,
+      "audio_seconds": 2.819,
+      "sha256": "95e4d7cb53ebcba6d31d5a7c0fada42fd469d71a55281d6c8f7e8b99ebf7d359",
+      "word_errors": 0,
+      "word_count": 7,
+      "character_errors": 0,
+      "character_count": 21,
+      "critical": {
+        "number": [
+          true,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-mix",
+      "group": "hi-en",
+      "reference": "रीना की माँ को fever नहीं है। मैंने उन्हें पी एच सी भेजा।",
+      "text": "रीना की माँ को फ़ेवेर नहीं है मैंने उन्हें पीएचसी भेजा",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 500.48,
+      "rtf": 0.1188,
+      "audio_seconds": 4.213,
+      "sha256": "9d608e9c6fc0bc64c0f95d3dd3e9ce1a3bb9ae2d96740bd581bcf26b2cf5ea5e",
+      "word_errors": 4,
+      "word_count": 13,
+      "character_errors": 6,
+      "character_count": 43,
+      "critical": {
+        "name": [
+          true
+        ],
+        "negation": [
+          false
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "hi-mix-vaccine",
+      "group": "hi-en",
+      "reference": "दो बच्चों की measles vaccine बाकी है। ए एन एम ने तारीख बताई।",
+      "text": "दो बच्चों की मयासले इस वकीने बाक़की है एएनएम ने तारीख़ बताई",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 342.15,
+      "rtf": 0.0754,
+      "audio_seconds": 4.538,
+      "sha256": "a4adb176356cc67418287e776d0ab5c5ca7bd6f1523fd924a1d0c456a1d56074",
+      "word_errors": 8,
+      "word_count": 13,
+      "character_errors": 17,
+      "character_count": 46,
+      "critical": {
+        "number": [
+          true
+        ],
+        "term": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-count",
+      "group": "bn",
+      "reference": "আজ তেরো জুন আমি লক্ষ্মীপুরে বারোটা বাড়ি গিয়েছি।",
+      "text": "আজ তেরো জুন আমি লক্ষ্মীপুরে বারোটা বারই গিজিরেছি",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 406.23,
+      "rtf": 0.0873,
+      "audio_seconds": 4.656,
+      "sha256": "b2df3c9181cceffafd9fc6ff7ae94891c6d88c6f668b2495f40b269b5923ad8b",
+      "word_errors": 2,
+      "word_count": 8,
+      "character_errors": 6,
+      "character_count": 41,
+      "critical": {
+        "place": [
+          true
+        ],
+        "number": [
+          true
+        ],
+        "date": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-age",
+      "group": "bn",
+      "reference": "মীনার মেয়ের বয়স সাত বছর। তিন দিন ধরে কাশি আছে, জ্বর নেই।",
+      "text": "মিনার মেয়রের বড় সাত বছর তিন দিন ধরে কাশি আছে জ্বর নেই",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 407.67,
+      "rtf": 0.058,
+      "audio_seconds": 7.034,
+      "sha256": "c09b41b47dec605e26ee41a62a6f481794d81eecd8e066e94e8d4343acc89a0f",
+      "word_errors": 3,
+      "word_count": 12,
+      "character_errors": 4,
+      "character_count": 44,
+      "critical": {
+        "name": [
+          false
+        ],
+        "relationship": [
+          false
+        ],
+        "age": [
+          true
+        ],
+        "duration": [
+          true
+        ],
+        "negation": [
+          true
+        ],
+        "term": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-programme",
+      "group": "bn",
+      "reference": "আশা আর এ এন এম অঙ্গনওয়াড়িতে টিকার তারিখ জানিয়েছেন।",
+      "text": "আশার এইএনএম অঙ্গনজারিতে টিকার তারিখ জানিয়ে রয়েছেন",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 282.97,
+      "rtf": 0.0606,
+      "audio_seconds": 4.667,
+      "sha256": "545e2cccbc687582132abbe3d5e1fb06a5b3ca7d7cca047d4397d3ea5ad2c5c9",
+      "word_errors": 8,
+      "word_count": 9,
+      "character_errors": 11,
+      "character_count": 44,
+      "critical": {
+        "term": [
+          false,
+          false,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-correction",
+      "group": "bn",
+      "reference": "ষোলোটা বাড়ি গিয়েছি। না, সতেরোটা বাড়ি গিয়েছি।",
+      "text": "ষোলোটা বার্ডি গিজিয়েছি না সতেরোটা বার্ডি গি জিরেছি",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 359.18,
+      "rtf": 0.0587,
+      "audio_seconds": 6.117,
+      "sha256": "e3ede4b49a5d2b490cc96624e600826408c1ae554ec12dbe04698fc874e7547b",
+      "word_errors": 5,
+      "word_count": 7,
+      "character_errors": 11,
+      "character_count": 39,
+      "critical": {
+        "number": [
+          true,
+          true
+        ],
+        "negation": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "bn-mix",
+      "group": "bn-en",
+      "reference": "রিনার মায়ের fever নেই। আমি ওঁকে পি এইচ সি পাঠিয়েছি।",
+      "text": "রণার মাজারের ফেভের নেই আমি ওকে পিএইচ সিপটি জয়েছি",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 381.86,
+      "rtf": 0.0582,
+      "audio_seconds": 6.558,
+      "sha256": "de936a55df9b0e50af39c55e833872c09afe32d609096dba0f36a7cb44c27e25",
+      "word_errors": 8,
+      "word_count": 10,
+      "character_errors": 14,
+      "character_count": 42,
+      "critical": {
+        "name": [
+          false
+        ],
+        "negation": [
+          false
+        ],
+        "term": [
+          false
+        ]
+      }
+    },
+    {
+      "id": "bn-mix-vaccine",
+      "group": "bn-en",
+      "reference": "দুটো শিশুর measles vaccine বাকি। এ এন এম তারিখ বলেছেন।",
+      "text": "দুটো শিশুর মেয়াস্রেস ভাগ কিনে বাকি এএনএম তারেক বলেছেন",
+      "status": 200,
+      "route": "ai4bharat-indicconformer",
+      "ms": 439.15,
+      "rtf": 0.0609,
+      "audio_seconds": 7.208,
+      "sha256": "905f126a91578a03608a4e4b7fc82c9522f681e141ec8c2c3214ec1548a97748",
+      "word_errors": 7,
+      "word_count": 10,
+      "character_errors": 19,
+      "character_count": 43,
+      "critical": {
+        "number": [
+          true
+        ],
+        "term": [
+          false,
+          true
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+
+===== en =====
+  ASR heard 'Today, I visited one house in Ramper. Someone in the house has a favor.'; flagged for review ['has a favor']: typed instead
+SAID : Today I visited one house in Rampur. Someone in the house has a fever.
+USED : Today I visited one house in Rampur. Someone in the house has a fever. (typed)
+  extract by ollama:gemma4:latest in 13.7s: {"person_name": null, "relation": null, "patient_name": null, "symptoms": "fever", "duration_days": null, "referred": null, "referred_to": null, "age_years": null}
+APP (ask, person_name): What is the sick person's name?
+  SAID: The patient's name is Rahul. | HEARD: The patient's name is Rahul | intent=answer by=deterministic-identity
+APP (ask, duration_days): For how many days has Rahul been unwell?
+  SAID: He has been unwell for three days. | HEARD: He has been unwell for three days | intent=answer by=deterministic-duration
+APP (ask, referred): Did you refer Rahul to a health facility?
+  SAID: Yes, I referred him. | HEARD: Yes, I referred him | intent=answer by=deterministic-referral
+APP (ask, referred_to): Where did you refer Rahul?
+  SAID: I referred him to the CHC. | HEARD: I referred him to the CHC | intent=answer by=deterministic-referral
+APP (ask, age_years): How old is Rahul?
+  SAID: He is thirty years old. | HEARD: He is 30 years old | intent=answer by=ollama:gemma4:latest
+APP (readback, ): You visited 1 house in Rampur. You reported fever for 3 days for Rahul and a referral to CHC. Age 30 years. Is everything correct?
+  SAID: Sorry, the name is Mohan. | HEARD: Sorry, the name is Mohan | intent=correct by=deterministic-correction
+APP (readback, ): You visited 1 house in Rampur. You reported fever for 3 days for Mohan and a referral to CHC. Age 30 years. Is everything correct?
+  SAID: Yes, that is correct. | HEARD: Yes, that is correct | intent=confirm by=deterministic-yes-no
+APP (ready_to_save, ): 
+RESULT: {"visit_id": "45cdfe11b46d46ecb2ddd24cd5078784", "ready_to_save": true, "first_save_created": true, "second_save_created": false, "reopened": 1, "stored": {"person_name": "Mohan", "relation": "self", "patient_name": null, "symptoms": "fever", "duration_days": 3, "referred": "yes", "referred_to": "CHC", "age_years": 30}, "expected": {"person_name": "Mohan", "relation": "self", "duration_days": 3, "referred": "yes", "referred_to": "CHC", "age_years": 30}, "matches": true}
+
+===== hi =====
+SAID : आज रामपुर में एक घर गई। घर में किसी को बुखार है।
+USED : आज रामपुर में एक घर गई घर में किसी को बुखार है (live)
+  extract by ollama:gemma4:latest in 11.1s: {"person_name": null, "relation": null, "patient_name": null, "symptoms": "बुखार", "duration_days": null, "referred": null, "referred_to": null, "age_years": null}
+APP (ask, person_name): बीमार व्यक्ति का नाम क्या है?
+  SAID: राहुल। | HEARD: राहुल | intent=answer by=deterministic-identity
+APP (ask, duration_days): राहुल को बीमार हुए कितने दिन हो गए?
+  SAID: तीन दिन से। | HEARD: तीन दिन से | intent=answer by=deterministic-duration
+APP (ask, referred): क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?
+  SAID: हाँ | HEARD: हाँ | intent=answer by=deterministic-referral
+APP (ask, referred_to): राहुल को कहाँ रेफ़र किया?
+  SAID: पी एच सी | HEARD: पी एच सी | intent=answer by=deterministic-referral
+APP (ask, age_years): राहुल की उम्र कितनी है?
+  SAID: तीस साल। | HEARD: तीस साल | intent=answer by=deterministic-age
+APP (readback, ): आपने रामपुर में 1 घर देखे। आपने बताया कि राहुल को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+  SAID: माफ़ कीजिए, नाम रोहित है। | HEARD: माफ़ कीजिए नाम रोहित है | intent=correct by=deterministic-correction
+APP (readback, ): आपने रामपुर में 1 घर देखे। आपने बताया कि रोहित को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+  SAID: हाँ | HEARD: हाँ | intent=confirm by=deterministic-yes-no
+APP (ready_to_save, ): 
+RESULT: {"visit_id": "a0ef5cd1377343108e4d51f2e27e7eca", "ready_to_save": true, "first_save_created": true, "second_save_created": false, "reopened": 1, "stored": {"person_name": "रोहित", "relation": "self", "patient_name": null, "symptoms": "बुखार", "duration_days": 3, "referred": "yes", "referred_to": "PHC", "age_years": 30}, "expected": {"person_name": "रोहित", "relation": "self", "duration_days": 3, "referred": "yes", "referred_to": "PHC", "age_years": 30}, "matches": true}
+
+===== bn =====
+SAID : আজ সোনারপুরে একটা বাড়ি গেলাম। বাড়িতে একজনের জ্বর হয়েছে।
+USED : আজ সোনারপুরে একটা বাড়ি গেলাম বাড়িতে একজনের জ্বর হজড়েছে (live)
+  extract by ollama:gemma4:latest in 9.3s: {"person_name": null, "relation": null, "patient_name": null, "symptoms": "জ্বর", "duration_days": null, "referred": null, "referred_to": null, "age_years": null}
+APP (ask, person_name): অসুস্থ মানুষটির নাম কী?
+  SAID: রাহুল। | HEARD: রাহুল | intent=answer by=deterministic-identity
+APP (ask, duration_days): রাহুল-এর কত দিন ধরে অসুখ?
+  SAID: তিন দিন ধরে। | HEARD: তিন দিন ধরে | intent=answer by=deterministic-duration
+APP (ask, referred): রাহুল-এর ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন?
+  SAID: না, রেফার করিনি। | HEARD: না রেফার করিনি | intent=answer by=deterministic-referral
+APP (ask, age_years): রাহুল-এর বয়স কত?
+  SAID: ত্রিশ বছর। | HEARD: ত্রিশ বছর | intent=answer by=deterministic-age
+APP (readback, ): আপনি সোনারপুর-এ 1টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রাহুল-এর 3 দিন ধরে জ্বর। আপনি জানিয়েছেন যে রাহুল-এর ক্ষেত্রে রেফার করা হয়নি। বয়স 30 বছর। সব ঠিক আছে?
+  SAID: দুঃখিত, নাম সুমন। | HEARD: দুঃখিত নাম সুমন | intent=correct by=deterministic-correction
+APP (readback, ): আপনি সোনারপুর-এ 1টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে সুমন-এর 3 দিন ধরে জ্বর। আপনি জানিয়েছেন যে সুমন-এর ক্ষেত্রে রেফার করা হয়নি। বয়স 30 বছর। সব ঠিক আছে?
+  SAID: হ্যাঁ | HEARD: হ্যাঁ | intent=confirm by=deterministic-yes-no
+APP (ready_to_save, ): 
+RESULT: {"visit_id": "5609f4cb061f4a7d86dbebe3719d9080", "ready_to_save": true, "first_save_created": true, "second_save_created": false, "reopened": 1, "stored": {"person_name": "সুমন", "relation": "self", "patient_name": null, "symptoms": "জ্বর", "duration_days": 3, "referred": "no", "referred_to": "No referral", "age_years": 30}, "expected": {"person_name": "সুমন", "relation": "self", "duration_days": 3, "referred": "no", "referred_to": "No referral", "age_years": 30}, "matches": true}
+
+DB visits rows: 3; visit_entries rows: 3
+  visits en village='Rampur'
+  visits en complete=1 payload: person_name='Mohan' relation='self' duration_days=3 referred='yes' referred_to='CHC' age=30
+  visits hi village='रामपुर'
+  visits hi complete=1 payload: person_name='रोहित' relation='self' duration_days=3 referred='yes' referred_to='PHC' age=30
+  visits bn village='সোনারপুর'
+  visits bn complete=1 payload: person_name='সুমন' relation='self' duration_days=3 referred='no' referred_to='No referral' age=30
+  visit_entries: ('45cdfe11b46d46ecb2ddd24cd5078784', 'Mohan', 'self', 3, 'CHC', 30)
+  visit_entries: ('a0ef5cd1377343108e4d51f2e27e7eca', 'रोहित', 'self', 3, 'PHC', 30)
+  visit_entries: ('5609f4cb061f4a7d86dbebe3719d9080', 'সুমন', 'self', 3, 'No referral', 30)

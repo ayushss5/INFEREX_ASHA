@@ -1,0 +1,35 @@
+[
+  {
+    "lang": "hi",
+    "stopToTranscriptMs": 836,
+    "worker": "w-6df345b341f4",
+    "visit": "4e10af8f3a424c9ab4cfca2d28512ac2",
+    "passed": true,
+    "transcript": "आज रामपुर में बारह घर गई रमेश जी के बेटे को तीन दिन से बुखार है पीएचसी भेजा",
+    "provider": "ai4bharat-indicconformer",
+    "reviewedText": true,
+    "persisted": true
+  },
+  {
+    "lang": "bn",
+    "stopToTranscriptMs": 1169,
+    "worker": "w-ef53898f323a",
+    "visit": "565cddb6df48460fadcfc1369c251e89",
+    "passed": true,
+    "transcript": "আজ সোনারপুরে বারোটা বারবিই গেলাম রহিম ভাইজের মেরের তিন দিন ধরে জ্বর পিএইচসিতেে পাঠটি জুড়েছি",
+    "provider": "ai4bharat-indicconformer",
+    "reviewedText": true,
+    "persisted": true
+  },
+  {
+    "lang": "en",
+    "stopToTranscriptMs": 7111,
+    "worker": "w-0acc89d9c9a2",
+    "visit": "decef29e832140fcb08224d7558d7d7d",
+    "passed": true,
+    "transcript": "I visited 12 houses in Newtown. Brickhair's daughter has had a cough for 3 days. I sent her to the PHC.",
+    "provider": "faster-whisper",
+    "reviewedText": true,
+    "persisted": true
+  }
+]

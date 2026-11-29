@@ -9,8 +9,9 @@ def f(value, evidence=None, confidence=0.9, source="extracted"):
 
 
 def sick(**kw):
+    # the extraction of TRANSCRIPT, which says how long ("तीन दिन से"): duration is required for an illness
     base = dict(type="sick_referral", person_name=f("रमेश जी", "रमेश जी के बेटे"), relation=f("son", "बेटे"),
-                symptoms=f("बुखार", "बुखार है"), referred_to=f("PHC", "पी एच सी भेजा"))
+                symptoms=f("बुखार", "बुखार है"), duration_days=f(3, "तीन दिन से"), referred_to=f("PHC", "पी एच सी भेजा"))
     base.update(kw)
     return Entry(**base)
 

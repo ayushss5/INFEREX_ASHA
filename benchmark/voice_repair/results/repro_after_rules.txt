@@ -1,0 +1,277 @@
+/Users/ayushsamantasarkar/Documents/vscode/scalerxwisprflow/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+INFO:     bolo.confirmation read-backs and confirmations are signed with the key from /private/var/folders/5k/gxzn6yvj29d3634sv2gm0wpr0000gn/T/tmp0og9kd45/bolo-confirmation.key
+WARNING:     bolo.storage SUPERVISOR_PASSWORD is not set: supervisor records and the CSV export are open (development only)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "8f1058416329", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 6, "needs_check": 0, "missing": 3}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=answer (typed, deterministic-age)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "76dc40eaeb9f", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "8a83784b95b9", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "98a66a974be3", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "517270435aa2", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "e2d67bc45d7b", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=unclear (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=unclear (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=unclear (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 20fed26df68c4eebb42f50e4c174caa5 turn intent=unclear (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "4c7b0948fc54", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "fb7ef1586779", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "a680cc19aa90", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "a4ed86c2ce35", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit 69c7966f51f4413d990fba8e257f9ffd turn intent=dont_know (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "43f095fac5df", "lang": "en", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+
+## [en] read-back reached after ['ask:referred', 'ask:referred_to', 'ask:age_years']: You visited 5 houses in Rampur. You reported fever for 3 days for Ramesh ji's son and a referral to PHC. Age 30 years. Is everything correct?
+  PASS  'Yes.'                                           expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'Yes, it is correct.'                            expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'Yes, everything is correct.'                    expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  "Yes, that's right."                             expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'Yes, all correct.'                              expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'Everything is correct.'                         expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  "That's correct."                                expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'All the information is correct.'                expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'Yes, you got it right.'                         expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'Yes, please save it.'                           expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'No.'                                            expected=deny        intent=deny      by=rules                    next=ask_correction: What should I change?
+  PASS  'No, it is incorrect.'                           expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  "No, that's not right."                          expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'Something is wrong.'                            expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'No, not everything is correct.'                 expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'There is a mistake.'                            expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'Not correct.'                                   expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'Yes, but the age is wrong.'                     expected=not_confirm intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'Yes, except the number of houses.'              expected=not_confirm intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'No, actually everything except the name is correct.' expected=not_confirm intent=deny      by=deterministic-yes-no     next=ask_correction: What should I change?
+  PASS  'Maybe everything is correct.'                   expected=not_confirm intent=unclear   by=deterministic-yes-no     next=repeat: Sorry, I didn't catch that. Please say yes or no.
+  PASS  'I think so.'                                    expected=not_confirm intent=unclear   by=deterministic-yes-no     next=repeat: Sorry, I didn't catch that. Please say yes or no.
+  PASS  'I am not sure.'                                 expected=not_confirm intent=unclear   by=deterministic-yes-no     next=repeat: Sorry, I didn't catch that. Please say yes or no.
+  PASS  'Did I say yes?'                                 expected=not_confirm intent=unclear   by=deterministic-yes-no     next=repeat: Sorry, I didn't catch that. Please say yes or no.
+
+## [en] duration question after the report: How long has Ramesh ji's son been unwell?
+  'Three days.'                      means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Since yesterday.'                 means=1 day            -> duration_days=1      [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Since this morning.'              means=under a day      -> duration_days=under 1 day [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Twelve hours.'                    means=12 hours         -> duration_days=12 hours [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'One week.'                        means=1 week           -> duration_days=7      [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Two weeks.'                       means=2 weeks          -> duration_days=14     [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'One month.'                       means=1 month          -> duration_days=1 month [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Two months.'                      means=2 months         -> duration_days=2 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Six months.'                      means=6 months         -> duration_days=6 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'One year.'                        means=1 year           -> duration_days=1 year [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Two years.'                       means=2 years          -> duration_days=2 years [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'One and a half months.'           means=1.5 months       -> duration_days=1.5 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'Two months and three days.'       means=2 months 3 days  -> duration_days=2 months 3 days [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  '3 days'                           means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: Did you refer Ramesh ji's son to a health facility?
+  'A few days.'                      means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: Sorry, I didn't catch that. How long has Ramesh ji's son bee
+  'Two or three weeks.'              means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: Sorry, I didn't catch that. How long has Ramesh ji's son bee
+  'Maybe one month.'                 means=None             -> duration_days=1 month [needs_check] intent=answer    by=deterministic-duration next=repeat: Please tell me exactly — How long has Ramesh ji's son been u
+  'Around six months.'               means=None             -> duration_days=6 months [needs_check] intent=answer    by=deterministic-duration next=repeat: Please tell me exactly — How long has Ramesh ji's son been u
+  'A long time.'                     means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: Sorry, I didn't catch that. How long has Ramesh ji's son bee
+  "I don't remember."                means=None             -> duration_days=None   [missing    ] intent=dont_know by=rules                  next=ask: Did you refer Ramesh ji's son to a health facility?INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "03a39995210b", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 2, "model_duration_ms": null, "fields": {"confirmed": 6, "needs_check": 0, "missing": 3}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=answer (typed, deterministic-age)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "d06d0eb94b0f", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "d36b4edad373", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "6b09962a920b", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "4eb97551b3fb", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "a43440169c90", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 2, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit 58fa6c527e0e457aa1b67e4d9a5ded30 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "25c5d3a690cf", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 4, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "15d94b760414", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 7, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=answer (typed, deterministic-duration)
+
+
+## [hi] read-back reached after ['ask:referred', 'ask:referred_to', 'ask:age_years']: आपने रामपुर में 5 घर देखे। आपने बताया कि रमेश जी के बेटे को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?
+  PASS  'हाँ।'                                           expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'हाँ, सही है।'                                   expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'हाँ, सब सही है।'                                expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'बिल्कुल सही है।'                                expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'जी हाँ, सही है।'                                expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'हाँ, सारी जानकारी सही है।'                      expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'हाँ, इसे सेव कर दीजिए।'                         expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'हाँ, everything correct है।'                    expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'Yes, सब सही है।'                                expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'नहीं।'                                          expected=deny        intent=deny      by=rules                    next=ask_correction: क्या बदलना है? बताइए।
+  PASS  'नहीं, सही नहीं है।'                             expected=deny        intent=deny      by=rules                    next=ask_correction: क्या बदलना है? बताइए।
+  PASS  'नहीं, कुछ गलत है।'                              expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: क्या बदलना है? बताइए।
+  PASS  'सारी जानकारी सही नहीं है।'                      expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: क्या बदलना है? बताइए।
+  PASS  'इसमें गलती है।'                                 expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: क्या बदलना है? बताइए।
+  PASS  'हाँ, लेकिन उम्र गलत है।'                        expected=not_confirm intent=deny      by=deterministic-yes-no     next=ask_correction: क्या बदलना है? बताइए।
+
+## [hi] duration question after the report: रमेश जी के बेटे को बीमार हुए कितना समय हो गया?
+  'तीन दिन से।'                      means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'कल से।'                           means=1 day            -> duration_days=1      [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'आज सुबह से।'                      means=under a day      -> duration_days=under 1 day [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'बारह घंटे से।'                    means=12 hours         -> duration_days=12 hours [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'एक हफ्ते से।'                     means=1 week           -> duration_days=7      [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'दो सप्ताह से।'                    means=2 weeks          -> duration_days=14     [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'एक महीने से।'                     means=1 month          -> duration_days=1 month [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'छह महीने से।'                     means=6 months         -> duration_days=6 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'एक साल से।'                       means=1 year           -> duration_days=1 year [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'डेढ़ महीने से।'                   means=1.5 months       -> duration_days=1.5 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'ढाई साल से।'                      means=2.5 years        -> duration_days=2.5 years [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  '३ दिन से।'                        means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  '2 months से'                      means=2 months         -> duration_days=2 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+  'दो-तीन हफ्ते से।'                 means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: माफ़ कीजिए, समझ नहीं आया। रमेश जी के बेटे को बीमार हुए कितना
+  'शायद एक महीने से।'                means=None             -> duration_days=1 month [needs_check] intent=answer    by=deterministic-duration next=repeat: ठीक-ठीक बताइए — रमेश जी के बेटे को बीमार हुए कितना समय हो गयINFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "6ac6d1d8b0e5", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 7, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit d803dbd6ed544a90aa9fbf439920ed22 turn intent=dont_know (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "7624d871c9df", "lang": "hi", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "b2347ad2105e", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 3, "model_duration_ms": null, "fields": {"confirmed": 6, "needs_check": 0, "missing": 3}}
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=answer (typed, deterministic-referral)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=answer (typed, deterministic-age)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "f40ec584ad30", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 3, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "2691a198ebbd", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 5, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=confirm (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "efc6eee39ec2", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 2, "model_duration_ms": null, "fields": {"confirmed": 9, "needs_check": 0, "missing": 0}}
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit fc07a8296b7b4446a38981af9f23fee4 turn intent=deny (typed, deterministic-yes-no)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 started (typed, rules)
+INFO:     bolo.inference inference {"op": "extract", "provider_selected": "rules", "model": null, "request_id": "0c44993fb95b", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 1, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+
+  'बहुत दिनों से।'                   means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: माफ़ कीजिए, समझ नहीं आया। रमेश जी के बेटे को बीमार हुए कितना
+  'याद नहीं।'                        means=None             -> duration_days=None   [missing    ] intent=dont_know by=rules                  next=ask: क्या आपने रमेश जी के बेटे को किसी स्वास्थ्य केंद्र या अस्पता
+
+## [bn] read-back reached after ['ask:referred', 'ask:referred_to', 'ask:age_years']: আপনি রামপুর-এ 5টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রমেশে-এর ছেলের 3 দিন ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে। বয়স 30 বছর। সব ঠিক আছে?
+  PASS  'হ্যাঁ।'                                         expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'হ্যাঁ, ঠিক আছে।'                                expected=confirm     intent=confirm   by=rules                    next=ready_to_save: 
+  PASS  'হ্যাঁ, সব ঠিক আছে।'                             expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'একদম ঠিক আছে।'                                  expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'হ্যাঁ, সব তথ্য ঠিক আছে।'                        expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'হ্যাঁ, সেভ করে দিন।'                            expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'হ্যাঁ, সব correct আছে।'                         expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'Yes, সব ঠিক আছে।'                               expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'হ্যাঁ সব ঠিক আছে'                               expected=confirm     intent=confirm   by=deterministic-yes-no     next=ready_to_save: 
+  PASS  'না।'                                            expected=deny        intent=deny      by=rules                    next=ask_correction: কী বদলাতে হবে? বলুন।
+  PASS  'না, ঠিক নেই।'                                   expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: কী বদলাতে হবে? বলুন।
+  PASS  'কিছু ভুল আছে।'                                  expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: কী বদলাতে হবে? বলুন।
+  PASS  'না, সব ঠিক নেই।'                                expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: কী বদলাতে হবে? বলুন।
+  PASS  'এখানে ভুল আছে।'                                 expected=deny        intent=deny      by=deterministic-yes-no     next=ask_correction: কী বদলাতে হবে? বলুন।
+  PASS  'হ্যাঁ, কিন্তু নামটা ভুল।'                       expected=not_confirm intent=deny      by=deterministic-yes-no     next=ask_correction: কী বদলাতে হবে? বলুন।
+
+## [bn] duration question after the report: রমেশে-এর ছেলের কত সময় ধরে অসুখ?
+  'তিন দিন ধরে।'                     means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'গতকাল থেকে।'                      means=1 day            -> duration_days=1      [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'আজ সকাল থেকে।'                    means=under a day      -> duration_days=under 1 day [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'বারো ঘণ্টা ধরে।'                  means=12 hours         -> duration_days=12 hours [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'এক সপ্তাহ ধরে।'                   means=1 week           -> duration_days=7      [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'দুই সপ্তাহ ধরে।'                  means=2 weeks          -> duration_days=14     [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'এক মাস ধরে।'                      means=1 month          -> duration_days=1 month [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'ছয় মাস ধরে।'                     means=6 months         -> duration_days=6 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'এক বছর ধরে।'                      means=1 year           -> duration_days=1 year [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'দেড় মাস ধরে।'                    means=1.5 months       -> duration_days=1.5 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'আড়াই বছর ধরে।'                   means=2.5 years        -> duration_days=2.5 years [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  '৩ দিন ধরে।'                       means=3 days           -> duration_days=3      [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'পাঁচ মাস'                         means=5 months         -> duration_days=5 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাINFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=answer (typed, deterministic-duration)
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=unclear (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "0fb01bd5c4b8", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 2, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+INFO:     bolo.voice visit daf0405058e244dc84491817af44d335 turn intent=dont_know (typed, rules)
+INFO:     bolo.inference inference {"op": "interpret", "provider_selected": "rules", "model": null, "request_id": "cf26cc666361", "lang": "bn", "engine": "rules", "request_sent": false, "reached_ollama": false, "inference_completed": false, "schema_validation": "not_run", "fallback": true, "fallback_reason": "Gemma disabled", "duration_ms": 0, "model_duration_ms": null, "fields": {"confirmed": 5, "needs_check": 0, "missing": 4}}
+
+  'ফাইভ মান্থস'                      means=5 months         -> duration_days=5 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  '2 months ধরে'                     means=2 months         -> duration_days=2 months [confirmed  ] intent=answer    by=deterministic-duration next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+  'দুই তিন সপ্তাহ ধরে।'              means=None             -> duration_days=None   [missing    ] intent=unclear   by=rules                  next=repeat: মাফ করবেন, বুঝতে পারিনি। রমেশে-এর ছেলের কত সময় ধরে অসুখ? যে
+  'মনে নেই।'                         means=None             -> duration_days=None   [missing    ] intent=dont_know by=rules                  next=ask: রমেশে-এর ছেলের ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হা
+
+confirmation: 54/54 as expected; 4.4 s; wrote /Users/ayushsamantasarkar/Documents/vscode/scalerxwisprflow/backend/../benchmark/voice_repair/results/repro_after_rules.json

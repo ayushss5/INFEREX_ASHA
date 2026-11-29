@@ -1,0 +1,17 @@
+[
+  {
+    "lang": "hi",
+    "status": 422,
+    "detail": "the recording could not be used; please record again"
+  },
+  {
+    "lang": "bn",
+    "status": 422,
+    "detail": "the recording could not be used; please record again"
+  },
+  {
+    "lang": "en",
+    "status": 422,
+    "detail": "the recording could not be used; please record again"
+  }
+]

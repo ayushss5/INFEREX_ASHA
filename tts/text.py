@@ -7,7 +7,7 @@ the tokenizer, so "PHC" or "12" would simply go missing. This module therefore:
 
 - splits text into sentences on । ॥ ? ! and "." (not inside numbers such as 2.5),
 - spells digits as words: Hindi and Bengali with AI4Bharat's indic-numtowords, English with num2words (en_IN),
-- spells Latin acronyms letter by letter in the sentence's own script (PHC -> पीएचसी / পিএইচসি, and for English
+- spells Latin acronyms letter by letter in the sentence's own script (PHC -> पी एच सी / পিএইচসি, and for English
   "pee ech see" from Indic-TTS's own inference/src/utils/alphabet2phone.json),
 - transliterates other Latin words inside Hindi/Bengali with simple phonetic rules (a fallback, not IndicXlit),
 - maps symbols (%, ₹, &), brackets, dashes and quotes to words or pauses, and the danda to "." as
@@ -254,7 +254,9 @@ def _latin_word(match: re.Match, lang: str) -> str:
             return " ".join(LETTERS["en"][c] for c in bare)
         return word
     if bare.isupper() and len(bare) <= 6:
-        return "".join(LETTERS[lang][c] for c in bare)  # PHC -> पीएचसी, as Hindi news writes यूएई
+        # Bengali: পিএইচসি, as news writes it. Hindi: पी एच सी, one letter name per word: written as one word
+        # (एएनएम, ओआरएस) the Hindi voice ran the letters together and they were heard as "एनएम", "रएस" (29 Nov)
+        return (" " if lang == "hi" else "").join(LETTERS[lang][c] for c in bare)
     if len(bare) == 1:
         return LETTERS[lang][bare.upper()]
     return transliterate_word(bare, lang)

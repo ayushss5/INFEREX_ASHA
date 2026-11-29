@@ -43,7 +43,7 @@ def test_invented_nephew_is_unresolved_and_the_app_asks_who_is_sick(settings):
     rel = r["visit"]["entries"][0]["relation"]
     assert (rel["value"], rel["status"]) == (None, "missing")
     assert r["next"]["path"].endswith("/relation")
-    assert r["next"]["text"] == "অসুস্থ কে — রহিম ভাইজ নিজে, নাকি ওঁর পরিবারের অন্য কেউ?"
+    assert r["next"]["text"] == "অসুস্থ কি রহিম ভাইজ নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, রহিম ভাইজ-এর সঙ্গে তাঁর সম্পর্ক কী?"
     assert "nephew" not in r["next"]["text"]
 
 

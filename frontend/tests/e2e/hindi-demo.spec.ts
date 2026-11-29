@@ -46,10 +46,19 @@ async function runFlow(page: Page, reply: (id: keyof typeof SCENARIO) => Promise
   const mine = visits.find((v: { visit: { transcript: string[] } }) => v.visit.transcript.includes(SCENARIO.confirm_yes));
   expect(mine.visit.households_visited.value).toBe(13);
   expect(mine.is_complete).toBe(true);
+  return mine.visit.id as string;
 }
 
 test("Hindi demo flow with scripted clips", async ({ page }) => {
-  await runFlow(page, async (id) => page.locator(`[data-clip="${id}"]`).click());
+  const visitId = await runFlow(page, async (id) => page.locator(`[data-clip="${id}"]`).click());
+  const nav = page.getByTestId("mobile-nav");
+  await nav.locator('[data-nav="visits"]').click();
+  await page.locator(`[data-visit-id="${visitId}"] button`).click();
+  const detail = page.getByTestId("worker-visit-detail");
+  await expect(detail.locator('[data-field="households_visited"] .field-value')).toHaveText("13");
+  await page.keyboard.press("Escape");
+  await nav.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("start-visit")).toBeVisible();
 });
 
 test("Hindi flow by typing (audio-independent path)", async ({ page }) => {

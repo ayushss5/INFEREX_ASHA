@@ -1,0 +1,59 @@
+{
+  "runtime": "v24.15.0",
+  "result": [
+    {
+      "rate": 44100,
+      "seconds": 1,
+      "runs": 21,
+      "first_downsample_ms": 25.96,
+      "warm_total_p50_ms": 10.99,
+      "warm_total_p95_ms": 18.14,
+      "wav_sha256": "3144930d29f3fc68e25b3cb9ec64c928530c190cb8c99eca5e713377a40a20a4"
+    },
+    {
+      "rate": 44100,
+      "seconds": 6,
+      "runs": 21,
+      "first_downsample_ms": 53.28,
+      "warm_total_p50_ms": 54.31,
+      "warm_total_p95_ms": 57.6,
+      "wav_sha256": "b9227a86785b5e01c52ccbf2579cf26b6d93f1d91f44eae4e2c0c19843514097"
+    },
+    {
+      "rate": 44100,
+      "seconds": 30,
+      "runs": 21,
+      "first_downsample_ms": 227.52,
+      "warm_total_p50_ms": 229.16,
+      "warm_total_p95_ms": 262.07,
+      "wav_sha256": "c762e25b7a230de3439d9708fd980086939d5bb2da43f3ad2531d9c9e636cad2"
+    },
+    {
+      "rate": 48000,
+      "seconds": 1,
+      "runs": 21,
+      "first_downsample_ms": 7.64,
+      "warm_total_p50_ms": 7.71,
+      "warm_total_p95_ms": 7.8,
+      "wav_sha256": "83b304e932f90a01cfff672c6bb19e548a4135ce5991a80806b5e555e6d4057b"
+    },
+    {
+      "rate": 48000,
+      "seconds": 6,
+      "runs": 21,
+      "first_downsample_ms": 49.86,
+      "warm_total_p50_ms": 54.59,
+      "warm_total_p95_ms": 56.91,
+      "wav_sha256": "74579fbad658882df20e3f1a3979ced78c0999aee0bc5f893c8c0b8ae3ed38df"
+    },
+    {
+      "rate": 48000,
+      "seconds": 30,
+      "runs": 21,
+      "first_downsample_ms": 280.65,
+      "warm_total_p50_ms": 288.55,
+      "warm_total_p95_ms": 317.57,
+      "wav_sha256": "4c70eb0e0c1f5d6b63cd10c21af6e5ec6ef01169fe2804e52c4f4f2b46e5cc3f"
+    }
+  ]
+}

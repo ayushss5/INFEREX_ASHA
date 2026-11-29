@@ -3,7 +3,9 @@
 The LLM never decides what to ask. Wording comes only from the language pack's prompt templates.
 """
 
+from app.engine.answers import UNDER_A_DAY, duration_text
 from app.engine.validate import _declared_unknown, hedged, missing_or_uncertain
+from app.lang.normalize import normalize
 from app.schemas import ENTRY_FIELDS, NO_REFERRAL, NUMERIC_FIELDS, SELF, Entry, Field, Intent, Next, Visit
 
 MAX_ATTEMPTS = 2
@@ -28,10 +30,23 @@ def _confirmed(field: Field):
     return field.value if field.status == "confirmed" else None
 
 
-def _who(entry: Entry, pack, *, confirmed_only: bool = False) -> str:
+def _who(entry: Entry, pack, *, confirmed_only: bool = False, full: bool = False) -> str:
     name = _confirmed(entry.person_name) if confirmed_only else entry.person_name.value
     relation = entry.relation
     value = _confirmed(relation) if confirmed_only else relation.value
+    patient = _confirmed(entry.patient_name) if confirmed_only else entry.patient_name.value
+    if patient and value not in (None, SELF):
+        # the patient by their own name in questions ("How old is Priya?"); in the read-back with who they are
+        # ("Ramesh ji's daughter Priya", or "your mother Sita" when she named no one else)
+        if not full or (entry.person_name.value is not None and not name):
+            return render(pack, "who.self", person_name=patient)
+        relation_word = pack.prompts.get(f"rel.{value}", value)   # as the questions use it ("के बेटे", "ছেলের")
+        params = {"relation": relation_word, "relation_nom": pack.ui.get(f"rel.{value}", relation_word),   # "ছেলে"
+                  "patient_name": patient, "person_name": name}
+        if name:
+            return render(pack, "who.patient", **params)
+        # "your mother Sita" only when she said "my"; for "his daughter Priya" whose daughter is not on record
+        return render(pack, "who.patient_speaker" if _own_relative(entry, pack) else "who.patient_relation", **params)
     if not name:
         return pack.prompts["who.unknown"]
     if value == SELF or (value is None and entry.type != "sick_referral"):
@@ -41,6 +56,12 @@ def _who(entry: Entry, pack, *, confirmed_only: bool = False) -> str:
                       relation=pack.prompts.get(f"rel.{value}", value))
     # sick, but who is sick was not established: "the patient in X's family", never X as the patient
     return render(pack, "who.household", person_name=name)
+
+
+def _own_relative(entry: Entry, pack) -> bool:
+    """She gave the patient as her own relative: "my mother Sita", "मेरी माँ सीता", "আমার মা সীতা"."""
+    own = set(normalize(" ".join(pack.lexicon.own_possessives), pack).split())
+    return bool(own & set(normalize(entry.relation.evidence or "", pack).split()))
 
 
 def _entry_for(visit: Visit, path: str) -> Entry | None:
@@ -89,13 +110,13 @@ def _entry_sentences(entry: Entry, pack) -> list[str]:
                             for key, value in (("vaccine", vaccine), ("count", count)) if value is not None)
         return [render(pack, "readback.partial_entry", event=pack.ui[f"entry.{entry.type}"], details=details)] if details else []
 
-    who = _who(entry, pack, confirmed_only=True)
+    who = _who(entry, pack, confirmed_only=True, full=True)
     program = _program_sentences(entry, pack) if entry.type in PROGRAM_SENTENCES else []
     symptoms, facility, days = map(_confirmed, (entry.symptoms, entry.referred_to, entry.duration_days))
     no_referral = facility == NO_REFERRAL
     if no_referral:
         facility = None
-    duration = render(pack, "duration", n=days) if days else ""
+    duration = _duration_phrase(days, pack) if days else ""
     if symptoms is not None and facility is not None:
         out = [render(pack, "readback.sick_referral", who=who, symptoms=symptoms, referred_to=facility, duration=duration)]
     elif symptoms is not None:
@@ -108,12 +129,24 @@ def _entry_sentences(entry: Entry, pack) -> list[str]:
         out = []
     out = program + out
     if no_referral:
-        out.append(pack.prompts["readback.no_referral"])
+        out.append(render(pack, "readback.no_referral", who=who))
+    elif facility is None and _confirmed(entry.referred) == "yes":   # referred, but where is not known
+        out.append(render(pack, "readback.referred_place_unknown", who=who))
     if (age := _confirmed(entry.age_years)) is not None:
         out.append(render(pack, "age_sentence", n=age))
     elif entry.type == "sick_referral" and _declared_unknown(entry.age_years):
         out.append(pack.prompts["age_unknown_sentence"])
     return out
+
+
+def _duration_phrase(value, pack) -> str:
+    """How long, as the read-back says it: " for 3 days" / "3 दिन से " for days, as before; " for 2 months",
+    "डेढ़ महीने से ", "2 মাস 3 দিন ধরে " in her own unit; " since today" for since this morning."""
+    if isinstance(value, int):
+        return render(pack, "duration.one" if value == 1 and "duration.one" in pack.prompts else "duration", n=value)
+    if value == UNDER_A_DAY:
+        return pack.prompts["duration.today"]
+    return render(pack, "duration.span", span=duration_text(value, pack))
 
 
 def readback(visit: Visit, pack) -> str:
@@ -146,6 +179,9 @@ def _picker(visit: Visit, pack, expecting: dict) -> Next:
     path = expecting["path"]
     field = path.split("/")[-1]
     text = f"{_question(visit, path, pack)} {pack.prompts['picker_hint']}"
+    if field == "duration_days":   # typed in her own words ("2 months"): a keypad of days would force days
+        hint = pack.prompts["hint.duration_days"]
+        return _next(pack, kind="picker", path=path, text=f"{_question(visit, path, pack)} {hint}", picker="text")
     if field in NUMERIC_FIELDS:
         return _next(pack, kind="picker", path=path, text=text, picker="number")
     if field == "relation":
@@ -178,6 +214,8 @@ def _retry(visit: Visit, pack, expecting: dict) -> Next:
         field = getattr(entry, path.split("/")[-1]) if entry else getattr(visit, path, None)
         if field is not None and hedged(field, visit.transcript, pack):   # she answered, but sounded unsure
             return _next(pack, kind="repeat", path=path, text=render(pack, "repeat_unsure", question=question))
+        if path.endswith("/duration_days"):   # "a few days", "five": say what kind of answer is meant
+            question = f"{question} {pack.prompts['hint.duration_days']}"
         return _next(pack, kind="repeat", path=path, text=f"{pack.prompts['repeat_prefix']} {question}")
     return _next(pack, kind="repeat", text=pack.prompts["repeat_yes_no"])
 

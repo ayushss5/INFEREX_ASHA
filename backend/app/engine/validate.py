@@ -6,7 +6,9 @@ it is in range and nothing contradicts it. Names that never appear in the transc
 
 import re
 
-from app.engine.identity import explicit_patient_evidence, grounded_self_reply
+from app.engine.answers import duration_in, duration_parts, duration_value, referral_status
+from app.engine.identity import (NEGATIONS, explicit_patient_evidence, grounded_self_reply, named_as_relative,
+                                 named_subject_evidence, relation_codes, relation_words)
 from app.engine.rules import apply_self_corrections
 from app.lang.normalize import contains, normalize, occurrences, parse_int
 from app.lang.yesno import classify_short
@@ -16,8 +18,13 @@ from app.schemas import ENTRY_FIELDS, NO_REFERRAL, NUMERIC_FIELDS, RANGES, RELAT
 HEDGE_WINDOW = 3  # in the visit report, words just before a value that can qualify it: "…में शायद बारह घर"
 GENERIC_PERSON_NAMES = {"patient", "the patient", "a patient", "unknown patient", "someone"}
 CLAUSE_BREAK = re.compile(r"[,.!?;।]|\b(?:but|instead|लेकिन|परंतु|কিন্তু)\b", re.IGNORECASE)
-NEGATIONS = {"not", "no", "never", "नहीं", "नही", "না", "নেই", "নয়"}
 ALTERNATIVES = {"or", "या", "অথবা", "বা"}
+AGE_OTHER_UNITS = {
+    "day", "days", "week", "weeks", "month", "months",
+    "दिन", "हफ्ते", "सप्ताह", "महीना", "महीने", "माह", "मास",
+    "দিন", "সপ্তাহ", "মাস", "মাসের",
+}
+SIGNED_NUMBER = re.compile(r"(?<!\w)[−–-]\s*(\d+)")
 
 
 def _declared_unknown(field: Field) -> bool:
@@ -40,15 +47,13 @@ def _unknown_is_said(field: Field, said: str, pack) -> bool:
             and not any(contains(ev, h, pack) for h in _qualified_hedges(pack)))
 
 
-def relation_codes(text: str, pack) -> set[str]:
-    """The relations a text names, by the pack's words for them, also inflected ("उनकी बेटी", "মেয়ের" → daughter).
-    A word inside a longer one counts once: "daughter in law" is daughter_in_law, not also daughter."""
-    tokens = normalize(text, pack).split()
-    spans = []
-    for word, code in pack.lexicon.relations.items():
-        phrase = normalize(word, pack).split()
-        spans += [(i, i + len(phrase), code) for i in occurrences(tokens, phrase, pack)]
-    return {c for s, e, c in spans if not any(s2 <= s and e <= e2 and (s2, e2) != (s, e) for s2, e2, _ in spans)}
+# relation_codes (the relations a text names) lives in engine/identity.py; it is imported above for older callers.
+
+
+def _bare_relation(text: str, pack) -> str | None:
+    """A word that is a relation only as a whole answer ("भाई", "বোন"): in a longer phrase it can be an honorific."""
+    words = {normalize(word, pack): code for word, code in pack.lexicon.bare_relations.items()}
+    return words.get(normalize(text, pack))
 
 
 def _relation_code(value, pack) -> str | None:
@@ -56,6 +61,8 @@ def _relation_code(value, pack) -> str | None:
     records: None, so it stays unresolved and is asked about; it is never swapped for a different relation."""
     if value in RELATIONS or value == SELF:
         return value
+    if code := _bare_relation(str(value), pack):
+        return code
     codes = relation_codes(str(value), pack)
     return codes.pop() if len(codes) == 1 else None
 
@@ -114,42 +121,98 @@ def _coerce_numeric(field: Field, pack) -> None:
         field.value = parse_int(field.value, pack)
 
 
+def _completed_quote(evidence: str, utterances: list[str], pack) -> tuple[str, object] | None:
+    """A quote clipped to its number ("Seven" from "Seven months", "4" from "4 दिन से"), completed with the words she
+    said right after it, when they make one duration. Her words, not the model's: the number alone has no unit."""
+    quoted = normalize(evidence, pack).split()
+    if not quoted or not quoted[-1].isdigit():
+        return None
+    for text in reversed(utterances):
+        tokens = normalize(text, pack).split()
+        for at in occurrences(tokens, quoted, pack):
+            for extra in range(1, 4):
+                words = " ".join(tokens[at:at + len(quoted) + extra])
+                if (value := duration_in(words, pack)) is not None:
+                    return words, value
+    return None
+
+
+def _canonical_duration(field: Field, utterances: list[str], pack) -> None:
+    """The illness duration as she said it (engine/answers.py): an int of days only for days and weeks, otherwise a
+    canonical string ("2 months"). A model's day count for hours, months or years ("two months" → 60, or "5 মাস"
+    read as 5) is replaced by the duration her quoted words state; it is never a converted number of days."""
+    if isinstance(field.value, str):
+        parts = duration_parts(field.value)
+        field.value = duration_value(parts) if parts is not None else duration_in(field.value, pack) or parse_int(field.value, pack)
+    if field.source == "picker" or not field.evidence:
+        return
+    stated = duration_in(field.evidence, pack)
+    if stated is None and (completed := _completed_quote(field.evidence, utterances, pack)):
+        field.evidence, stated = completed
+    if stated is not None and not isinstance(stated, int):
+        field.value = stated
+
+
 def _value_supported(name: str, field: Field, pack) -> bool:
     """The value itself must be what the evidence says, not merely accompanied by some quote."""
     evidence = field.evidence or ""
     if name == "referred_to" and field.value == NO_REFERRAL:
         return (field.source == "clarified" and classify_short(evidence, pack) == "no"
-                or normalize(evidence, pack) == normalize(pack.prompts["referral.none"], pack))
+                or normalize(evidence, pack) == normalize(pack.prompts["referral.none"], pack)
+                or referral_status(evidence, pack) == "no")   # "not referred", "रेफ़र नहीं किया", "রেফার করিনি"
+    if name == "referred":   # her words say she did ("Yes", "I referred him", "PHC") or did not ("No, I did not refer")
+        return referral_status(evidence, pack) == field.value
+    if name == "duration_days":   # "since yesterday" is 1 day, "2 weeks" is 14 (not 2), "two months" is "2 months"
+        stated = duration_in(evidence, pack)
+        return stated is not None and stated == field.value   # a number without its unit ("five") is not a duration
     if name in NUMERIC_FIELDS:
         # after self-corrections, the quote must contain exactly this one number: "दस-बारह घर" (10-12) is ambiguous
         numbers = {t for t in apply_self_corrections(normalize(evidence, pack), pack).split() if t.isdigit()}
         return numbers == {str(field.value)}
     if name == "relation":
-        forms = [k for k, v in pack.lexicon.relations.items() if v == field.value] + [str(field.value)]
-        return any(contains(evidence, form, pack) for form in forms)
+        forms = [k for k, v in relation_words(pack).items() if v == field.value] + [str(field.value)]
+        return any(contains(evidence, form, pack) for form in forms) or _bare_relation(evidence, pack) == field.value
     if name in CHOICE_FIELDS:   # her words say this answer, and not another one
         says = {code for code in CHOICE_FIELDS[name] if any(contains(evidence, w, pack) for w in choice_words(name, code, pack))}
         return says == {field.value}
     return contains(evidence, str(field.value), pack)
 
 
+# Counts (houses, children, programme numbers) given in a reply are checked like ages: real Gemma 4 confirmed 9 houses
+# from "घर नौ नहीं थे" (not nine) and from "आठ या नौ घर" (eight or nine) by quoting only the "nine". Report values keep
+# their existing checks.
+COUNT_FIELDS = NUMERIC_FIELDS - {"age_years", "duration_days"}
+
+
 def _contradicted(name: str, field: Field, utterances: list[str], pack) -> bool:
     """Check the actual reply so a model cannot clip a positive quote out of a negation."""
-    if name not in {"relation", "symptoms", "age_years"} or field.source == "picker" or not field.evidence:
+    checked = {"relation", "symptoms", "age_years", "duration_days"} | (
+        COUNT_FIELDS if field.source in ("clarified", "corrected") else set())
+    if name not in checked or field.source == "picker" or not field.evidence:
         return False
     evidence = normalize(field.evidence, pack).split()
     if not evidence:
         return False
     forms = [str(field.value)]
+    as_said = name == "duration_days" and not isinstance(field.value, int)   # "2 months" is "दो महीने" in her words
+    if as_said:
+        forms = [field.evidence]
     if name == "relation":
-        forms += [word for word, code in pack.lexicon.relations.items() if code == field.value]
+        forms += [word for word, code in relation_words(pack).items() if code == field.value]
     phrases = _phrases(forms, pack)
     relevant = [text for text in utterances if contains(text, field.evidence, pack)]
     if not relevant:
         return False
     text = relevant[-1] if field.source in ("clarified", "corrected") else relevant[0]
+    if name == "age_years" and (
+        (field.source in ("clarified", "corrected") and text.rstrip().endswith("?"))
+        or any(normalize(match[1], pack) == str(field.value) for match in SIGNED_NUMBER.finditer(text))
+    ):
+        return True
+    other_units = set(normalize(" ".join(pack.lexicon.duration_other_units), pack).split())
+    reply_no = {normalize(w, pack) for w in pack.lexicon.no}
     negative, positive = False, False
-    for clause in CLAUSE_BREAK.split(text):
+    for n, clause in enumerate(CLAUSE_BREAK.split(text)):
         tokens = normalize(clause, pack).split()
         if not occurrences(tokens, evidence, pack) and not contains(field.evidence, clause, pack):
             continue
@@ -157,10 +220,25 @@ def _contradicted(name: str, field: Field, utterances: list[str], pack) -> bool:
             return True
         for phrase in phrases:
             for i in occurrences(tokens, phrase, pack):
-                before = tokens[max(0, i - 3):i]
+                start = max(0, i - 3)
+                before = tokens[start:i]
                 after = tokens[i + len(phrase):i + len(phrase) + 2]
+                if name in COUNT_FIELDS or name == "duration_days":
+                    # "नहीं घर नौ थे": a reply that starts with "no" answers the read-back; in "आठ नहीं नौ" the "नहीं"
+                    # is the eight's. Neither negates this number (speech recognition gives no commas to split on).
+                    before = [t for j, t in enumerate(before, start) if not (t in NEGATIONS and (
+                        (n == 0 and j == 0 and t in reply_no) or (j > 0 and tokens[j - 1].isdigit())))]
                 suffix_negated = pack.code in ("hi", "bn") and bool(NEGATIONS.intersection(after))
-                if NEGATIONS.intersection(before) or suffix_negated:
+                # "7 months" is not an age in years, and "Seven months" or "2 hours" not a number of days, even when a
+                # model quotes only the number
+                wrong_unit = bool(after) and (name == "age_years" and after[0] in AGE_OTHER_UNITS
+                                              or name == "duration_days" and not as_said and after[0] in other_units)
+                # two numbers for one value: "7 or 8 years", "2 or 3 days", "आठ या नौ घर", "आठ नौ घर"
+                alternate_number = name in {"age_years", "duration_days"} | COUNT_FIELDS and (
+                    (len(before) >= 2 and before[-1] in ALTERNATIVES and before[-2].isdigit())
+                    or (len(after) == 2 and after[0] in ALTERNATIVES and after[1].isdigit())
+                ) or name in COUNT_FIELDS and ((i > 0 and tokens[i - 1].isdigit()) or (bool(after) and after[0].isdigit()))
+                if NEGATIONS.intersection(before) or suffix_negated or wrong_unit or alternate_number:
                     negative = True
                 else:
                     positive = True
@@ -169,7 +247,9 @@ def _contradicted(name: str, field: Field, utterances: list[str], pack) -> bool:
 
 def _status(name: str, field: Field, said: str, pack, utterances: list[str]) -> Field:
     field = field.model_copy()
-    if name in NUMERIC_FIELDS:
+    if name == "duration_days":
+        _canonical_duration(field, utterances, pack)
+    elif name in NUMERIC_FIELDS:
         _coerce_numeric(field, pack)
     if name in CHOICE_FIELDS and field.value is not None:
         code = choice_code(name, field.value, pack)
@@ -186,7 +266,7 @@ def _status(name: str, field: Field, said: str, pack, utterances: list[str]) -> 
             field.source = "extracted"   # unsupported "unknown" claim: ask her instead
         field.status = "missing"
         return field
-    if name == "person_name":
+    if name in ("person_name", "patient_name"):   # a name must be one she said, and not "the patient"
         value = str(field.value)
         generic = {"", normalize(pack.prompts["who.unknown"], pack), *GENERIC_PERSON_NAMES}
         if normalize(value, pack) in generic:
@@ -210,7 +290,34 @@ def _status(name: str, field: Field, said: str, pack, utterances: list[str]) -> 
 
 
 def _entry_key(entry: Entry) -> tuple:
-    return (entry.type, entry.vaccine.value, entry.person_name.value, entry.relation.value)
+    return (entry.type, entry.vaccine.value, entry.person_name.value, entry.relation.value, entry.patient_name.value)
+
+
+def _settle_referral(entry: Entry, changed: dict[str, int]) -> None:
+    """Whether she referred the patient (referred) and where (referred_to) answer one question, so each follows from
+    the other once that one is confirmed: a destination means yes, "No referral" means no, and a no needs no destination.
+    When both are confirmed and disagree, the one she changed last wins ("No, I did not refer him" at the read-back);
+    if neither was changed after the report, both are asked again. A yes never keeps an unconfirmed "No referral"."""
+    referred, place = entry.referred, entry.referred_to
+    says = None if place.value is None else ("no" if place.value == NO_REFERRAL else "yes")
+    referred_ok, place_ok = referred.status == "confirmed", place.status == "confirmed"
+    if referred_ok and place_ok and says and referred.value != says:
+        place_at, referred_at = changed.get(f"entries/{entry.id}/referred_to", -1), changed.get(f"entries/{entry.id}/referred", -1)
+        if place_at == referred_at:
+            referred.status = place.status = "needs_check"
+            return
+        if referred_at > place_at:   # her newer yes or no stands; the old destination does not
+            entry.referred_to = place = Field()
+            place_ok = says = None
+        else:
+            referred_ok = False
+    if place_ok and says and (not referred_ok or referred.value == says):
+        if not referred_ok:
+            entry.referred = Field(value=says, evidence=place.evidence, status="confirmed", source=place.source)
+    elif referred_ok and referred.value == "no" and not place_ok:
+        entry.referred_to = Field(value=NO_REFERRAL, evidence=referred.evidence, status="confirmed", source=referred.source)
+    elif referred_ok and referred.value == "yes" and place.value == NO_REFERRAL:
+        entry.referred_to = Field()
 
 
 def _redundant_home_visit(entry: Entry, linked_patients: set[str], pack) -> bool:
@@ -230,22 +337,42 @@ def validate_visit(visit: Visit, pack) -> Visit:
     v.households_visited = _status("households_visited", v.households_visited, said, pack, v.transcript)
     seen: set[tuple] = set()
     home_visits: set[tuple] = set()
+    changed = {item.path: i for i, item in enumerate(v.history)}   # when each field last changed
     linked_patients: set[str] = set()
     entries = []
     for entry in v.entries:
         stated_relation = entry.relation.value
         for name in ENTRY_FIELDS:
             setattr(entry, name, _status(name, getattr(entry, name), said, pack, v.transcript))
+        if (entry.type == "sick_referral" and entry.patient_name.status == "confirmed" and entry.person_name.value is None
+                and stated_relation in (None, SELF) and not _declared_unknown(entry.person_name)):
+            # the only person named is the patient (a model may give that name as patient_name): they are the named
+            # person, and whether they are the patient is then decided like any named person's
+            entry.person_name, entry.patient_name = entry.patient_name, Field()
+        elif (entry.type == "sick_referral" and entry.person_name.status == "confirmed" and entry.patient_name.value is None
+                and entry.relation.status == "confirmed" and named_as_relative(v, entry, pack)):
+            # "Ramesh ji's son Rahul": Gemma gives Rahul as the named person, which would read "Rahul's son". Rahul is the
+            # son; whose son is not recorded, so the read-back says "Rahul (son)"
+            entry.patient_name, entry.person_name = entry.person_name, Field()
         relation = entry.relation
         if entry.type == "sick_referral" and stated_relation in (None, SELF) and not _declared_unknown(relation):
             if relation.value == SELF and relation.source in ("clarified", "corrected"):
                 relation.status = ("confirmed" if entry.person_name.status == "confirmed" and relation.evidence
                                    and grounded_self_reply(v, entry, relation.evidence, pack) else "needs_check")
-            elif relation.source == "extracted" and (evidence := explicit_patient_evidence(v, entry, pack)):
+            elif relation.source == "extracted" and (evidence := explicit_patient_evidence(v, entry, pack)
+                                                     or named_subject_evidence(v, entry, pack)):
                 entry.relation = Field(value=SELF, evidence=evidence, status="confirmed")
                 name = normalize(str(entry.person_name.value), pack)
                 if len(occurrences(normalize(v.transcript[0], pack).split(), name.split(), pack)) == 1:
                     linked_patients.add(name)
+        if entry.type == "sick_referral":
+            patient = entry.patient_name
+            if entry.relation.value == SELF and patient.value is not None:
+                if normalize(str(patient.value), pack) == normalize(str(entry.person_name.value or ""), pack):
+                    entry.patient_name = Field()   # self: the named person is the patient, so this repeats the name
+                else:   # "self" for one person and the patient's own name for another: ask who is unwell
+                    patient.status = entry.relation.status = "needs_check"
+            _settle_referral(entry, changed)
         if entry.type == "home_visit" and v.confirmed_at is None:
             facts = tuple((name, normalize(str(field.value), pack))
                           for name in ENTRY_FIELDS if (field := getattr(entry, name)).status == "confirmed")
@@ -275,17 +402,33 @@ def validate_visit(visit: Visit, pack) -> Visit:
     return v
 
 
+def required_fields(entry: Entry) -> list[str]:
+    """What this entry needs, in asking order. A programme visit's list comes from the knowledge file. A sick person
+    identified by their own name and her relation to them ("my mother Sita") needs no other named person; a confirmed
+    destination (or "No referral") already says whether she referred them."""
+    if entry.type in PROGRAM_FOR_TYPE:
+        return required_for(entry)
+    fields = list(REQUIRED[entry.type])
+    if entry.type == "sick_referral":
+        if (entry.patient_name.status == "confirmed" and entry.relation.status == "confirmed"
+                and entry.relation.value not in (None, SELF) and entry.person_name.status != "confirmed"):
+            fields.remove("person_name")
+        if entry.referred_to.status == "confirmed":
+            fields.remove("referred")
+    return fields
+
+
 def _required(visit: Visit):
     for name in REQUIRED["visit"]:
         yield name, getattr(visit, name)
     for entry in visit.entries:
-        for name in required_for(entry) if entry.type in PROGRAM_FOR_TYPE else REQUIRED[entry.type]:
+        for name in required_fields(entry):
             yield f"entries/{entry.id}/{name}", getattr(entry, name)
 
 
 # Questions about these fields name the patient ("{who} की उम्र कितनी है?"). When she has said she does not know who
 # is sick, none of them is asked: the record stays incomplete and flagged for the supervisor instead.
-IDENTITY_DEPENDENT = ("symptoms", "referred_to", "age_years", "duration_days")
+IDENTITY_DEPENDENT = ("symptoms", "referred", "referred_to", "age_years", "duration_days")
 
 
 def missing_or_uncertain(visit: Visit) -> list[str]:
@@ -295,6 +438,8 @@ def missing_or_uncertain(visit: Visit) -> list[str]:
     skip = {f"entries/{e.id}/relation" for e in visit.entries if _declared_unknown(e.person_name)}
     skip |= {f"entries/{e.id}/{f}" for e in visit.entries if e.type == "sick_referral" and _declared_unknown(e.relation)
              for f in IDENTITY_DEPENDENT}
+    # she does not know whether she referred them: where is not asked either
+    skip |= {f"entries/{e.id}/referred_to" for e in visit.entries if _declared_unknown(e.referred)}
     return [path for path, fld in _required(visit)
             if fld.status != "confirmed" and not _declared_unknown(fld) and path not in skip]
 

@@ -63,6 +63,17 @@ def test_english_provider_is_named_and_indic_stays_available(settings):
     assert c.get("/api/capabilities").json()["services"]["asr"]["english"] == english
 
 
+def test_english_review_hints_leave_the_recognized_words_unchanged(settings):
+    english = {"loaded": True, "provider": "faster-whisper", "model": "whisper", "detail": None}
+    config = {**HEALTH, "languages": ["hi", "bn", "en"], "english": english}
+    c = client_with(settings, health=config, transcript="NO FAVOR.")
+    assert post(c, lang="en").json() == {
+        "transcript": "NO FAVOR.", "provider": "faster-whisper", "review": ["NO FAVOR"],
+    }
+    normal = client_with(settings, health=config, transcript="No fever.")
+    assert post(normal, lang="en").json() == {"transcript": "No fever.", "provider": "faster-whisper"}
+
+
 def test_unavailable_english_is_503_and_does_not_disable_hindi(settings):
     c = client_with(settings, health={**HEALTH, "english": {"loaded": False}})
     assert post(c, lang="en").status_code == 503

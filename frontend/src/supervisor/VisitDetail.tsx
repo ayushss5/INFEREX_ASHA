@@ -34,6 +34,10 @@ function visibleEntryFields(e: Entry) {
   if (["pregnancy", "newborn", "child"].includes(e.type) && e.symptoms?.value !== null && e.symptoms?.value !== undefined) {
     required.add("referred_to");
   }
+  // as the backend's required_fields: a relative named by their own name ("my mother Sita") needs no other named
+  // person, and a confirmed destination already says whether she referred them
+  if (e.type === "sick_referral" && e.patient_name?.value != null && e.person_name?.value == null) required.delete("person_name");
+  if (e.type === "sick_referral" && e.referred_to?.status === "confirmed") required.delete("referred");
   return ENTRY_FIELDS.filter((f) => {
     const fld = e[f];
     if (!fld) return false;
@@ -113,7 +117,7 @@ export function VisitDetail({ item, onClose }: { item: VisitListItem; onClose: (
                     <tbody>
                       {visibleEntryFields(e).map((f) => {
                         const formatted = formatSupervisorValue(f, e[f].value);
-                        const isEnum = f === "relation" || f === "delivery_place" || f === "breastfeeding" || f === "immunization_up_to_date";
+                        const isEnum = f === "relation" || f === "delivery_place" || f === "breastfeeding" || f === "immunization_up_to_date" || f === "referred";
                         return (
                           <tr key={f}>
                             <th scope="row">{FIELD_LABEL[f] ?? f}</th>

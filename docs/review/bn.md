@@ -24,7 +24,7 @@ Generated examples from the demo visit:
 
 New in this round (each line is what the app produced in its tests):
 
-- Who is sick, when it is not clear. The speech recogniser heard "রহিম ভাইয়ের মেয়ের" as "রহিম ভাইজের মেজের", and the app asked instead of guessing: **অসুস্থ কে — রহিম ভাইজ নিজে, নাকি ওঁর পরিবারের অন্য কেউ?**
+- Who is sick, when it is not clear. The speech recogniser heard "রহিম ভাইয়ের মেয়ের" as "রহিম ভাইজের মেজের", and the app asked instead of guessing: **অসুস্থ কি রহিম ভাইজ নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, রহিম ভাইজ-এর সঙ্গে তাঁর সম্পর্ক কী?**
 - If she does not know who is sick, the app asks nothing more about the patient, and the read-back names the household instead: **রহিম ভাই-এর পরিবারের রোগীর 3 দিন ধরে জ্বর, PHC-তে পাঠানো হয়েছে।**
 - After an unsure answer (*"মনে হয় সাত বছর"*): **ঠিক করে বলুন — রহিম ভাই-এর মেয়ের বয়স কত? নিশ্চিত না হলে 'জানি না' বলুন।**
 
@@ -38,10 +38,10 @@ New in this round (each line is what the app produced in its tests):
 | `ask.count` | কটা বাচ্চার টিকা? |
 | `ask.person_name` | অসুস্থ মানুষটির নাম কী? |
 | `ask.symptoms` | {who} কী সমস্যা? |
-| `ask.referred_to` | {who} ক্ষেত্রে কোথায় পাঠিয়েছেন? |
+| `ask.referred_to` | {who} ক্ষেত্রে, কোথায় রেফার করেছেন? |
 | `ask.age_years` | {who} বয়স কত? |
-| `ask.duration_days` | {who} কত দিন ধরে সমস্যা? |
-| `ask.relation` | অসুস্থ কে — {person_name} নিজে, নাকি ওঁর পরিবারের অন্য কেউ? |
+| `ask.duration_days` | {who} কত দিন ধরে অসুখ? |
+| `ask.relation` | অসুস্থ কি {person_name} নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, {person_name}-এর সঙ্গে তাঁর সম্পর্ক কী? |
 | `who.relation` | {person_name}-এর {relation} |
 | `who.self` | {person_name}-এর |
 | `who.unknown` | রোগীর |
@@ -149,3 +149,39 @@ Questions for the reviewer:
 2. "প্রসবপূর্ব পরীক্ষা (ANC)" — do workers say ANC or "চেকআপ"?
 3. "{who} বয়স অনুযায়ী সব টিকা কি হয়ে গেছে (MCP কার্ড দেখে)?" — clear and correct?
 4. Words the app accepts for "born in a facility": হাসপাতাল, হাসপাতালে, PHC, CHC, স্বাস্থ্যকেন্দ্র. Anything missing?
+
+## E. Who is ill, how long, and the referral (new, 29 Nov 2026)
+
+What changed: a name given in reply to "অসুস্থ মানুষটির নাম কী?" is taken as the patient; the app now always asks how long
+the person has been ill; and it asks first whether she referred the person, and only after a "হ্যাঁ", where.
+Each line below is what the app produced in its tests (fictional names).
+
+- *"রাহুল।"* in reply to the name question → no question about who is ill; next: **রাহুল-এর কত দিন ধরে অসুখ?**
+- *"রাহুলের তিন দিন ধরে জ্বর"* in the report → Rahul is the patient, nothing is asked about who is ill. *"রহিম ভাইয়ের মেজের … জ্বর"* (a misheard relation word between the name and the illness) is still asked about.
+- *"আমার মা সীতা।"* → the patient is Sita, her mother; read-back: **আপনি জানিয়েছেন যে আপনার মা সীতা-এর 3 দিন ধরে fever এবং CHC-তে পাঠানো হয়েছে।**
+- Referral, first: **রাহুল-এর ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন?** After *"হ্যাঁ"*: **রাহুল-এর ক্ষেত্রে, কোথায় রেফার করেছেন?** After *"না, রেফার করিনি।"* nothing more is asked, and the read-back says **আপনি জানিয়েছেন যে রাহুল-এর ক্ষেত্রে রেফার করা হয়নি।**
+- A name correction, *"দুঃখিত, নাম রোহিত।"*, renames the same patient and keeps everything else.
+
+| Key | Text |
+|---|---|
+| `ask.relation` | অসুস্থ কি {person_name} নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, {person_name}-এর সঙ্গে তাঁর সম্পর্ক কী? |
+| `ask.duration_days` | {who} কত দিন ধরে অসুখ? |
+| `ask.referred` | {who} ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন? |
+| `ask.referred_to` | {who} ক্ষেত্রে, কোথায় রেফার করেছেন? |
+| `who.patient` | {person_name}-এর {relation_nom} {patient_name}-এর (e.g. "রমেশ জি-এর ছেলে রাহুল-এর") |
+| `who.patient_speaker` | আপনার {relation_nom} {patient_name}-এর (e.g. "আপনার মা সীতা-এর") |
+| `who.patient_relation` | {relation_nom} {patient_name}-এর (e.g. "মেয়ে প্রিয়া-এর", when whose daughter is not said) |
+| `rel.brother` / `rel.sister` | ভাইয়ের / বোনের |
+| `readback.no_referral` | আপনি জানিয়েছেন যে {who} ক্ষেত্রে রেফার করা হয়নি। |
+| `readback.referred_place_unknown` | {who} ক্ষেত্রে রেফার করেছেন, কিন্তু কোথায় তা জানা নেই। |
+| `field.patient_name` (screen) | রোগীর নিজের নাম |
+| `field.referred` (screen) | রেফার করা হয়েছে |
+
+Words the app listens for (`languages/bn/lexicon.json`): how long — "দিন", "সপ্তাহ", "গতকাল থেকে" / "কাল থেকে" (= 1 day),
+"পরশু থেকে" (= 2 days); not referred — "রেফার করিনি", "রেফার করা হয়নি", "পাঠাইনি"; referred — "রেফার করেছি", "পাঠিয়েছি";
+brother and sister only after "আমার/ওর/ওঁর/তার…" ("আমার ভাই"), because "ভাই" alone is also a form of address ("রহিম ভাই").
+
+Questions for the reviewer:
+1. "রাহুল-এর কত দিন ধরে অসুখ?" — natural? (Suggested alternative: "ব্যক্তিটি কত দিন ধরে অসুস্থ?")
+2. "{who} ক্ষেত্রে, আপনি কি …" — natural, or would "রাহুলকে কি কোনো স্বাস্থ্যকেন্দ্রে রেফার করেছেন?" be better? (The app builds "{who}" as a genitive, "রাহুল-এর".)
+3. "আপনার মা সীতা-এর" — acceptable, or should it be "সীতার"?

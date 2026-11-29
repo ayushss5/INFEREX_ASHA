@@ -269,7 +269,9 @@ async def test_each_entry_type_only_carries_its_own_fields(hi):
     await ex.extract("x", hi, "w")
     items = json.loads(seen[0].content)["format"]["properties"]["entries"]["items"]["anyOf"]
     by_type = {i["properties"]["type"]["const"]: set(i["required"]) for i in items}
-    assert by_type["sick_referral"] == {"type", "person_name", "relation", "age_years", "symptoms", "duration_days", "referred_to"}
+    # patient_name is set by the app from her answers, never asked of Gemma (with it, Gemma confused who is whose relative)
+    assert by_type["sick_referral"] == {"type", "person_name", "relation", "age_years", "symptoms", "duration_days",
+                                        "referred", "referred_to"}
     assert by_type["vaccine_due"] == by_type["vaccine_given"] == {"type", "vaccine", "count", "person_name", "age_years"}
     assert by_type["home_visit"] == {"type", "person_name", "relation"}
     assert by_type["newborn"] == {"type", "person_name", "baby_age_days", "delivery_place", "breastfeeding", "symptoms", "referred_to"}
@@ -291,6 +293,7 @@ async def test_relation_can_only_be_a_relation_the_app_records(hi):
     fmt = json.loads(seen[0].content)["format"]
     value = fmt["$defs"]["DraftRelation"]["properties"]["value"]["anyOf"]
     assert {"type": "null"} in value
+    # no brother or sister from a Hindi or Bengali report: "भाई" / "ভাই" is also an honorific ("রহিম ভাই")
     assert next(a["enum"] for a in value if "enum" in a) == [
         "son", "daughter", "wife", "husband", "mother", "father", "grandson", "granddaughter", "daughter_in_law"]
     for item in fmt["properties"]["entries"]["items"]["anyOf"]:
@@ -322,7 +325,8 @@ async def test_turn_context_contains_the_question_and_bounded_prior_utterances(e
     path = f"entries/{visit.entries[0].id}/relation"
     await ex.interpret(visit, answer, {"kind": "answer", "path": path, "attempt": 0}, en)
     system, user = (message["content"] for message in json.loads(seen[0].content)["messages"])
-    assert "Who is unwell — Rahul, or someone in their family?" in system and path in system
+    assert ("Is Rahul the one who is unwell, or someone else in the family? If someone else, how are they related to "
+            "Rahul?") in system and path in system
     assert '["original report", "recent change", "another reply"]' in system
     assert "outdated clarification" not in system and answer not in system
     assert user.startswith(answer)
@@ -389,3 +393,11 @@ async def test_named_terms_are_found_inside_a_phrase_but_symptoms_are_kept_whole
     ex, _ = make(lambda r: httpx.Response(200, json=chat_reply(draft)))
     e = (await ex.extract("x", hi, "w")).entries[0]
     assert e.symptoms.value == "बुखार और खांसी" and e.referred_to.value == "PHC"
+
+
+async def test_an_english_report_can_name_a_brother_or_sister(en):
+    ex, seen = make(lambda r: httpx.Response(200, json=chat_reply(DRAFT)))
+    await ex.extract("x", en, "w")
+    fmt = json.loads(seen[0].content)["format"]
+    value = fmt["$defs"]["DraftRelation"]["properties"]["value"]["anyOf"]
+    assert {"brother", "sister", "self"} <= set(next(a["enum"] for a in value if "enum" in a))

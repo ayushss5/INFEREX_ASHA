@@ -1,0 +1,14 @@
+asr_bn                                       n= 12  median      160 ms  max      461 ms
+asr_en                                       n= 14  median     6385 ms  max     9625 ms
+asr_hi                                       n= 14  median       74 ms  max     1098 ms
+extract (Gemma)                              n=  6  median     9490 ms  max    11457 ms
+tts_prepare+synth                            n= 40  median      363 ms  max     1121 ms
+turn: deterministic-age                      n=  4  median       35 ms  max       59 ms
+turn: deterministic-duration                 n=  6  median       22 ms  max       33 ms
+turn: deterministic-identity                 n=  6  median       20 ms  max       25 ms
+turn: deterministic-referral                 n= 10  median       27 ms  max       65 ms
+turn: deterministic-yes-no                   n=  6  median       30 ms  max       74 ms
+turn: ollama:gemma4:latest                   n=  2  median     3712 ms  max     4271 ms
+whole visit after the report (bn)            n=  2  median     3026 ms  max     3639 ms
+whole visit after the report (en)            n=  2  median    47199 ms  max    54021 ms
+whole visit after the report (hi)            n=  2  median     2252 ms  max     2566 ms

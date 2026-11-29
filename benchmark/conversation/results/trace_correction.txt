@@ -1,0 +1,83 @@
+
+=== run 0 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+PROMPT (system):
+You update an ASHA visit record from the worker's latest reply, in Hindi.
+Current record (field path = current value):
+- village = सीतापुर
+- households_visited = 8
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/person_name (sick_referral) = गीता
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/relation (sick_referral) = daughter
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/age_years (sick_referral) = 7
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/symptoms (sick_referral) = दस्त
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/duration_days (sick_referral) = 2
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/referred_to (sick_referral) = CHC
+- entries/11367ec2ef3846d1a66be10b4b9e53fe/referred (sick_referral) = yes
+The app was expecting {"kind": "confirm", "attempt": 0, "readback": "7a9ff72a86f866d1defcf3af2b428a0b1e75b67fdf2b35a4c1f6c12a33936049"}.
+Question the worker is responding to: "आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?"
+Earlier worker messages (reference context only): ["आज सीतापुर में आठ घर गई। गीता की बेटी को दो दिन से दस्त है, सी एच सी भेजा।", "सात साल"]
+Return intent and the field changes she asked for:
+- answer: she answered the open question → one "set" on that path.
+- correct: she changed one or more fields → "set" ops with the exact paths above.
+- confirm / deny: plain yes / no with nothing to change.
+- dont_know: she does not know the answer.
+- unclear: you cannot tell. Never guess.
+relation (who the sick person is to the named person) is one of: self (the named person is the patient), son,
+daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law, brother, sister.
+patient_name is the patient's own name when the patient is a relative of person_name ("his son Amit" → relation son,
+patient_name Amit). duration_days is a number of days ("since yesterday" = 1, "a week" = 7). referred is yes or no:
+whether she referred the patient; referred_to is the facility, only when she names one.
+Interpret short answers in light of the open question. Resolve pronouns only when there is one clear referent.
+Leave unmentioned fields intact. If an answer might name a different person, leave relation unresolved.
+Numbers as integers. Quote the exact words from the latest reply that support the new value.
+For a correction like "22, not 20", quote the replacement, excluding the rejected old value.
+PROMPT (user): नहीं, घर नौ थे
+
+(The same words with numbers written as digits, for reference only; quote evidence from the text above: नहीं घर 9 थे)
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 9, "evidence": "घर नौ थे"}]}
+  op households_visited=9 ev='घर नौ थे': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+APP: intent=correct houses=9 next=readback: आपने सीतापुर में 9 घर देखे। आपने बताया कि गीता की बेटी को 2 
+
+=== run 1 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 9, "evidence": "घर नौ थे"}]}
+  op households_visited=9 ev='घर नौ थे': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+APP: intent=correct houses=9 next=readback: आपने सीतापुर में 9 घर देखे। आपने बताया कि गीता की बेटी को 2 
+
+=== run 2 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 9, "evidence": "घर नौ थे"}]}
+  op households_visited=9 ev='घर नौ थे': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+APP: intent=correct houses=9 next=readback: आपने सीतापुर में 9 घर देखे। आपने बताया कि गीता की बेटी को 2 
+
+=== run 3 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "village", "value": "सीतापुर", "evidence": "सीतापुर"}, {"op": "set", "path": "households_visited", "value": 9, "evidence": "नौ"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/person_name", "value": "गीता", "evidence": "गीता"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/relation", "value": "daughter", "evidence": "बेटी"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/age_years", "value": 7, "evidence": "7"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/symptoms", "value": "दस्त", "evidence": "दस्त"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/duration_days", "value": 2, "evidence": "2"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/referred_to", "value": "CHC", "evidence": "CHC"}, {"op": "set", "path": "entries/99c436796081484c8d21936bd42835e5/referred", "value": "yes", "evidence": "yes"}]}
+  op village='सीतापुर' ev='सीतापुर': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op households_visited=9 ev='नौ': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+  op person_name='गीता' ev='गीता': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op relation='daughter' ev='बेटी': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op age_years=7 ev='7': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op symptoms='दस्त' ev='दस्त': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op duration_days=2 ev='2': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op referred_to='CHC' ev='CHC': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+  op referred='yes' ev='yes': evidence in reply=False restates current=True numeric field her words name=['households_visited']
+APP: intent=correct houses=9 next=readback: आपने सीतापुर में 9 घर देखे। आपने बताया कि गीता की बेटी को 2 
+
+=== run 4 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "entries/ab8ae1092b924861add6a8f511811811/count", "value": 9, "evidence": "घर नौ थे"}]}
+  op count=9 ev='घर नौ थे': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+APP: intent=unclear houses=8 next=repeat: माफ़ कीजिए, समझ नहीं आया। कृपया हाँ या नहीं बोलिए।
+
+=== run 5 ===
+READ-BACK: आपने सीतापुर में 8 घर देखे। आपने बताया कि गीता की बेटी को 2 दिन से दस्त है और उन्हें CHC भेजा। उम्र 7 साल। क्या सब सही है?
+CORRECTION: नहीं, घर नौ थे
+RAW GEMMA: {"intent": "correct", "ops": [{"op": "set", "path": "households_visited", "value": 9, "evidence": "घर नौ थे"}]}
+  op households_visited=9 ev='घर नौ थे': evidence in reply=True restates current=False numeric field her words name=['households_visited']
+APP: intent=correct houses=9 next=readback: आपने सीतापुर में 9 घर देखे। आपने बताया कि गीता की बेटी को 2 

@@ -1,0 +1,6 @@
+[
+ {"lang": "en", "report": "Today I visited one house in Rampur. Someone in the house has a fever.", "replies": ["Rahul.", "Rahul.", "Rahul."]},
+ {"lang": "en", "report": "Today I visited one house in Rampur. Rahul is unwell with a cough. He is 30 years old.", "replies": ["Yes.", "PHC."]},
+ {"lang": "en", "report": "Today I visited one house in Rampur. Rahul has had a fever for four days. He is 30 years old.", "replies": ["No, I did not refer him."]},
+ {"lang": "hi", "report": "आज रामपुर में एक घर गई। घर में किसी को बुखार है।", "replies": ["राहुल।", "राहुल।", "राहुल।"]}
+]

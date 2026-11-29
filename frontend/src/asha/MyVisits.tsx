@@ -77,7 +77,7 @@ export function MyVisits({
       if (!q) return true;
       const haystack = [
         visit.village.value,
-        ...visit.entries.flatMap((e) => [e.person_name.value, e.symptoms.value, e.vaccine.value, t(`entry.${e.type}`)]),
+        ...visit.entries.flatMap((e) => [e.person_name.value, e.patient_name?.value, e.symptoms.value, e.vaccine.value, t(`entry.${e.type}`)]),
         ...visit.transcript,
       ]
         .filter(Boolean)

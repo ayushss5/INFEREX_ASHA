@@ -145,7 +145,7 @@ test("startup initialization failure displays error state and recovers on retry"
 });
 
 test("slow transcription shows waveform + transcript skeleton ('Processing your voice...'), then reveals editable transcript", async () => {
-  let resolveTranscribe!: (text: string) => void;
+  let resolveTranscribe!: (result: { transcript: string; review?: string[] }) => void;
   vi.spyOn(recorder, "startRecording").mockResolvedValue({ stop: async () => speechSamples() });
   vi.spyOn(api, "transcribe").mockImplementation(() => new Promise((r) => { resolveTranscribe = r; }));
 
@@ -163,9 +163,10 @@ test("slow transcription shows waveform + transcript skeleton ('Processing your 
   expect(await screen.findByTestId("processing-transcribing")).toBeTruthy();
   expect(screen.getAllByText("Processing your voice...").length).toBeGreaterThan(0);
 
-  await act(async () => { resolveTranscribe("Visited 12 houses in Rampur"); });
+  await act(async () => { resolveTranscribe({ transcript: "Visited 12 houses in Rampur. NO FAVOR", review: ["NO FAVOR"] }); });
   expect(await screen.findByTestId("heard")).toBeTruthy();
-  expect((screen.getByTestId("heard-text") as HTMLTextAreaElement).value).toBe("Visited 12 houses in Rampur");
+  expect((screen.getByTestId("heard-text") as HTMLTextAreaElement).value).toBe("Visited 12 houses in Rampur. NO FAVOR");
+  expect(screen.getByText(/Check this wording before sending.*NO FAVOR/)).toBeTruthy();
   expect(screen.queryByTestId("processing-transcribing")).toBeNull();
 });
 

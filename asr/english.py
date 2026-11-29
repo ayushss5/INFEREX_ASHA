@@ -1,6 +1,7 @@
 """Offline English speech recognition using a cached Whisper checkpoint."""
 
 import os
+import re
 
 import numpy as np
 
@@ -9,8 +10,16 @@ REVISION = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
 PROVIDER = "faster-whisper"
 MIN_AVERAGE_LOG_PROBABILITY = -1.0
 # Words an ASHA worker says that Whisper otherwise spells as ordinary English ("ANM" -> "A&M", "ORS" -> "oars").
-# Hotwords only bias spelling; unlike an initial prompt they are not echoed back as speech when audio is unclear.
+# Hotwords bias spelling, but faster-whisper gives them to the decoder as a prompt: on a short clip (a 1 s "Rahul.")
+# they came back as the transcript, "ANM, PHC, ORS, IFA, ANM, …", with a confident average log-probability of -0.18.
 FIELD_VOCABULARY = "ASHA, ANM, PHC, CHC, ORS, IFA, Anganwadi, measles, BCG, OPV, pentavalent, diarrhoea"
+_VOCABULARY = {term.strip().casefold() for term in FIELD_VOCABULARY.split(",")}
+
+
+def _echoes_vocabulary(text: str) -> bool:
+    """Three or more words, every one a vocabulary term: the hint read back, not something she said."""
+    words = [w.casefold() for w in re.findall(r"[\w']+", text)]
+    return len(words) >= 3 and all(w in _VOCABULARY for w in words)
 
 
 class EnglishEngine:
@@ -18,9 +27,15 @@ class EnglishEngine:
         self.model = model
 
     def transcribe(self, samples: np.ndarray, lang: str, decoder: str) -> str:
+        text = self._decode(samples, FIELD_VOCABULARY)
+        if _echoes_vocabulary(text):   # decode once more without the hint; if that is unsure too, she records again
+            text = self._decode(samples, None)
+        return "" if _echoes_vocabulary(text) else text
+
+    def _decode(self, samples: np.ndarray, hotwords: str | None) -> str:
         segments, _ = self.model.transcribe(
             samples, language="en", beam_size=5, temperature=0.0, condition_on_previous_text=False,
-            hotwords=FIELD_VOCABULARY,
+            hotwords=hotwords,
         )
         parts = []
         for segment in segments:

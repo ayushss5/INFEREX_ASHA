@@ -40,7 +40,7 @@
   "field.vaccine": "टीका",
   "field.count": "बच्चे",
   "field.symptoms": "बताई गई तकलीफ़",
-  "field.duration_days": "कितने दिन से",
+  "field.duration_days": "कितने समय से",
   "field.referred_to": "रेफ़रल",
   "entry.sick_referral": "बताई गई बीमारी",
   "entry.vaccine_due": "टीका बाकी",
@@ -114,5 +114,9 @@
   "field.child_age_months": "उम्र (महीने)",
   "field.immunization_up_to_date": "टीके पूरे",
   "choice.delivery_place.home": "घर पर",
-  "choice.delivery_place.facility": "अस्पताल में"
+  "choice.delivery_place.facility": "अस्पताल में",
+  "field.patient_name": "मरीज़ का अपना नाम",
+  "field.referred": "रेफ़र किया",
+  "rel.brother": "भाई",
+  "rel.sister": "बहन"
 }

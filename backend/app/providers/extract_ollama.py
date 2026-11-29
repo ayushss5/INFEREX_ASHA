@@ -57,6 +57,8 @@ class DraftEntry(BaseModel):
     breastfeeding: DraftField = PField(default_factory=DraftField)
     child_age_months: DraftField = PField(default_factory=DraftField)
     immunization_up_to_date: DraftField = PField(default_factory=DraftField)
+    patient_name: DraftField = PField(default_factory=DraftField)
+    referred: DraftField = PField(default_factory=DraftField)
 
 
 class ExtractionDraft(BaseModel):
@@ -83,7 +85,10 @@ class TurnDraft(BaseModel):
 EXTRACT_RULES = """You turn an ASHA community health worker's spoken visit report into JSON.
 The report is in {language} and may mix in English health words (PHC, vaccine, measles, fever).
 Rules:
-- Copy people's names and village names exactly as spoken. Never translate or invent a name.
+- Copy people's names and village names exactly as spoken: the whole name, with any honorific she uses ("Rahul Das",
+  "Ramesh ji", "রহিম ভাই"). Never translate, correct or invent a name, even one that looks misheard. Keep the script she
+  used: never write a Hindi or Bengali name in English letters. Leave out only a case ending: "রাহুলের জ্বর" → "রাহুল",
+  "सीता को बुखार" → "सीता".
 - person_name is the named person only, without relation words. If the patient is a relative of a named
   person ("Ramesh ji's son", "रेखा की माँ"), person_name is that person ("Ramesh ji", "रेखा") and relation
   is the patient's relation to them (son, mother).
@@ -96,7 +101,11 @@ Rules:
   evidence = her exact words. Otherwise unknown is false.
 - If she gives two different numbers for one thing without correcting herself ("दस-बारह", "seven or eight"), do not
   pick one: give the value you think most likely, quote both numbers as evidence, confidence below 0.5.
-- relation is one of: son, daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
+- relation is one of: {relations}.
+- duration_days: how many days the patient has been unwell, only if she says it ("three days" → 3, "since yesterday"
+  → 1, "a week" → 7). Never estimate it from the illness.
+- referred: "yes" if she says she referred or sent the patient to a facility, "no" if she says she did not; null if she
+  does not say. referred_to: the facility she named, only if she named one.
 - Facility names: PHC, CHC, or as spoken. Vaccines in lowercase English (measles, polio, bcg, dpt).
 - symptoms: as the worker said them. Never add a diagnosis.
 - confidence: 0.0-1.0, how sure you are that the value is what she said. If SHE sounds unsure about it ("शायद",
@@ -138,7 +147,10 @@ Return intent and the field changes she asked for:
 - dont_know: she does not know the answer.
 - unclear: you cannot tell. Never guess.
 relation (who the sick person is to the named person) is one of: self (the named person is the patient), son,
-daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law.
+daughter, wife, husband, mother, father, grandson, granddaughter, daughter_in_law, brother, sister.
+patient_name is the patient's own name when the patient is a relative of person_name ("his son Amit" → relation son,
+patient_name Amit). duration_days is a number of days ("since yesterday" = 1, "a week" = 7). referred is yes or no:
+whether she referred the patient; referred_to is the facility, only when she names one.
 Interpret short answers in light of the open question. Resolve pronouns only when there is one clear referent.
 Leave unmentioned fields intact. If an answer might name a different person, leave relation unresolved.
 Numbers as integers. Quote the exact words from the latest reply that support the new value.
@@ -166,7 +178,9 @@ def _record_summary(visit: Visit) -> str:
     for e in visit.entries:
         for f in ENTRY_FIELDS:
             val = getattr(e, f).value
-            if val is not None or f in ("age_years", "person_name") or (f == "relation" and e.type == "sick_referral"):
+            # empty fields Gemma may be asked about are listed too, so the open question's path is in the record
+            sick_fields = ("relation", "duration_days", "referred", "referred_to")
+            if val is not None or f in ("age_years", "person_name") or (f in sick_fields and e.type == "sick_referral"):
                 lines.append(f"- entries/{e.id}/{f} ({e.type}) = {val}")
     return "\n".join(lines)
 
@@ -210,7 +224,11 @@ def _valid_paths(visit: Visit) -> list[str]:
 # 15–29 % with no accuracy loss. Every listed field stays a required, non-nullable object: when fields could be null,
 # Gemma returned null for everything.
 TYPE_FIELDS = {
-    "sick_referral": ["person_name", "relation", "age_years", "symptoms", "duration_days", "referred_to"],
+    # patient_name is not asked of Gemma: with it in the prompt, Gemma 4 read "रमेश जी की पत्नी" as "husband" and put
+    # "গীতা" of "গীতার মেয়ের" (Gita's daughter) in it. The app sets it from her answers ("My mother Sita") instead.
+    # referred is in the schema but not in the prompt's entry-type line: with it listed there too, Gemma 4 dropped the
+    # illness entry of "घर में किसी को बुखार है" (0 of 4 runs; 4 of 4 without it)
+    "sick_referral": ["person_name", "relation", "age_years", "symptoms", "duration_days", "referred", "referred_to"],
     "vaccine_due": ["vaccine", "count", "person_name", "age_years"],
     "vaccine_given": ["vaccine", "count", "person_name", "age_years"],
     "home_visit": ["person_name", "relation"],
@@ -220,12 +238,19 @@ TYPE_FIELDS = {
 }
 
 
+def _report_relations(english: bool) -> list[str]:
+    """Relations Gemma may give from a report. Brother and sister only in English: in Hindi and Bengali "भाई" / "ভাই"
+    is also an honorific ("রহিম ভাই"), and Gemma 4 read it as "brother". There they come from her answers instead
+    ("मेरा भाई", "আমার ভাই"), which the app reads itself."""
+    return list(RELATIONS) if english else [r for r in RELATIONS if r not in ("brother", "sister")]
+
+
 def _extraction_schema(*, allow_self: bool = False) -> dict:
     schema = ExtractionDraft.model_json_schema(mode="serialization")
     field = {"$ref": "#/$defs/DraftField"}
     # relation can only be one of the relations the app records (or null): Gemma once answered "nephew"
     relation = json.loads(json.dumps(schema["$defs"]["DraftField"]))
-    allowed_relations = [*RELATIONS, SELF] if allow_self else list(RELATIONS)
+    allowed_relations = [*_report_relations(allow_self), SELF] if allow_self else _report_relations(False)
     relation["properties"]["value"] = {"anyOf": [{"type": "string", "enum": allowed_relations}, {"type": "null"}], "title": "Value"}
     schema["$defs"]["DraftRelation"] = relation
     refs = {"relation": {"$ref": "#/$defs/DraftRelation"}}
@@ -387,8 +412,8 @@ class OllamaExtractor:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
     async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
-        instructions = EXTRACT_RULES.format(language=_language_name(pack.code))
         english = pack.code == "en"
+        instructions = EXTRACT_RULES.format(language=_language_name(pack.code), relations=", ".join(_report_relations(english)))
         if english:
             instructions += ENGLISH_HOME_VISITS + ENGLISH_PATIENT_CONTEXT
         draft = await self._chat(instructions, _with_digits(transcript, pack),

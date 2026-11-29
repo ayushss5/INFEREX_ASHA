@@ -1,0 +1,164 @@
+{
+ "hi": [
+  {
+   "id": "opening",
+   "text": "आज की विज़िट बताने के लिए बटन दबाइए।"
+  },
+  {
+   "id": "ask_name",
+   "text": "बीमार व्यक्ति का नाम क्या है?"
+  },
+  {
+   "id": "ask_relation",
+   "text": "क्या बीमार राहुल खुद हैं, या उनके परिवार का कोई और? कोई और हो, तो राहुल से उनका क्या रिश्ता है?"
+  },
+  {
+   "id": "ask_symptom",
+   "text": "राहुल को क्या तकलीफ़ है?"
+  },
+  {
+   "id": "ask_houses",
+   "text": "आज आपने कितने घर देखे?"
+  },
+  {
+   "id": "ask_age",
+   "text": "राहुल की उम्र कितनी है?"
+  },
+  {
+   "id": "ask_duration",
+   "text": "राहुल को बीमार हुए कितना समय हो गया?"
+  },
+  {
+   "id": "ask_referred",
+   "text": "क्या आपने राहुल को किसी स्वास्थ्य केंद्र या अस्पताल में रेफ़र किया?"
+  },
+  {
+   "id": "readback_days",
+   "text": "आपने रामपुर में 12 घर देखे। आपने बताया कि राहुल को 3 दिन से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?"
+  },
+  {
+   "id": "readback_months",
+   "text": "आपने रामपुर में 12 घर देखे। आपने बताया कि राहुल को डेढ़ महीने से बुखार है और उन्हें PHC भेजा। उम्र 30 साल। क्या सब सही है?"
+  },
+  {
+   "id": "confirm",
+   "text": "क्या सब सही है?"
+  },
+  {
+   "id": "repeat",
+   "text": "माफ़ कीजिए, समझ नहीं आया। कृपया हाँ या नहीं बोलिए।"
+  },
+  {
+   "id": "terms",
+   "text": "ASHA दीदी ने ANM को बताया कि ORS और CHC की जानकारी PHC पर मिलेगी।"
+  }
+ ],
+ "bn": [
+  {
+   "id": "opening",
+   "text": "আজকের ভিজিটের কথা বলতে বোতাম টিপুন।"
+  },
+  {
+   "id": "ask_name",
+   "text": "অসুস্থ মানুষটির নাম কী?"
+  },
+  {
+   "id": "ask_relation",
+   "text": "অসুস্থ কি রাহুল নিজে, নাকি ওঁর পরিবারের অন্য কেউ? অন্য কেউ হলে, রাহুল-এর সঙ্গে তাঁর সম্পর্ক কী?"
+  },
+  {
+   "id": "ask_symptom",
+   "text": "রাহুল-এর কী সমস্যা?"
+  },
+  {
+   "id": "ask_houses",
+   "text": "আজ আপনি কটা বাড়ি গিয়েছিলেন?"
+  },
+  {
+   "id": "ask_age",
+   "text": "রাহুল-এর বয়স কত?"
+  },
+  {
+   "id": "ask_duration",
+   "text": "রাহুল-এর কত সময় ধরে অসুখ?"
+  },
+  {
+   "id": "ask_referred",
+   "text": "রাহুল-এর ক্ষেত্রে, আপনি কি কোনো স্বাস্থ্যকেন্দ্র বা হাসপাতালে রেফার করেছেন?"
+  },
+  {
+   "id": "readback_days",
+   "text": "আপনি রামপুর-এ 12টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রাহুল-এর 3 দিন ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে। বয়স 30 বছর। সব ঠিক আছে?"
+  },
+  {
+   "id": "readback_months",
+   "text": "আপনি রামপুর-এ 12টা বাড়ি গিয়েছেন। আপনি জানিয়েছেন যে রাহুল-এর দেড় মাস ধরে জ্বর এবং PHC-তে পাঠানো হয়েছে। বয়স 30 বছর। সব ঠিক আছে?"
+  },
+  {
+   "id": "confirm",
+   "text": "সব ঠিক আছে?"
+  },
+  {
+   "id": "repeat",
+   "text": "মাফ করবেন, বুঝতে পারিনি। দয়া করে হ্যাঁ বা না বলুন।"
+  },
+  {
+   "id": "terms",
+   "text": "ASHA দিদি ANM-কে জানালেন যে ORS আর CHC-র তথ্য PHC-তে পাওয়া যাবে।"
+  }
+ ],
+ "en": [
+  {
+   "id": "opening",
+   "text": "Press the button to tell me about today's visit."
+  },
+  {
+   "id": "ask_name",
+   "text": "What is the sick person's name?"
+  },
+  {
+   "id": "ask_relation",
+   "text": "Is Rahul the one who is unwell, or someone else in the family? If someone else, how are they related to Rahul?"
+  },
+  {
+   "id": "ask_symptom",
+   "text": "What problem does Rahul have?"
+  },
+  {
+   "id": "ask_houses",
+   "text": "How many houses did you visit today?"
+  },
+  {
+   "id": "ask_age",
+   "text": "How old is Rahul?"
+  },
+  {
+   "id": "ask_duration",
+   "text": "How long has Rahul been unwell?"
+  },
+  {
+   "id": "ask_referred",
+   "text": "Did you refer Rahul to a health facility?"
+  },
+  {
+   "id": "readback_days",
+   "text": "You visited 12 houses in Rampur. You reported fever for 3 days for Rahul and a referral to PHC. Age 30 years. Is everything correct?"
+  },
+  {
+   "id": "readback_months",
+   "text": "You visited 12 houses in Rampur. You reported fever for one and a half months for Rahul and a referral to PHC. Age 30 years. Is everything correct?"
+  },
+  {
+   "id": "confirm",
+   "text": "Is everything correct?"
+  },
+  {
+   "id": "repeat",
+   "text": "Sorry, I didn't catch that. Please say yes or no."
+  },
+  {
+   "id": "terms",
+   "text": "The ASHA told the ANM that ORS and CHC details are available at the PHC."
+  }
+ ]
+}
