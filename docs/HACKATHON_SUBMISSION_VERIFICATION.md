@@ -3,6 +3,7 @@
 29 November 2026, IST · Scaler × Wispr Flow Round 2
 
 The latest independent release results are in [section I](#i-final-round-2-release-audit). Sections A–H cover the earlier engineering and credential audit snapshots.
+The browser-speech follow-up is in [section J](#j-browser-speech-for-judges).
 
 The local submission candidate passed the clean Docker startup and multilingual workflow checks. At the time of verification, GitHub was public and served revision `78a057aca5529439a016b5f789208b99e1ca6dba`. The results below apply to the recorded snapshot. Later changes require verification against the published revision.
 
@@ -223,3 +224,35 @@ docker compose up --build
 In another PowerShell window, run `Invoke-RestMethod http://localhost:8080/api/health` and open `http://localhost:8080/`. Try a sample visit at `http://localhost:8080/?demo=1` and open the saved record at `http://localhost:8080/supervisor?demo=1`. Compare the reported Git SHA with the final commit. Ask the teammate to revoke their exposed token separately, and confirm the exact submission form requirements on the organizer dashboard.
 
 **READY FOR FINAL COMMIT AND PUSH.** All supplied mandatory local technical checks passed. Verify the exact final public revision after it is pushed. Windows verification, account-side revocation and final submission remain external actions.
+
+## J. Browser speech for judges
+
+The default Compose service runs the app only and has no configured `ASR_URL`. Its backend can still run rules and accept typed reports. The browser speech option adds a separate recognizer in that situation. A configured server ASR that supports the selected language keeps priority. Explicit scripted demo mode still offers its labelled samples.
+
+| Approach | Assessment |
+|---|---|
+| Consented browser speech | Selected. It delegates recognition to the browser, requests `bn-IN`, `hi-IN`, or `en-IN`, and opens the existing transcript review. It adds no container service, model download, runtime package, app API key or GPU requirement. Locale and service availability depend on the browser and device. |
+| CPU ASR container | The existing IndicConformer model is gated and the native setup documents about 2.4 GB for its initial download. A public multilingual candidate is MIT-licensed Whisper tiny in CTranslate2 format. It would require a second runtime, model download, CPU/RAM budget and separate recognition-quality and architecture checks. [AI4Bharat model](https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual) · [Whisper tiny model](https://huggingface.co/Systran/faster-whisper-tiny) |
+| Optional full AI Compose profile | Feasible as separately maintained opt-in wiring for model storage and service endpoints. It would need gated-model access for the existing IndicConformer and capacity for Ollama, ASR and TTS. The existing optional native setup remains documented in the README. The default Compose service is unchanged. |
+| Browser spoken responses | A future opt-in option could use only voices marked `localService` and only when a matching voice is installed. Voice availability differs by device. The judge path keeps text prompts and read-back, while the existing native TTS remains available. [Web Speech synthesis specification](https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-localservice) |
+
+Chrome and Chrome for Android expose Web Speech APIs in supported builds. Chrome desktop on Windows or macOS is the intended first check. Edge has a separate implementation and enterprise policy. Safari offers Siri-powered recognition on supported Apple systems. Check for an actual result on each browser and locale before relying on it. Use localhost on the Docker host, or HTTPS for remote/mobile access. The browser must allow microphone use and its online recognizer may require internet access. [Chrome Web Speech API](https://developer.chrome.com/blog/voice-driven-web-apps-introduction-to-the-web-speech-api/) · [Edge speech policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/speechrecognitionenabled) · [Safari WebKit release notes](https://webkit.org/blog/11648/new-webkit-features-in-safari-14-1/) · [Secure Contexts specification](https://www.w3.org/TR/secure-contexts/#is-origin-trustworthy)
+
+Each activation requires the user to accept the on-screen disclosure that the browser may send audio to its provider. Use fictional speech only. Bolo ASHA does not upload browser-recognition audio to its own ASR endpoint. It sends text to the existing conversation API after the user reviews and submits it. An unavailable API, rejected microphone permission, unsupported locale or failed recognition leaves typing available.
+
+### Independent checks
+
+- **Native browser API:** Chromium on macOS returned genuine recognizer results in all three locales in an initial simulated-microphone run, with inconsistent accuracy and repeat attempts. A separate test passed a known generated audio track to the real recognizer. English and Hindi each populated a count of 12 in the Docker rules engine. Bengali misheard the word for “house,” so the rules asked a clarification instead of guessing the count. Editing that word in review restored the expected count. The genuine-transcript Hindi and reviewed Bengali visits both accepted a typed correction to 13, signed the confirmation, saved and reopened. Tests used synthetic audio. Physical microphone reliability and native Windows, Edge, Safari and Android recognition remain to be tested.
+- **Automated application flow:** 24 Playwright tests included 8 new cases with deliberately mocked browser recognition events. They covered consent before capture, the requested locale, review before sending, server ASR priority, denied microphone permission, network failure, unsupported locale and a browser without the API. The English case used the real rules API, rejected an unsigned save, corrected the age and confirmed the record. Its SQLite worker and signed visit survived container restart and recreation on the same audit volume. Existing demo and typed flows also passed.
+- **Build and regression:** TypeScript, 128 frontend unit tests and 246 targeted backend tests passed. The isolated ARM64 Compose build initialized SQLite and reached healthy without `.env` or injected AI credentials. Default host/container port mapping remains 8080. The isolated audit used loopback ports 18089 and 18090 because the native app occupied 8080. Existing native ASR and TTS still reported ready. The measured ARM64 image was 322,502,838 bytes, with no new dependencies or model payload. The gzip browser JavaScript bundle grew from 118.05 kB to 119.46 kB.
+
+### Judge and Windows check
+
+```powershell
+git clone https://github.com/ayushss5/INFEREX_ASHA.git INFEREX_ASHA-voice
+Set-Location .\INFEREX_ASHA-voice
+git rev-parse HEAD
+docker compose up --build
+```
+
+After the browser-speech changes are published, open `http://localhost:8080/` in Chrome. In normal worker mode, select a language, register a fictional worker and start a visit. Read the disclosure, select **I agree**, allow microphone use and speak a fictional report. Confirm that the **Browser speech recognition** result is editable and reaches the conversation after **Send**. Repeat for Hindi, Bengali and English. Deny microphone permission in another browser profile and confirm typing still works. Finish a corrected, confirmed visit, reopen it and use the supervisor CSV. Read-back is text in the credential-free setup. The Windows microphone check is pending.

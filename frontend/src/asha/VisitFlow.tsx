@@ -16,6 +16,7 @@ import { playUrl, speech } from "../shared/audio";
 import { uiCopy } from "../shared/copy";
 import { useI18n } from "../shared/i18n";
 import { BoloButton } from "./BoloButton";
+import { BrowserSpeech, browserRecognitionFor } from "./BrowserSpeech";
 import { ClipPicker } from "./ClipPicker";
 import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
@@ -103,7 +104,7 @@ export function VisitFlow({
   const [micProblem, setMicProblem] = useState<MicProblem | null>(null);
   const [sttDown, setSttDown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [heard, setHeard] = useState<{ text: string; original: string; review: string[] } | null>(null);
+  const [heard, setHeard] = useState<{ text: string; original: string; review: string[]; browser?: boolean } | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
   const recording = useRef<Recording | null>(null);
   const mounted = useRef(false);
@@ -396,7 +397,8 @@ export function VisitFlow({
     );
   }
 
-  const inputNote = demo ? null
+  const browserFallback = !demo && (!asrForLang || sttDown) && Boolean(browserRecognitionFor(pack.code));
+  const inputNote = demo || browserFallback ? null
     : !asrForLang && asr.ok && !(pack.code === "en" && caps.services?.asr.english) ? t("stt_no_language")
     : !asrForLang || sttDown ? t("stt_unavailable")
     : null;
@@ -575,7 +577,8 @@ export function VisitFlow({
                 <p className="heard-title">{t("heard_title")}</p>
                 <span className="heard-edit-badge">
                   <EditIcon size={14} />
-                  <span>{heard.text === heard.original ? t("spoken_tag") : t("typed_tag")}</span>
+                  <span>{heard.text !== heard.original ? t("typed_tag")
+                    : heard.browser ? uiCopy(pack.code, "browser_speech_transcript") : t("spoken_tag")}</span>
                 </span>
               </div>
               <textarea
@@ -595,7 +598,8 @@ export function VisitFlow({
                 <Button type="submit" variant="primary" disabled={busy || !heard.text.trim()} data-testid="heard-send">
                   {t("send")}
                 </Button>
-                <Button type="button" variant="secondary" disabled={busy} onClick={() => void startMic()} data-testid="record-again">
+                <Button type="button" variant="secondary" disabled={busy}
+                  onClick={() => heard.browser ? setHeard(null) : void startMic()} data-testid="record-again">
                   {t("record_again")}
                 </Button>
               </div>
@@ -621,6 +625,17 @@ export function VisitFlow({
                 <p className="input-note" data-testid="input-note">
                   <span>{inputNote}</span>
                 </p>
+              )}
+              {browserFallback && !busy && !confirmExit && mic === "idle" && (
+                <BrowserSpeech
+                  lang={pack.code}
+                  onBegin={() => {
+                    openingPlayback.current = false;
+                    speech.stop();
+                    setNotice(null);
+                  }}
+                  onTranscript={(text) => setHeard({ text, original: text, review: [], browser: true })}
+                />
               )}
               {demo && <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />}
             </>

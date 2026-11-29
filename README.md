@@ -19,6 +19,7 @@ docker compose up --build
 Open **http://127.0.0.1:8080/** once the terminal shows that Uvicorn is running. Bolo ASHA opens on the Hindi, Bengali, and English language picker. The container creates its SQLite database and signing key in a named volume on first start.
 
 - **Try a scripted visit.** Select **Try the demo** or open **http://127.0.0.1:8080/?demo=1**. Pick a language and start a visit. Use the labelled sample lines to report a visit, answer the missing age question, correct a value at read-back, and explicitly confirm the revised record. Open **My Visits** to review it.
+- **Try browser speech with fictional data.** Open **http://localhost:8080/** in Chrome, select Bengali, Hindi or English, and register a fictional worker. Select **New visit**, read the audio disclosure and choose **I agree** to start browser speech. Allow microphone access, say a fictional report, and review the text before sending it. The browser may send audio to its provider's online service. If recognition is unavailable or inaccurate, type or edit your report. Keep real patient information out of browser speech.
 - **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. The service status shows rule-based extraction and unavailable speech services. Rules work best with the sample scenarios and close paraphrases.
 - **Review and export.** Open **http://127.0.0.1:8080/supervisor?demo=1** to include the scripted visits. Use **Export CSV**. The local evaluation dashboard is open for fictional data.
 
@@ -48,7 +49,7 @@ For an explicit sample session choose **Try the demo** on the language screen, o
 
 | Capability | Explicit demo | Live |
 |---|---|---|
-| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Microphone → `asr/` sidecar: **AI4Bharat IndicConformer** for Hindi and Bengali, local **faster-whisper large-v3-turbo** for English; she reviews the transcript before it is used |
+| Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Configured ASR uses **AI4Bharat IndicConformer** for Hindi and Bengali and **faster-whisper large-v3-turbo** for English. When ASR is unavailable, compatible browsers can recognise fictional speech with explicit consent. Every recognised transcript is reviewed before use. |
 | Speech out | Text only | `tts/` sidecar: **AI4Bharat Indic-TTS** (FastPitch + HiFi-GAN) speaks every question and the read-back in Hindi, Bengali and English, with stop and listen-again |
 | Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama, used automatically when present |
 | Storage | Local SQLite in a Docker volume | **Supabase / PostgreSQL** via `DATABASE_URL` |
