@@ -234,3 +234,127 @@ export function ClipboardListIcon(props: IconProps) {
     </Base>
   );
 }
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </Base>
+  );
+}
+
+export function MapPinIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </Base>
+  );
+}
+
+export function InfoIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <circle cx="12" cy="8" r="0.8" fill="currentColor" stroke="none" />
+    </Base>
+  );
+}
+
+export function AlertTriangleIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M10.3 3.9 2.6 17.6A1.8 1.8 0 0 0 4.2 20h15.6a1.8 1.8 0 0 0 1.6-2.4L13.7 3.9a1.9 1.9 0 0 0-3.4 0Z" />
+      <path d="M12 9.2v4.3" />
+      <circle cx="12" cy="16.6" r="0.8" fill="currentColor" stroke="none" />
+    </Base>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Base>
+  );
+}
+
+export function SettingsIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 .9-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5.9H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" />
+    </Base>
+  );
+}
+
+export function ExternalLinkIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M14 4h6v6" />
+      <path d="M10 14 20 4" />
+      <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+    </Base>
+  );
+}
+
+export function CodeIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="m8 8-4 4 4 4" />
+      <path d="m16 8 4 4-4 4" />
+      <path d="m13.5 5-3 14" />
+    </Base>
+  );
+}
+
+export function ActivityIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M3 12h4l2.5-6 5 12 2.5-6H21" />
+    </Base>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </Base>
+  );
+}
+
+export function IdCardIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M9.5 5V3.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V5" />
+      <circle cx="8.5" cy="11" r="1.8" />
+      <path d="M6 15.5a2.8 2.8 0 0 1 5 0" />
+      <path d="M14 10.5h4M14 14h3" />
+    </Base>
+  );
+}
+
+export function CloudUploadIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M7.5 18H6a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 16.3 8.5 3.8 3.8 0 0 1 18 18h-1.5" />
+      <path d="M12 19v-7.5" />
+      <path d="m9 14 3-3 3 3" />
+    </Base>
+  );
+}
+
+export function CoinsIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <ellipse cx="9.5" cy="7.5" rx="5.5" ry="2.5" />
+      <path d="M4 7.5v5c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-5" />
+      <path d="M4 12.5v4c0 1.4 2.5 2.5 5.5 2.5 2.3 0 4.3-.6 5.1-1.6" />
+      <path d="M15 11.5c2.8.2 5 1.2 5 2.5v3.5c0 1.4-2.5 2.5-5.5 2.5-1.1 0-2.1-.2-3-.5" />
+    </Base>
+  );
+}

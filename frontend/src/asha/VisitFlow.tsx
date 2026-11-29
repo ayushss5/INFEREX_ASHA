@@ -377,13 +377,13 @@ export function VisitFlow({
       <section className="visit-flow is-idle hero-record editorial-surface">
         <div className="hero-record-copy">
           <h2>{t("start_visit")}</h2>
-          <p>{uiCopy(pack.code, "home_subtitle")}</p>
+          <p>{uiCopy(pack.code, "home_hero_subtitle")}</p>
         </div>
         <BoloButton
           size="hero"
           state="idle"
           level={level}
-          label={t("start_visit")}
+          label={uiCopy(pack.code, "start_speaking")}
           testId="start-visit"
           onPress={() => {
             openingPlayback.current = true;

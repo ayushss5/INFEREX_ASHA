@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRightIcon, GlobeIcon, ShieldIcon } from "../components/Icons";
+import { GlobeIcon, HeartPulseIcon, ShieldIcon } from "../components/Icons";
 import type { AppMode } from "../lib/mode";
 import type { LanguageInfo } from "../lib/types";
 
-const SCRIPT_META: Record<string, string> = {
-  hi: "Devanagari · हिन्दी",
-  bn: "Bengali · বাংলা",
+const LANG_SUBTITLE: Record<string, string> = {
+  bn: "Bengali",
+  hi: "Hindi",
   en: "Indian English",
 };
 
@@ -19,17 +19,27 @@ export function LanguageSelect({ languages, mode = "live", onChoose }: {
 
   return (
     <div className={`lang-shell${demo ? " is-demo" : ""}`}>
+      <header className="lang-topbar">
+        <div className="lang-topbar-inner">
+          <span className="brand-mark" aria-hidden="true">
+            <HeartPulseIcon size={20} />
+          </span>
+          <span className="app-name" lang="en">Bolo ASHA</span>
+        </div>
+      </header>
+
       <main className="lang-select">
         <header className="lang-masthead">
-          <p className="lang-eyebrow" lang="en">ASHA Field Register</p>
+          <p className="lang-eyebrow" lang="en">ASHA FIELD REGISTER</p>
           <h1 lang="en">Bolo ASHA</h1>
-          <div className="stitch" aria-hidden="true" />
+          <div className="stitch lang-stitch" aria-hidden="true" />
+          <h2 className="lang-heading" lang="en">Choose your language</h2>
           <p className="lang-prompt">
-            <span lang="hi">अपनी भाषा चुनिए</span>
-            <span className="lang-dot" aria-hidden="true">·</span>
             <span lang="bn">আপনার ভাষা বেছে নিন</span>
             <span className="lang-dot" aria-hidden="true">·</span>
-            <span lang="en">Choose your language</span>
+            <span lang="hi">अपनी भाषा चुनिए</span>
+            <span className="lang-dot" aria-hidden="true">·</span>
+            <span lang="en">Select the language you want to use in the application.</span>
           </p>
         </header>
 
@@ -50,13 +60,18 @@ export function LanguageSelect({ languages, mode = "live", onChoose }: {
                 dir={l.dir}
                 onClick={() => onChoose(l.code, demo ? "demo" : "live")}
               >
-                <span className="lang-button-main">
-                  <span className="lang-native">{l.name_native}</span>
-                  <span className="lang-meta" lang="en">{SCRIPT_META[l.code] ?? l.name_en}</span>
+                <span className="lang-card-left">
+                  <span className="lang-globe" aria-hidden="true">
+                    <GlobeIcon size={22} />
+                  </span>
+                  <span className="lang-card-sep" aria-hidden="true" />
+                  <span className="lang-button-main">
+                    <span className="lang-native">{l.name_native}</span>
+                    <span className="lang-meta" lang="en">{LANG_SUBTITLE[l.code] ?? l.name_en}</span>
+                  </span>
                 </span>
-                <span className="lang-button-end">
-                  <span className="lang-en" lang="en">{l.name_en}</span>
-                  <ChevronRightIcon size={20} className="lang-chevron" />
+                <span className="lang-radio" aria-hidden="true">
+                  <span className="lang-radio-dot" />
                 </span>
               </button>
             </li>

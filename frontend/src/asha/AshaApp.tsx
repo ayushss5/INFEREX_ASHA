@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MobileBottomNav, TopNavbar, type AshaTab } from "../components/AppNav";
-import { AlertCircleIcon, ClockIcon } from "../components/Icons";
+import { AlertCircleIcon, AlertTriangleIcon, ClipboardListIcon, ClockIcon, InfoIcon, RupeeIcon } from "../components/Icons";
 import { StartupErrorScreen, StartupScreen } from "../components/StartupScreen";
 import { ServerError, getCapabilities, getIncentives, getLanguage, getScenario, getWorkerById, listVisits } from "../lib/api";
 import { type MicStatus, probeMic } from "../lib/audio/mic";
@@ -263,21 +263,23 @@ export function AshaApp() {
           }}
         />
 
-        <div className="status-strip">
-          <ModeBadge caps={caps} fellBack={fellBack} demo={demo} onLeaveDemo={() => choose("live")} />
-          {!isFocusedVisit && tab !== "profile" && (
-            <ServiceStatus
-              key={statusExpanded ? "open" : "closed"}
-              caps={caps}
-              mic={mic}
-              lang={pack.code}
-              checks={checks}
-              reachable={apiReachable === true}
-              defaultOpen={statusExpanded}
-            />
-          )}
-          <SyncBadge />
-        </div>
+        {workerId && (
+          <div className={`status-strip${!demo && !fellBack && !caps.storage?.fallback && !isFocusedVisit ? " is-compact-row" : ""}`}>
+            <ModeBadge caps={caps} fellBack={fellBack} demo={demo} onLeaveDemo={() => choose("live")} />
+            {!isFocusedVisit && (
+              <ServiceStatus
+                key={statusExpanded ? "open" : "closed"}
+                caps={caps}
+                mic={mic}
+                lang={pack.code}
+                checks={checks}
+                reachable={apiReachable === true}
+                defaultOpen={statusExpanded}
+              />
+            )}
+            <SyncBadge />
+          </div>
+        )}
 
         <main className="app-main">
           {!workerId ? (
@@ -301,7 +303,10 @@ export function AshaApp() {
                         </>
                       ) : null}
                     </h2>
-                    {worker?.village && <p className="dashboard-village">{worker.village}</p>}
+                    <p className="dashboard-subtitle">
+                      {worker?.village ? `${worker.village} · ` : ""}
+                      {uiCopy(pack.code, "home_welcome_subtitle")}
+                    </p>
                   </div>
                 </section>
               )}
@@ -330,21 +335,55 @@ export function AshaApp() {
 
               {!isVisitActive && (
                 <>
-                  {/* Clean Real-Data Visit Overview */}
+                  {/* Clean 3-Column Icon-Tile Overview matching reference while preserving all statistics */}
                   <section className="home-metrics" aria-label="Visit overview">
                     <div className="home-metric editorial-surface">
-                      <span className="home-metric-label">{uiCopy(pack.code, "home_today")}</span>
-                      <span className="home-metric-value">{visits === null ? "—" : todayVisits}</span>
+                      <span className="kpi-tile is-indigo" aria-hidden="true">
+                        <ClipboardListIcon size={20} />
+                      </span>
+                      <div className="home-metric-body">
+                        <span className="home-metric-label">{uiCopy(pack.code, "home_today")}</span>
+                        <span className="home-metric-value">{visits === null ? "—" : todayVisits}</span>
+                        {completeVisits > 0 && (
+                          <span className="home-metric-sub">{uiCopy(pack.code, "home_complete")}: {completeVisits}</span>
+                        )}
+                      </div>
                     </div>
-                    <div className="home-metric editorial-surface">
-                      <span className="home-metric-label">{uiCopy(pack.code, "home_complete")}</span>
-                      <span className="home-metric-value is-sage">{visits === null ? "—" : completeVisits}</span>
+
+                    <div className="home-metric editorial-surface" data-testid="ledger">
+                      <span className="kpi-tile is-saffron" aria-hidden="true">
+                        <RupeeIcon size={20} />
+                      </span>
+                      <div className="home-metric-body">
+                        <span className="home-metric-label">{i18n.t("incentive_earned")}</span>
+                        <span className="home-metric-value is-sage" data-testid="earned">
+                          {summary ? `₹${summary.earned_inr}` : summaryLoading ? "—" : "₹0"}
+                        </span>
+                        <span className="home-metric-sub">
+                          {i18n.t("incentive_pending")}:{" "}
+                          <strong data-testid="pending">{summary ? `₹${summary.pending_inr}` : "₹0"}</strong>
+                          <span className="visually-hidden" data-testid="incomplete">{summary?.incomplete.length ?? 0}</span>
+                        </span>
+                      </div>
                     </div>
+
                     <div className="home-metric editorial-surface">
-                      <span className="home-metric-label">{uiCopy(pack.code, "home_attention")}</span>
-                      <span className="home-metric-value is-vermilion">{visits === null ? "—" : pendingCount}</span>
+                      <span className="kpi-tile is-vermilion" aria-hidden="true">
+                        <AlertTriangleIcon size={20} />
+                      </span>
+                      <div className="home-metric-body">
+                        <span className="home-metric-label">{uiCopy(pack.code, "home_attention")}</span>
+                        <span className="home-metric-value is-vermilion">{visits === null ? "—" : pendingCount}</span>
+                      </div>
                     </div>
                   </section>
+
+                  {summary && (
+                    <p className="home-incentive-disclaimer">
+                      <InfoIcon size={14} />
+                      <span data-testid="incentive-label" lang="en">{summary.label}</span>
+                    </p>
+                  )}
 
                   {/* Real Reminders / Notices (only when real pending items exist) */}
                   {(attentionVisits > 0 || outboxPending > 0) && (
@@ -374,10 +413,7 @@ export function AshaApp() {
                     </section>
                   )}
 
-                  {/* Compact Illustrative Incentive Summary */}
-                  <IncentiveLedger summary={summary} highlight={updated} loading={summaryLoading} variant="summary" />
-
-                  {/* Recent Visits */}
+                  {/* Recent Visits Card */}
                   <MyVisits
                     items={visits}
                     loading={visitsLoading}
@@ -385,6 +421,7 @@ export function AshaApp() {
                     onRetry={() => setRefresh((n) => n + 1)}
                     compact
                     onViewAll={() => setTab("visits")}
+                    onStartVisit={() => handleNav("record")}
                   />
                 </>
               )}
@@ -395,9 +432,17 @@ export function AshaApp() {
               loading={visitsLoading}
               error={visitsError}
               onRetry={() => setRefresh((n) => n + 1)}
+              onStartVisit={() => handleNav("record")}
             />
           ) : tab === "incentives" ? (
-            <IncentiveLedger summary={summary} highlight={updated} loading={summaryLoading} variant="full" />
+            <IncentiveLedger
+              summary={summary}
+              highlight={updated}
+              loading={summaryLoading}
+              variant="full"
+              dateLabel={todayLabel}
+              onStartVisit={() => handleNav("record")}
+            />
           ) : (
             <ProfileView
               worker={worker}

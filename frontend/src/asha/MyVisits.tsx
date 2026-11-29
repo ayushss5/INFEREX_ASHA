@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
-import { ChevronRightIcon, FileTextIcon, SearchIcon } from "../components/Icons";
-import { EmptyState, ErrorBanner, SkeletonList, StatusPill } from "../components/ui";
+import {
+  ArrowRightIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  MicIcon,
+  SearchIcon,
+} from "../components/Icons";
+import { Button, EmptyState, ErrorBanner, SkeletonList, StatusPill } from "../components/ui";
 import type { VisitListItem } from "../lib/types";
 import { uiCopy } from "../shared/copy";
 import { useI18n } from "../shared/i18n";
@@ -55,6 +62,7 @@ export function MyVisits({
   onRetry,
   compact = false,
   onViewAll,
+  onStartVisit,
 }: {
   items: VisitListItem[] | null;
   loading?: boolean;
@@ -62,6 +70,7 @@ export function MyVisits({
   onRetry?: () => void;
   compact?: boolean;
   onViewAll?: () => void;
+  onStartVisit?: () => void;
 }) {
   const { t, pack } = useI18n();
   const [query, setQuery] = useState("");
@@ -89,54 +98,92 @@ export function MyVisits({
 
   const visible = compact ? (items ?? []).slice(0, 3) : filtered;
 
-  return (
-    <section className={`my-visits${compact ? " is-compact" : ""}`} data-testid="my-visits" aria-labelledby="my-visits-title">
-      <div className="section-head">
-        <h2 id="my-visits-title">{compact ? uiCopy(pack.code, "home_recent") : t("my_visits")}</h2>
-        {compact && onViewAll && (items?.length ?? 0) > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onViewAll}>
-            {uiCopy(pack.code, "home_view_all")} ({items!.length})
-          </button>
+  if (compact) {
+    return (
+      <section className="my-visits is-compact recent-visits-card editorial-surface" data-testid="my-visits" aria-labelledby="my-visits-title">
+        <div className="recent-visits-head">
+          <h2 id="my-visits-title">
+            <ClockIcon size={18} className="recent-visits-icon" />
+            <span>{uiCopy(pack.code, "home_recent")}</span>
+          </h2>
+          {onViewAll && (
+            <button type="button" className="recent-view-all" onClick={onViewAll}>
+              <span>{uiCopy(pack.code, "home_view_all")}</span>
+              <ArrowRightIcon size={14} />
+            </button>
+          )}
+        </div>
+
+        {(loading && !items) || (items === null && !error) ? (
+          <SkeletonList rows={2} />
+        ) : error && !items ? (
+          <ErrorBanner
+            message={uiCopy(pack.code, "visits_load_error")}
+            retryLabel={t("retry")}
+            onRetry={onRetry}
+          />
+        ) : (items?.length ?? 0) === 0 ? (
+          <p className="recent-empty-text">{t("no_visits")}</p>
+        ) : (
+          <ol className="visit-card-list">
+            {visible.map((item) => (
+              <VisitCardRow key={item.visit.id} item={item} onOpen={() => setSelected(item)} />
+            ))}
+          </ol>
         )}
+
+        {selected && <VisitDetailSheet item={selected} onClose={() => setSelected(null)} />}
+      </section>
+    );
+  }
+
+  return (
+    <section className="my-visits" data-testid="my-visits" aria-labelledby="my-visits-title">
+      <div className="page-header-with-icon">
+        <span className="page-icon-tile is-saffron" aria-hidden="true">
+          <ClipboardListIcon size={23} />
+        </span>
+        <div className="page-header-copy">
+          <h2 id="my-visits-title">{uiCopy(pack.code, "nav_my_visits")}</h2>
+          <p className="page-header-sub">{uiCopy(pack.code, "visits_subtitle")}</p>
+        </div>
       </div>
 
-      {!compact && (
-        <div className="visits-controls">
-          <label className="search-field">
-            <SearchIcon size={17} className="search-icon" />
-            <span className="visually-hidden">{uiCopy(pack.code, "visits_search")}</span>
-            <input
-              type="search"
-              className="search-input"
-              placeholder={uiCopy(pack.code, "visits_search")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="filter-pills" role="group" aria-label="Filter visits by status">
-            {(
-              [
-                ["all", uiCopy(pack.code, "visits_filter_all")],
-                ["complete", t("visit_complete")],
-                ["attention", t("visit_needs_check")],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`filter-pill${statusFilter === key ? " is-active" : ""}`}
-                aria-pressed={statusFilter === key}
-                onClick={() => setStatusFilter(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <div className="visits-controls">
+        <label className="search-field">
+          <SearchIcon size={17} className="search-icon" />
+          <span className="visually-hidden">{uiCopy(pack.code, "visits_search")}</span>
+          <input
+            type="search"
+            className="search-input"
+            placeholder={uiCopy(pack.code, "visits_search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="filter-pills" role="group" aria-label="Filter visits by status">
+          {(
+            [
+              ["all", uiCopy(pack.code, "visits_filter_all")],
+              ["complete", t("visit_complete")],
+              ["attention", t("visit_needs_check")],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`filter-pill${statusFilter === key ? " is-active" : ""}`}
+              aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
       {(loading && !items) || (items === null && !error) ? (
-        <SkeletonList rows={compact ? 2 : 4} />
+        <SkeletonList rows={4} />
       ) : error && !items ? (
         <ErrorBanner
           message={uiCopy(pack.code, "visits_load_error")}
@@ -144,11 +191,28 @@ export function MyVisits({
           onRetry={onRetry}
         />
       ) : (items?.length ?? 0) === 0 ? (
-        <EmptyState
-          icon={<FileTextIcon size={22} />}
-          title={t("no_visits")}
-          description={uiCopy(pack.code, "home_subtitle")}
-        />
+        <div className="visits-empty-card">
+          <div className="visits-empty-art" aria-hidden="true">
+            <ClipboardListIcon size={40} strokeWidth={1.65} />
+            <svg className="visits-empty-sparks" width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <path d="M5 13 11 4M11 14 18 9M13 18h6" stroke="#d9a441" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+          </div>
+          <h3>{t("no_visits")}</h3>
+          <p>{uiCopy(pack.code, "home_subtitle")}</p>
+          {onStartVisit && (
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              className="visits-empty-cta"
+              onClick={onStartVisit}
+            >
+              <MicIcon size={18} />
+              <span>{t("start_visit")}</span>
+            </Button>
+          )}
+        </div>
       ) : visible.length === 0 ? (
         <EmptyState
           icon={<SearchIcon size={22} />}

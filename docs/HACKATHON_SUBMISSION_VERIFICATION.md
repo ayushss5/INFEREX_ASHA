@@ -92,6 +92,22 @@ The production configuration check separately refused an absent supervisor passw
 ## E. Security audit
 
 - **Historical Hugging Face fixture.** Follow-up inspection established that the match in `asr/tests/test_model.py:7` in commit `0a6ebf0e218d` was a dummy fixture with a predictable alphabet-and-digits suffix. The mocked tests used it to check argument forwarding and error redaction. It did not match the local `HF_TOKEN`. This finding requires no rotation.
+- **Separate local Hugging Face exposure, 29 November 2026.** A Claude Code tool result at 17:24 IST recorded the exact value then configured as `HF_TOKEN` in the local `.env`. Hugging Face still accepted that credential when checked. An exact-value scan found no match in 379 tracked and non-ignored project files, 82 scoped terminal and benchmark outputs outside the Claude session, or 881 unique blobs reachable from local Git refs and reflogs. This establishes the exposure in the local session record. The audit cannot establish where other copies may exist.
+
+### Local credential remediation status
+
+| Check | Status | Evidence |
+|---|---|---|
+| Replacement differs and authenticates | **PASS** | Local exact comparison found different values. The Hub accepted the fine-grained replacement with HTTP 200. |
+| Replacement can read the gated IndicConformer model | **PASS** | Authenticated file metadata requests returned HTTP 200 for `config.json` at the application's pinned revision and at `main`. The check used the Hub directly and transferred no weights. |
+| Old token rejected by Hugging Face | **FAIL** | The Hub still returned HTTP 200 for the exposed token on the final check. |
+| Account-side revocation | **PENDING** | The token owner must revoke the exposed token in Hugging Face. |
+| Native ASR and live application | **PASS** | Only ASR restarted, using the existing launcher and the local replacement. ASR health passed and no download messages appeared in the restart log. Short fictional Hindi and Bengali samples transcribed through both the sidecar and the app API. The app and SQLite were healthy, and a fresh Chromium context loaded live backend data and worker setup. |
+| Local credential storage and repository exclusion | **PASS** | `.env` has mode `0600`, is untracked and ignored, and is excluded by `.dockerignore`. `.env.example` contains no genuine Hugging Face token. |
+| Project, staging, history and output scan | **PASS** | Neither genuine value matched in 379 project files or 882 unique blobs checked across the staging index, Git history and reflogs. The replacement had zero matches in 93 scoped logs and session outputs, including the ASR restart log. The old value remains in the original local Claude session record. |
+| Credential-free Docker setup | **PASS** | Dockerfile, Compose and Docker ignore rules match the prior configuration. Compose resolved in an isolated directory without `.env` and passed no Hugging Face token to the app. |
+
+**Security issue remains open until the exposed token is revoked.** The local application now uses the verified replacement.
 - **Candidate and history.** The redacted scan covered 342 candidate files and 829 unique blobs from 103 reachable local commits. It found no other recognizable service token or private key material, private environment file, SQLite database or recording in that scope. Credential-bearing URIs reviewed were placeholders or isolated test fixtures. Git history includes an old VS Code settings file and an old machine-specific screenshot path. Both are absent from the candidate. The scan detects known patterns and candidate files and cannot establish the status of remote references unavailable in the local clone.
 - **Exclusion test.** `git check-ignore .env .env.local backend/.env.staging backend/bolo-local.db backend/bolo-local.db-wal backend/scratch.sqlite3 backend/bolo-confirmation.key .claude/settings.json .aws/config capture.wav` matched the local files. Docker excluded corresponding sentinels in the temporary build context. No credential, signing-key contents or local database contents were printed. Evidence is in `evidence/final-security.txt` and `evidence/dockerignore-probe.log`.
 - **Frontend dependencies.** `npm audit --omit=dev --json` on the locked frontend tree reported zero advisories for declared production dependencies. The complete build dependency audit reported four moderate advisories. The runtime image contains built browser assets and omits the Node/npm toolchain.

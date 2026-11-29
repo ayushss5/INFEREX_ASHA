@@ -83,6 +83,7 @@ export function TopNavbar({
         )}
 
         <div className="top-nav-utilities">
+          {showLinks && <span className="top-nav-divider" aria-hidden="true" />}
           <button
             type="button"
             className="nav-lang-btn change-lang"

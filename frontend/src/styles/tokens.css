@@ -2,34 +2,39 @@
    Warm ivory paper, deep indigo ink, charcoal prose, marigold highlights, muted vermilion warnings, soft sage calm.
    All text-on-surface pairings are verified >= 4.5:1 (WCAG 2.1 AA). */
 :root {
-  /* Surfaces */
-  --bg: #f7f5ef;
-  --paper: #f7f5ef;            /* alias preserved for consistency */
+  /* Surfaces (sampled from approved Bolo ASHA laptop specifications) */
+  --bg: #fbf7f1;
+  --paper: #fbf7f1;            /* alias preserved for consistency */
   --surface: #fffefa;
-  --surface-muted: #efece3;
-  --paper-deep: #efece3;
-  --surface-sage: #e8ede3;
-  --surface-marigold: #fbf3e0;
-  --surface-vermilion: #fdf0ec;
+  --surface-muted: #f2ede3;
+  --paper-deep: #f2ede3;
+  --surface-sage: #ebf3e8;
+  --surface-marigold: #fdf4df;
+  --surface-vermilion: #fcedea;
+  --tile-indigo: #edf1f9;
+  --tile-saffron: #fdf3dc;
+  --tile-sage: #ebf3e8;
+  --tile-vermilion: #fcedea;
 
-  /* Ink & Text (WCAG AA+ on --bg and --surface) */
-  --ink: #2b3660;              /* deep editorial indigo (~10.9:1 on #F7F5EF) */
-  --ink-body: #30332f;         /* deep charcoal prose (~11.8:1 on #F7F5EF) */
-  --ink-soft: #4e587a;         /* secondary labels (~6.5:1 on #F7F5EF) */
-  --graphite: #575249;         /* muted notes & pencil marks (~7.1:1 on #F7F5EF) */
+  /* Ink & Text (WCAG 2.2 AA+ on --bg and --surface) */
+  --ink: #24305a;              /* deep government-grade navy (~12.4:1 on #FBF7F1) */
+  --ink-hover: #1b2547;
+  --ink-body: #2d3138;         /* deep charcoal prose (~12.2:1 on #FBF7F1) */
+  --ink-soft: #4e587a;         /* secondary labels (~6.7:1 on #FBF7F1) */
+  --graphite: #5a554c;         /* muted notes & descriptions (~6.9:1 on #FBF7F1) */
 
   /* Accents & Semantic Colors */
-  --marigold: #d9a441;         /* decorative fills, rings, focus halo (never text) */
-  --marigold-deep: #7a5708;    /* marigold-family text (~6.2:1 on #F7F5EF) */
-  --vermilion: #a83c24;        /* accessible warning / missing text (~5.6:1 on #F7F5EF) */
+  --marigold: #d9a441;         /* saffron borders, dashed rules, rings (never text) */
+  --marigold-deep: #855a07;    /* saffron-family text (~5.8:1 on #FBF7F1) */
+  --vermilion: #b03a24;        /* accessible warning / pending text (~5.6:1 on #FBF7F1) */
   --vermilion-line: #c96b52;   /* restrained vermilion margin rule & subtle borders */
-  --margin: #a83c24;           /* semantic alias */
-  --sage: #2e5a36;             /* accessible success / complete text (~7.3:1 on #E8EDE3) */
-  --sage-border: #c5d4b8;
+  --margin: #b03a24;           /* semantic alias */
+  --sage: #2b6434;             /* accessible success / earnings green (~6.8:1 on #FDF4DF) */
+  --sage-border: #cde0c6;
 
   /* Borders & Rules */
-  --border: #e4dfd4;
-  --border-strong: #cdc5b4;
+  --border: #e5dfd4;
+  --border-strong: #d3cab9;
   --rule: #d5dfed;             /* subtle pale-blue paper register ruling */
 
   /* Typography (self-hosted OFL variable fonts only — zero remote font requests) */

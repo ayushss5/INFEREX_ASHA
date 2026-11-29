@@ -1,3 +1,4 @@
+import { CheckCircleIcon } from "../components/Icons";
 import type { MicStatus } from "../lib/audio/mic";
 import type { Capabilities, ServiceState } from "../lib/types";
 
@@ -86,7 +87,11 @@ export function ServiceStatus({ caps, mic, lang, checks, reachable, defaultOpen 
   return (
     <details className={`services services-${tone}`} lang="en" data-testid="services" open={defaultOpen || undefined}>
       <summary className="services-summary">
-        <span className={`svc-dot svc-dot-${tone}`} aria-hidden="true" />
+        {tone === "ok" || tone === "ready" ? (
+          <CheckCircleIcon size={16} className={`svc-icon svc-icon-${tone}`} />
+        ) : (
+          <span className={`svc-dot svc-dot-${tone}`} aria-hidden="true" />
+        )}
         <span className="services-title">{summary}</span>
         <span className="services-expand-hint">Details</span>
       </summary>
