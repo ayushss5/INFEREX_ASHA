@@ -361,12 +361,13 @@ export function VisitFlow({
     onExitHome?.();
   };
 
+  const showMic = !demo && asrForLang && !sttDown && !(micProblem && MIC_BLOCKED.includes(micProblem));
   const prompt =
     mic === "starting" ? t("mic_starting")
     : mic === "listening" ? t("listening")
     : mic === "processing" ? t("processing")
     : notice ? notice
-    : state.phase === "listening" ? (demo ? t("press_to_speak") : openingText)
+    : state.phase === "listening" ? (demo ? uiCopy(pack.code, "demo_visit_intro") : openingText)
     : state.phase === "processing" ? t("processing")
     : state.phase === "saved" ? t("saved")
     : state.phase === "error" ? state.error?.message ?? t("network_retry")
@@ -377,13 +378,13 @@ export function VisitFlow({
       <section className="visit-flow is-idle hero-record editorial-surface">
         <div className="hero-record-copy">
           <h2>{t("start_visit")}</h2>
-          <p>{uiCopy(pack.code, "home_hero_subtitle")}</p>
+          <p>{demo ? uiCopy(pack.code, "demo_visit_intro") : showMic ? uiCopy(pack.code, "home_hero_subtitle") : t("visit_intro_typed")}</p>
         </div>
         <BoloButton
           size="hero"
           state="idle"
           level={level}
-          label={uiCopy(pack.code, "start_speaking")}
+          label={showMic ? uiCopy(pack.code, "start_speaking") : t("start_visit")}
           testId="start-visit"
           onPress={() => {
             openingPlayback.current = true;
@@ -395,7 +396,6 @@ export function VisitFlow({
     );
   }
 
-  const showMic = !demo && asrForLang && !sttDown && !(micProblem && MIC_BLOCKED.includes(micProblem));
   const inputNote = demo ? null
     : !asrForLang && asr.ok && !(pack.code === "en" && caps.services?.asr.english) ? t("stt_no_language")
     : !asrForLang || sttDown ? t("stt_unavailable")

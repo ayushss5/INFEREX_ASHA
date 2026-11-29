@@ -2,6 +2,8 @@
 
 29 November 2026, IST · Scaler × Wispr Flow Round 2
 
+The latest independent release results are in [section I](#i-final-round-2-release-audit). Sections A–H cover the earlier engineering and credential audit snapshots.
+
 The local submission candidate passed the clean Docker startup and multilingual workflow checks. At the time of verification, GitHub was public and served revision `78a057aca5529439a016b5f789208b99e1ca6dba`. The results below apply to the recorded snapshot. Later changes require verification against the published revision.
 
 ## A. Official requirements compliance matrix
@@ -129,6 +131,95 @@ docker compose up --build
 
 Open **http://127.0.0.1:8080/**. For scripted samples open **http://127.0.0.1:8080/?demo=1**. Review and export the saved visits at **http://127.0.0.1:8080/supervisor?demo=1**.
 
-## H. Final verdict
+## H. Earlier snapshot verdict
 
 **CONDITIONALLY READY** — the recorded local technical checks passed. Verify the exact public revision before submission.
+
+## I. Final Round 2 release audit
+
+### Candidate and preflight
+
+An anonymous GitHub clone resolved the default branch `main` at `2d11f2a1bb584510b2653b4f5dfcb4e20fac2adf` and contained the README, frontend verification report and this verification document. The local working tree initially matched all 423 files byte for byte. Git showed no staged, modified or untracked files. Claude Code reported idle. Antigravity was open and, as with Claude Code, had no observed child development workload or workspace write handles. The known native application held its own SQLite database open and already used host port 8080. The audit left that application running.
+
+The preceding `1b339f9..2d11f2a` changes contained the six-page frontend redesign, screenshots and reports. Backend code, language packs, lockfile, runtime manifests and Docker configuration were unchanged by that commit. The audit checked the final frontend report, engineering changelog, conversation and voice repair logs, the previous Docker and security reports, and the README.
+
+The **tested final local candidate** is public base `2d11f2a` plus the three uncommitted frontend changes below. Its 423-file manifest SHA-256 before this report update is `9e4186637bf041cae1b838b47ba5a3a01eded629a70d544e40e2793ee1f51392`. The public base was also built and exercised. GitHub does not yet contain the audit fix or this report update.
+
+### Mandatory requirements
+
+| Requirement from the supplied Round 2 rules | Result | Independent evidence |
+|---|---|---|
+| Working prototype | **PASS** | Workers registered, clarified, corrected, confirmed, saved and reopened fictional visits, with supervisor review and CSV export. |
+| Public GitHub repository | **PASS** | Credential helpers and prompts disabled. Anonymous clone fetched default `main` and the documented public revision. |
+| Working `docker-compose.yml` | **PASS** | Default configuration resolved with no `.env`. An isolated Compose project built and started the candidate. |
+| One-command startup | **PASS** | Used `docker compose up --build` with audit-only project, port, detach and health-wait options. A separate port override prevented collision with the user's native service. |
+| Exposed application port | **PASS** | Default Compose resolves host 8080 to container 8080. The audit connected through host port 18087 and the AMD64 smoke check reached container port 8080 with networking disabled. |
+| Actual application loads on that port | **PASS** | Chromium rendered the redesigned Bolo ASHA frontend and loaded JavaScript, CSS and fonts. |
+| Main screens work without secret keys | **PASS** | All six screens loaded in Bengali, Hindi and English. The container had no configured app secrets or model cache paths. |
+| Safe `.env.example` | **PASS** | Candidate scan found no known credential or recognized key pattern in the tracked example. Values are placeholders or development defaults. |
+| Boots without `.env` | **PASS** | No `.env` in the source snapshot or runtime. Fresh SQLite and a mode-`0600` signing key were created automatically. |
+| Approximately 300 or more original lines | **PASS** | The local candidate contains 9,267 nonblank Python and TypeScript source lines after excluding lines starting with a line-comment marker. The corresponding initial scaffold contained 67. |
+| Functional prototype with live services absent | **PASS** | Explicit demos and typed rules worked. The application showed unavailable model services, offered typing, validated signed confirmation and persisted corrected records. |
+| Live deployment link | **OPTIONAL** | The supplied rules mark it optional. The public organizer pages confirm Round 2 and direct participants to the round-specific details. The signed-in submission rules were unavailable for independent verification. [Organizer event page](https://hackos.scaler.com/wispr/) · [Organizer dashboard](https://hackos.scaler.com/wispr/dashboard.html) |
+
+Source counts cover `backend/app/**/*.py` and `frontend/src/**/*.{ts,tsx}`, excluding dependencies, generated outputs, tests, binaries and lockfiles. The scaffold at `5a043bd` was committed 27 November. The branch history shows 77 reachable commits, including the core implementation and redesign through 29 November. This evidences project work during the event without attributing each line to an individual or claiming an exact count of original authorship.
+
+### Clean Docker and browser evidence
+
+Docker Engine 29.9.3 and Compose 5.7.1 ran from a clean source copy with isolated project and volumes. The Docker CLI used a cleared environment and separate client configuration. The source copy had no existing database, `.env`, local models, virtual environment, `node_modules` or frontend build output. Docker reused matching dependency layers and rebuilt the changed frontend inside Node 22. Python dependencies are installed inside the runtime build. Internet access is needed for an uncached build. Runtime checks passed without AI or external database services, including a separate test with networking disabled.
+
+Native ARM64 on Apple Silicon ran the production build, browser checks and persistence tests. AMD64 built and ran under Docker Desktop emulation, serving the SPA and passing all three API smoke flows with no network. Native x86-64 and Windows remain unverified.
+
+The final Compose project reported healthy with zero startup restarts. The retained startup log records:
+
+```text
+Application startup complete.
+Uvicorn running on http://0.0.0.0:8080
+GET /api/health HTTP/1.1 200 OK
+```
+
+The health response was `{"ok":true,"database":"ok"}`. The audit used the checked-in Compose configuration and an override of `127.0.0.1:18087:8080` only. Local evidence is under the audit's `evidence/` directory. Primary files are `rc-arm64-compose.log`, `rc-startup.log`, `rc-health.json`, `rc-amd64-smoke.log`, `rc-browser.log`, `rc-persistence.log`, `rc-unit.log`, `rc-playwright.log` and `rc-security.log`.
+
+The browser captured all six pages for each language in Chromium at 1366×768 desktop and 390×844 mobile, distributed across the three languages. It checked two real registration inputs, including the required name, with no phone field. Navigation, saved records and the corrected count worked. Dashboard totals and incentive values agreed with the test records and API, the illustrative-rate disclaimer was visible, diagnostics accurately reported unavailable AI, and no critical console or page errors occurred. The microphone remains available when configured for the selected language, and the model-free recording screen exposes typing. Physical microphone testing was handled by the team. The worker register and reopened detail kept the redundant illness heading removed. My Visits retains the pre-existing visit-type summary.
+
+Final screenshots include `screens/en-home.png`, `screens/en-registration.png`, `screens/bn-profile.png`, `screens/hi-my-visits.png`, `screens/en-incentives.png`, `screens/bn-language.png` and `screens/supervisor.png`. The screenshots and all newly saved records use fictional data.
+
+### Multilingual flow and persistence
+
+| Language | Typed flow and persisted outcome |
+|---|---|
+| Bengali | Clarified the report, kept `5 months` and PHC referral, corrected houses from 5 to 6, confirmed with `হ্যাঁ সব ঠিক আছে`, reopened and exported. |
+| Hindi | Clarified the report, kept `1.5 months` and PHC referral, corrected houses from 5 to 6, confirmed with `हाँ, सब सही है।`, reopened and exported. |
+| English | Clarified the report, kept `2 months` and PHC referral, corrected houses from 5 to 6, confirmed with `Yes, it is correct.`, reopened and exported. |
+
+Each flow tested negative and yes-containing corrective replies, stale read-back rejection, an old signature attached to changed data, an unsigned save and idempotent replay. Each worker had exactly one saved visit. Supervisor detail and downloaded CSV agreed. Non-day durations were exported in `duration` with blank `duration_days`. The same workers, records, corrections, durations, referrals, confirmations and CSV rows remained after Compose restart and after container recreation on the same isolated SQLite volume.
+
+### Regression results and audit change
+
+- **Final:** 128 passed across 17 frontend unit-test files, TypeScript passed, production build passed on both architectures, and 16 Playwright tests passed. The separate full browser check passed in all three languages. AMD64 passed the three-language HTTP smoke test with networking disabled.
+- **Historical:** Claude Code recorded 1,170 offline backend passes and 74 skips, 47 live Gemma passes, 54 confirmation cases, 42 duration cases, 124 frontend unit passes before redesign, 16 browser passes before redesign, 20 TTS passes and 27 PostgreSQL passes. Antigravity reported 128 frontend unit and 16 browser passes after redesign. This audit independently repeated the relevant frontend, Docker and API checks. The backend, model and database source were unchanged in the final audit, so the full backend, Gemma, TTS and PostgreSQL suites were not repeated.
+- **Fixed and reverified:** The public Home screen said “Start speaking” with ASR unavailable. `frontend/src/asha/VisitFlow.tsx` uses the existing microphone-availability condition for idle instructions. `frontend/src/shared/copy.ts` supplies translated demo instructions. `frontend/tests/e2e/english-demo.spec.ts` verifies the demo entry and prompt. The rebuilt candidate showed typed guidance and the correct action label with no speech service. This report is the fourth modified file.
+
+### Publication security and handoff
+
+The local `.env` is mode `0600`, untracked and ignored. The audited Docker ignore rules exclude it and match the earlier sentinel build that excluded private environment variants. There are no staged changes. The audit searched 423 project files, 944 historical blobs and 16 final built frontend assets for both genuine values using local comparisons. The candidate, staged state, recent history and final bundle checks had zero credential matches or new recognized key patterns. The release contains no local database, patient recording, deployed secret or private agent session log. Reviewed demo fixtures and verification captures are synthetic. Format scanning is focused and does not establish the absence of unknown secret formats.
+
+**OPEN — Awaiting teammate account-side revocation.** The old exposed credential is no longer required by Bolo ASHA. Prior remediation verified the replacement's direct read access to the gated model and tested native Hindi and Bengali transcription. The original private Claude session still contains the exposed value. No teammate account access or credential rotation occurred during this release audit. This open account issue is separate from repository publication readiness.
+
+- **Include:** the three frontend changes and this report in the final commit. Preserve existing application source, all three language packs, demo fixtures and static assets, Compose and Dockerfiles, manifests and lockfile, startup scripts, docs and regression tests.
+- **Optional evidence:** tracked screenshots and synthetic benchmark reports support the engineering records. They contribute no runtime dependency. Keep new raw audit screenshots and logs in the temporary audit directory. Large regenerated evidence and TypeScript incremental cache files are unnecessary for release.
+- **Keep local:** `.env` and overrides, signing keys, actual databases and patient data, downloaded weights and audio, agent logs and private settings, virtual environments, `node_modules`, test caches, and compiled frontend output.
+
+The README quick start correctly lists Docker and Compose, the public clone command, port 8080, the explicit demo, typed fallback, supervisor access and optional live AI. After committing and pushing the four reviewed files, use a fresh anonymous clone on the Windows laptop with Docker Desktop running and port 8080 free:
+
+```powershell
+git clone https://github.com/ayushss5/INFEREX_ASHA.git INFEREX_ASHA-round2
+Set-Location .\INFEREX_ASHA-round2
+git rev-parse HEAD
+docker compose config --quiet
+docker compose up --build
+```
+
+In another PowerShell window, run `Invoke-RestMethod http://localhost:8080/api/health` and open `http://localhost:8080/`. Try a sample visit at `http://localhost:8080/?demo=1` and open the saved record at `http://localhost:8080/supervisor?demo=1`. Compare the reported Git SHA with the final commit. Ask the teammate to revoke their exposed token separately, and confirm the exact submission form requirements on the organizer dashboard.
+
+**READY FOR FINAL COMMIT AND PUSH.** All supplied mandatory local technical checks passed. Verify the exact final public revision after it is pushed. Windows verification, account-side revocation and final submission remain external actions.
