@@ -1,4 +1,4 @@
-"""Deterministic rule-based extraction, driven entirely by languages/<code>/rules.json.
+"""Deterministic extraction using the patterns and lexicon in each language pack.
 
 This is the demo-mode extractor. It handles the scripted scenarios and close paraphrases; it is not a
 general language-understanding system and is labelled as rule-based in the UI.
@@ -7,6 +7,7 @@ general language-understanding system and is labelled as rule-based in the UI.
 import re
 import unicodedata
 
+from app.engine.identity import _valid_name, looks_like_name
 from app.lang.normalize import normalize
 from app.schemas import NUMERIC_FIELDS, Entry, Field, Visit
 
@@ -80,11 +81,20 @@ def _first(patterns: list[str], clauses, group: str):
     return None, None
 
 
-def _entry(rule, raw: str, norm: str, pack) -> Entry | None:
+def _entry(rule, raw: str, norm: str, pack, visit: Visit) -> Entry | None:
     match = re.search(_nfc(rule.pattern), norm)
     if not match:
         return None
     values = {k: v for k, v in match.groupdict().items() if v is not None}
+    if rule.type == "sick_referral" and pack.code in ("en", "bn"):
+        # The possessive rule can match just the surname. Consider one adjacent word at the start of the clause.
+        prefix = norm[:match.start("person_name")]
+        name = prefix + values["person_name"]
+        raw_words = raw.split(maxsplit=2)[:2]
+        if (prefix.count(" ") == 1 and len(raw_words) == 2 and all(looks_like_name(word) for word in raw_words)
+                and (pack.code == "bn" or all(word[0].isupper() for word in raw_words))
+                and _valid_name(name.split(), visit, None, pack)):
+            values["person_name"] = name
     for name, pattern in rule.optional.items():
         if opt := re.search(_nfc(pattern), norm):
             values[name] = opt.group(name)
@@ -106,6 +116,6 @@ def extract_rules(transcript: str, pack, worker_id: str = "demo-asha-1") -> Visi
         visit.households_visited = _field(households, ev, "households_visited")
     for raw, norm in clauses:
         for rule in pack.rules.entries:
-            if entry := _entry(rule, raw, norm, pack):
+            if entry := _entry(rule, raw, norm, pack, visit):
                 visit.entries.append(entry)
     return visit

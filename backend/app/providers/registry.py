@@ -29,8 +29,9 @@ class InferenceRecord:
     request_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     lang: str | None = None
     engine: str = "rules"
-    request_sent: bool = False               # a request went to Ollama
+    request_sent: bool = False
     reached_ollama: bool = False             # Ollama answered it (HTTP response received)
+    reached_gateway: bool = False
     inference_completed: bool = False
     schema_validation: str = "not_run"       # ok | invalid | not_run
     fallback: bool = False
@@ -64,15 +65,17 @@ class Providers:
     speech_audio: "OrderedDict[str, bytes]" = field(default_factory=OrderedDict)   # synthesised WAVs, by speech key
     speech_jobs: dict = field(default_factory=dict)                                # key -> running synthesis task
 
-    async def call_extraction(self, method: str, *args, demo: bool = False) -> tuple[object, InferenceRecord]:
+    async def call_extraction(self, method: str, *args, demo: bool = False,
+                              cloud_consent: bool = False) -> tuple[object, InferenceRecord]:
         """Try the live extractor (if any) with a timeout; fall back to rules. Returns (result, InferenceRecord)."""
-        live = None if demo else self.extraction_live
+        cloud_declined = getattr(self.extraction_live, "external", False) and not cloud_consent
+        live = None if demo or cloud_declined else self.extraction_live
         rec = InferenceRecord(op=method, provider_selected=live.name if live is not None else self.rules.name,
                               model=getattr(live, "model", None))
         token = current_inference.set(rec)
         started = time.monotonic()
         try:
-            if live is None and not demo:
+            if live is None and not demo and not cloud_declined:
                 rec.fallback, rec.fallback_reason = True, "Gemma disabled"
             elif live is not None and hasattr(live, "available") and not await live.available():
                 rec.fallback, rec.fallback_reason = True, "model unavailable"
@@ -88,6 +91,8 @@ class Providers:
                         rec.fallback_reason = f"timeout after {self.live_timeout_s:g} s"
                     elif rec.schema_validation == "invalid":
                         rec.fallback_reason = "invalid model output"
+                    elif isinstance(exc, ProviderError) and getattr(live, "external", False):
+                        rec.fallback_reason = "cloud extraction unavailable"
                     elif isinstance(exc, ProviderError) and not rec.reached_ollama:
                         rec.fallback_reason = "model unreachable"
                     else:
@@ -147,11 +152,17 @@ class Providers:
 def resolve(settings: Settings) -> Providers:
     providers = Providers(scripted_stt=ScriptedSTT(), rules=RuleExtractor(), prerecorded=PrerecordedTTS(settings.demo_dir),
                           live_timeout_s=settings.gemma_timeout_s)
-    if settings.gemma_enabled and settings.extraction_provider in ("auto", "ollama") and settings.ollama_url:
+    mode = settings.extraction_provider
+    if settings.gemma_enabled and mode in ("auto", "ollama", "judge") and settings.ollama_url:
         from app.providers.extract_ollama import OllamaExtractor
 
         providers.extraction_live = OllamaExtractor(settings.ollama_url, settings.ollama_model,
                                                     keep_alive=settings.gemma_keep_alive, api_key=settings.ollama_api_key)
+    elif mode == "cloud" or (mode == "judge" and settings.cloud_gemma_gateway_url):
+        from app.providers.extract_cloud import DEADLINE, CloudGemmaExtractor
+
+        providers.extraction_live = CloudGemmaExtractor(settings.cloud_gemma_gateway_url or "")
+        providers.live_timeout_s = DEADLINE + 1
     if settings.asr_url:
         from app.providers.stt_indicconformer import IndicConformerSTT
 

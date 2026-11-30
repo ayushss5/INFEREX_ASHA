@@ -38,6 +38,15 @@ def test_bn_main_scenario(visit):
     assert missing_or_uncertain(visit) == [f"entries/{sick.id}/age_years"]
 
 
+@pytest.mark.parametrize("report, name", [
+    ("রিনা সেনের মেয়ের কাশি আছে।", "রিনা সেন"),
+    ("আজ রিনার মেয়ের কাশি আছে।", "রিনা"),
+])
+def test_bn_rules_keep_the_contact_name(bn, report, name):
+    contact = validate_visit(extract_rules(report, bn), bn).entries[0].person_name
+    assert (contact.value, contact.status) == (name, "confirmed")
+
+
 def test_bn_question_and_readback(visit, bn):
     q = plan_next(visit, bn, None, None)
     assert q.text == "রহিম ভাই-এর মেয়ের বয়স কত?"

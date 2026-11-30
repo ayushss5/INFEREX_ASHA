@@ -57,3 +57,18 @@ test("how the worker gave each utterance travels to the server with it", async (
   await sendTurn("hi", "w", { kind: "turn", transcript: "सात साल", source: "typed" }, visit, { kind: "answer", path: "p", attempt: 0 });
   expect(bodies.map((b) => b.source)).toEqual(["live", "typed"]);
 });
+
+test("fictional cloud consent is explicit, and scripted demo suppresses it", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    bodies.push(JSON.parse(init.body as string));
+    return new Response("{}", { status: 200 });
+  }));
+  const { sendTurn } = await import("../src/lib/api");
+  const input = { kind: "start", transcript: "I visited two houses." } as const;
+  await sendTurn("en", "w", input);
+  await sendTurn("en", "w", input, undefined, undefined, false, true);
+  await sendTurn("en", "w", input, undefined, undefined, true, true);
+  expect(bodies.map((body) => body.cloud_consent)).toEqual([undefined, true, undefined]);
+  expect(bodies[2].demo).toBe(true);
+});

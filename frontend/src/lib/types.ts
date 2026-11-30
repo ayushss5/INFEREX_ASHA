@@ -78,7 +78,8 @@ export interface StepReply {
   inference?: { engine: string; request_sent: boolean; inference_completed: boolean; schema_validation: string; fallback: boolean } | null;
 }
 
-export interface Capability { provider: string; live: boolean; languages?: string[] }
+export type CloudState = "connecting" | "unverified" | "available" | "unavailable" | "configuration";
+export interface Capability { provider: string; live: boolean; languages?: string[]; cloud?: CloudState }
 /** One service, from a real check on the server (a health call, a model list, a database query). */
 export interface ServiceState {
   ok: boolean;

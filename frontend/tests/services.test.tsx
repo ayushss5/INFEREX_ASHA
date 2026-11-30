@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { serviceRows } from "../src/asha/ServiceStatus";
 import { classifyMicError, micPrecheck } from "../src/lib/audio/mic";
 import { initialMode } from "../src/lib/mode";
-import type { Capabilities, Services } from "../src/lib/types";
+import type { Capabilities, CloudState, Services } from "../src/lib/types";
 
 const up: Services = {
   api: { ok: true },
@@ -58,6 +58,19 @@ test("Gemma missing from Ollama is a failure with the server's reason, not a gre
     detail: "model gemma4:latest is not installed in Ollama" } }), micOk, "hi");
   expect(level(rows, "gemma")).toMatchObject({ level: "down", note: "model gemma4:latest is not installed in Ollama" });
   expect(level(rows, "ollama").level).toBe("ok");
+});
+
+test.each([["connecting", "ready"], ["unverified", "ready"], ["available", "ok"],
+  ["unavailable", "down"], ["configuration", "down"]] as const)("cloud state %s is localized", (cloud, expected) => {
+  const snapshot = caps(up);
+  snapshot.extraction.cloud = cloud satisfies CloudState;
+  const notes = ["en", "hi", "bn"].map((lang) => {
+    const rows = serviceRows(snapshot, micOk, lang);
+    expect(rows.some((row) => row.key === "ollama")).toBe(false);
+    expect(level(rows, "gemma")).toMatchObject({ level: expected, lang });
+    return level(rows, "gemma").note;
+  });
+  expect(new Set(notes).size).toBe(3);
 });
 
 test("speech output down shows its reason", () => {

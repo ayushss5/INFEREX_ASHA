@@ -54,9 +54,10 @@ export const getScenario = (lang: string) => request<Scenario>(`/api/demo/${lang
 export const prepareSpeech = (lang: string, text: string) =>
   request<{ audio_url: string | null }>("/api/speech/prepare", json("POST", { lang, text }));
 
-export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit?: Visit, expecting?: Expecting, demo = false) {
+export function sendTurn(lang: string, workerId: string, req: TurnRequest, visit?: Visit, expecting?: Expecting,
+  demo = false, cloudConsent = false) {
   const { kind, ...rest } = req; // rest keeps `source`: the server stores how each utterance was given
-  const mode = demo ? { demo: true } : {};   // demo-mode visits are marked as demo data by the server
+  const mode = demo ? { demo: true } : cloudConsent ? { cloud_consent: true } : {};
   if (kind === "start") return request<StepReply>("/api/visit/start", json("POST", { lang, worker_id: workerId, ...rest, ...mode }), TURN_TIMEOUT_MS);
   return request<StepReply>("/api/visit/turn", json("POST", { lang, worker_id: workerId, visit, expecting, ...rest, ...mode }), TURN_TIMEOUT_MS);
 }

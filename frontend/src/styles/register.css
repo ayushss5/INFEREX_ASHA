@@ -1683,6 +1683,14 @@
   color: var(--ink-body);
 }
 
+.cloud-extraction {
+  flex-direction: column;
+}
+
+.cloud-extraction p {
+  margin: 0;
+}
+
 /* Demo Scripted Clips */
 .clip-picker {
   display: flex;

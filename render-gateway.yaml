@@ -1,0 +1,13 @@
+# Separate Blueprint. The existing application Blueprint remains render.yaml.
+services:
+  - type: web
+    name: bolo-asha-gemma-gateway
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    dockerfilePath: ./gateway/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false

@@ -1,4 +1,4 @@
-# Starts Bolo ASHA with typed input and rule-based extraction. Scripted samples are opt-in.
+# Starts Bolo ASHA without credentials or model downloads. Scripted samples are opt-in.
 services:
   app:
     build: .
@@ -13,6 +13,12 @@ services:
       # Opt in to host Ollama explicitly. The default never probes a host model.
       # The older OLLAMA_URL / OLLAMA_MODEL names are still honoured.
       GEMMA_ENABLED: ${GEMMA_ENABLED:-false}
+      EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-judge}
+      # Set the default only after the public HTTPS gateway is deployed and verified.
+      CLOUD_GEMMA_GATEWAY_URL: ${CLOUD_GEMMA_GATEWAY_URL:-}
+      # The gateway alone holds the Google key, even if a development env file defines one.
+      GOOGLE_API_KEY: ""
+      GEMINI_API_KEY: ""
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-${OLLAMA_URL:-http://host.docker.internal:11434}}
       GEMMA_MODEL: ${GEMMA_MODEL:-${OLLAMA_MODEL:-gemma4:latest}}
       # Visits and the confirmation signing key are kept on the bolo-data volume (/data), so both survive restarts,

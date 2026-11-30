@@ -4,6 +4,15 @@
 
 > **Read this first.** Bolo ASHA is a **hackathon MVP**. It has been tested with typed text, mocked services, real local models, and **synthetic** (text-to-speech) audio. It has **not** been tested with real ASHA workers' voices, on physical phones, on a hosted deployment, or under clinical review. Nothing in this document is a claim of clinical safety, regulatory compliance or production readiness.
 
+## 30 Nov 2026 — Cloud Gemma 4 candidate
+
+- Added a standalone FastAPI gateway and a separate Free Render Blueprint. The gateway targets `gemma-4-26b-a4b-it` through Google's Gemini API. It owns the system prompt and generation settings, validates the draft, limits request volume and exposes sanitized health and errors.
+- Added cloud selection for the judge container, local rules during outages, and an opt-in disclosure and status in Hindi, Bengali and English. Follow-up payloads keep prior transcript text, field values and record IDs local. The existing Ollama output conversion and the application evidence, planning, read-back, and save checks are reused.
+- Verified real TLS locally, then authenticated to Google and completed hosted English and Bengali visits. A compact prompt with a typed field example fixed observed schema failures. The gateway and application deadlines were increased after a genuine request exceeded the original deadline. Google intermittently returned HTTP 503 for high demand. Stable hosted coverage and publication of a verified default gateway URL remain pending.
+- Fixed two-word contact names in English and Bengali fallback reports when the name starts the clause. Bengali matching now leaves the possessive ending out of the stored name. Regression cases cover both full names and a leading word meaning “today”.
+
+The baseline is `424415e`. Deployment, verification and rollback steps are in the [cloud deployment guide](CLOUD_GEMMA_DEPLOYMENT.md). Current evidence and open checks are in the [submission verification](HACKATHON_SUBMISSION_VERIFICATION.md#k-cloud-gemma-4-candidate).
+
 ## 0. How to read this document
 
 **Method.** This document was written from evidence already in the repository: the git history, the repair and benchmark logs, the archived result files under `benchmark/`, and the source code. No application code was changed and no test suite was run to produce it. The only checks run were read-only: `pytest --collect-only` counts (to avoid double-counting tests), Ollama metadata queries, and one call to the Bengali yes/no classifier (KI-11). Documentation changes made while writing it: this file; two corrections and one deferred item in `docs/CONVERSATION_FIXES_LOG.md` (the benchmark is 17 accept + 4 refuse cases, not 18 + 3; the Bengali bare-"nine" issue); and the evidence scripts that this document cites, copied from a temporary folder into `benchmark/conversation/`. Where a number comes from another agent's log it is quoted with its source and not re-measured.

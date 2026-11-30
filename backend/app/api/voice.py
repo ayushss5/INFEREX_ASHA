@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy import text as sql
 
 from app.engine.answers import destination_answer, duration_answer, referral_answer
@@ -51,6 +51,7 @@ class StartBody(BaseModel):
     clip_id: str | None = None
     source: UtteranceSource | None = None  # how the transcript was given; older clients send none ("typed")
     demo: bool = False                     # the worker chose demo mode: everything recorded is demo data
+    cloud_consent: StrictBool = False      # explicit per-request opt-in for fictional text
 
 
 class TurnBody(StartBody):
@@ -141,7 +142,10 @@ def _signed(request: Request, nxt: Next, visit: Visit) -> Next:
 async def start_visit(body: StartBody, request: Request) -> dict:
     pack = _pack(body.lang)
     text, source = _utterance(request, body, pack)
-    visit, rec = await _providers(request).call_extraction("extract", text, pack, body.worker_id, demo=body.demo)
+    visit, rec = await _providers(request).call_extraction(
+        "extract", text, pack, body.worker_id, demo=body.demo,
+        cloud_consent=body.cloud_consent and source != "scripted",
+    )
     visit.worker_id, visit.language, visit.transcript, visit.transcript_sources = body.worker_id, body.lang, [text], [source]
     visit.is_synthetic = body.demo or source == "scripted"   # real typed or spoken visits are real data
     visit = validate_visit(visit, pack)
@@ -357,7 +361,8 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
             provider, intent = "deterministic-referral", "answer"
         else:
             result, rec = await _providers(request).call_extraction(
-                "interpret", visit, text, body.expecting, pack, demo=visit.is_synthetic
+                "interpret", visit, text, body.expecting, pack, demo=visit.is_synthetic,
+                cloud_consent=body.cloud_consent and source != "scripted",
             )
             intent, ops = _settled_intent(result.intent, result.ops, text, body.expecting, pack), result.ops
             provider, fell_back = rec.provider_label, rec.fallback
@@ -479,7 +484,13 @@ async def capabilities(request: Request) -> dict:
     async def cap(live, fallback):
         return {"provider": live.name, "live": True} if await _up(live) else {"provider": fallback, "live": False}
 
-    stt, ext, tts = await cap(p.stt_live, "scripted"), await cap(p.extraction_live, "rules"), await cap(p.tts_live, "prerecorded")
+    stt, tts = await cap(p.stt_live, "scripted"), await cap(p.tts_live, "prerecorded")
+    live = p.extraction_live
+    cloud = await live.status() if getattr(live, "external", False) else None
+    if cloud:
+        ext = {"provider": live.name if cloud["live"] else "rules", "live": cloud["live"], "cloud": cloud["state"]}
+    else:
+        ext = await cap(live, "rules")
     stt["languages"] = _stt_languages(p.stt_live) if stt["live"] else []  # the frontend shows the mic only for these
     tts["languages"] = _speech_languages(p.tts_live) if tts["live"] else []
     lives = [c["live"] for c in (stt, ext, tts)]
@@ -489,7 +500,7 @@ async def capabilities(request: Request) -> dict:
         "stt": stt, "extraction": ext, "tts": tts,
         "external_audio": any(getattr(x, "external", False) for x in (p.stt_live, p.tts_live) if x),
         "storage": request.app.state.storage.as_dict(),
-        "services": await _services(request),
+        "services": await _services(request, cloud),
         "supervisor_auth": bool(request.app.state.settings.supervisor_password),
         "languages": [{"code": l.code, "name_native": l.name_native, "name_en": l.name_en, "dir": l.dir,
                        "status": "available" if l.code in available else "planned"} for l in load_registry()],
@@ -514,7 +525,7 @@ def _database(request: Request) -> dict:
             "detail": detail}
 
 
-async def _services(request: Request) -> dict:
+async def _services(request: Request, cloud: dict | None) -> dict:
     """Each service from a real check (a health call, a model list, a query), never from configuration alone."""
     p = _providers(request)
     stt = p.stt_live
@@ -529,7 +540,10 @@ async def _services(request: Request) -> dict:
         if (english := getattr(stt, "english", None)) is not None:
             asr["english"] = english
     live = p.extraction_live
-    if live is None:
+    if cloud is not None:
+        ollama = {"ok": False, "configured": False}
+        gemma = {"ok": cloud["live"], "configured": True, "model": cloud["model"], "provider": cloud["provider"]}
+    elif live is None:
         off = "Gemma is off (GEMMA_ENABLED=false or EXTRACTION_PROVIDER=rules)"
         ollama = {"ok": False, "configured": False, "url": None, "detail": off}
         gemma = {"ok": False, "configured": False, "model": None, "installed": False, "loaded": False, "detail": off}

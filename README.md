@@ -16,18 +16,20 @@ cd INFEREX_ASHA
 docker compose up --build
 ```
 
-Open **http://127.0.0.1:8080/** once the terminal shows that Uvicorn is running. Bolo ASHA opens on the Hindi, Bengali, and English language picker. The container creates its SQLite database and signing key in a named volume on first start.
+Open **http://localhost:8080/** once the terminal shows that Uvicorn is running. Bolo ASHA opens on the Hindi, Bengali, and English language picker. The container creates its SQLite database and signing key in a named volume on first start.
 
 - **Try a scripted visit.** Select **Try the demo** or open **http://127.0.0.1:8080/?demo=1**. Pick a language and start a visit. Use the labelled sample lines to report a visit, answer the missing age question, correct a value at read-back, and explicitly confirm the revised record. Open **My Visits** to review it.
 - **Try browser speech with fictional data.** Open **http://localhost:8080/** in Chrome, select Bengali, Hindi or English, and register a fictional worker. Select **New visit**, read the audio disclosure and choose **I agree** to start browser speech. Allow microphone access, say a fictional report, and review the text before sending it. The browser may send audio to its provider's online service. If recognition is unavailable or inaccurate, type or edit your report. Keep real patient information out of browser speech.
-- **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. The service status shows rule-based extraction and unavailable speech services. Rules work best with the sample scenarios and close paraphrases.
+- **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. Rules work best with the sample scenarios and close paraphrases.
 - **Review and export.** Open **http://127.0.0.1:8080/supervisor?demo=1** to include the scripted visits. Use **Export CSV**. The local evaluation dashboard is open for fictional data.
 
 The default command needs no `.env`, API keys, model downloads, Python, or Node.js on the host. If the page cannot connect, run `docker compose ps` and `docker compose logs app`. **http://127.0.0.1:8080/api/health** checks the API and database. If Docker reports that port 8080 is in use, free that port and rerun the startup command. To stop the evaluation and keep its records, run `docker compose down`.
 
-### Optional live AI setup
+### Cloud Gemma 4 for judges
 
-For a separate live configuration, follow [Enabling the live components](#enabling-the-live-components-optional). Gemma in Docker requires `GEMMA_ENABLED=true` and a reachable Ollama with the model installed. Live speech requires the ASR and TTS sidecars. Typed input and the explicit demo work without them.
+This candidate starts with local rules. Once a verified Render gateway URL is included in Compose, the same startup command can use hosted `gemma-4-26b-a4b-it` for fictional visits. The visit screen asks permission before sending reviewed transcript text to Render and Google. The judge's container needs internet for cloud extraction and keeps the visit database locally. During a cold start, outage, or quota limit, the app can finish the visit using local rules. Scripted samples always use rules. Use fictional information throughout the public demo.
+
+The gateway setup, current release blockers, and independent Windows test are in the [cloud deployment guide](docs/CLOUD_GEMMA_DEPLOYMENT.md). For a separate native or host-Ollama setup, see [Enabling the live components](#enabling-the-live-components-optional).
 
 ## Run locally in live mode
 

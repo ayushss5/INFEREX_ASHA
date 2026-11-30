@@ -1,9 +1,10 @@
 import { CheckCircleIcon } from "../components/Icons";
 import type { MicStatus } from "../lib/audio/mic";
 import type { Capabilities, ServiceState } from "../lib/types";
+import { uiCopy } from "../shared/copy";
 
 type Level = "ok" | "ready" | "partial" | "down";
-interface Row { key: string; short: string; label: string; level: Level; note: string }
+interface Row { key: string; short: string; label: string; level: Level; note: string; lang?: string }
 export type ServiceChecks = Partial<Record<"asr" | "gemma" | "tts", "passed" | "failed">>;
 
 const MIC_NOTE: Record<string, string> = {
@@ -37,6 +38,7 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
   if (!s) return [];
   const db = s.database;
   const apiUp = reachable && s.api.ok;
+  const cloud = caps.extraction.cloud;
   const microphone: Row = { key: "mic", short: "Mic", label: "Microphone (this browser)",
     level: !mic ? "ready" : !mic.ok ? "down" : mic.permission === "granted" ? "ok" : "ready",
     note: !mic ? "Checking browser support" : !mic.ok ? MIC_NOTE[mic.problem ?? "failed"]
@@ -51,9 +53,12 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
         detail: s.asr.english.detail ?? s.asr.detail,
       }, lang, checks.asr)
       : speechRow("asr", "Speech in", "Speech recognition (AI4Bharat IndicConformer)", s.asr, lang, checks.asr),
-    { key: "ollama", short: "Ollama", label: "Ollama", level: s.ollama.ok ? "ok" : "down",
-      note: s.ollama.ok ? `reachable at ${s.ollama.url}` : s.ollama.detail ?? "not reachable" },
-    { key: "gemma", short: "Gemma", label: "Gemma 4 model",
+    ...(!cloud ? [{ key: "ollama", short: "Ollama", label: "Ollama", level: s.ollama.ok ? "ok" : "down",
+      note: s.ollama.ok ? `reachable at ${s.ollama.url}` : s.ollama.detail ?? "not reachable" } satisfies Row] : []),
+    cloud ? { key: "gemma", short: "Gemma", label: "Cloud Gemma 4", lang,
+      level: cloud === "available" ? "ok" : cloud === "unavailable" || cloud === "configuration" ? "down" : "ready",
+      note: uiCopy(lang, `cloud_${cloud}`) }
+    : { key: "gemma", short: "Gemma", label: "Gemma 4 model",
       level: !s.gemma.ok ? "down" : checks.gemma === "failed" ? "partial" : checks.gemma === "passed" ? "ok" : "ready",
       note: !s.gemma.ok ? s.gemma.detail ?? "not available"
         : checks.gemma === "passed" ? `${s.gemma.model} returned valid structured output`
@@ -64,7 +69,7 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
       note: !db.ok ? db.detail ?? "not answering" : `${db.provider}${db.fallback ? ` — fallback: ${db.detail ?? ""}` : ""}` },
   ];
   return apiUp ? rows : rows.map((r) => r.key === "api" || r.key === "mic" ? r
-    : { ...r, level: "partial", note: "Could not check while the server is unreachable" });
+    : { ...r, lang: undefined, level: "partial", note: "Could not check while the server is unreachable" });
 }
 
 /** Compact, honest service health indicator that expands into full technical diagnostics on request. */
@@ -107,7 +112,7 @@ export function ServiceStatus({ caps, mic, lang, checks, reachable, defaultOpen 
           {rows.map((r) => (
             <div key={r.key} className={`svc-row svc-${r.level}`}>
               <dt>{r.label}</dt>
-              <dd><span className="sr-only">{LEVEL_LABEL[r.level]}. </span>{r.note}</dd>
+              <dd><span className="sr-only">{LEVEL_LABEL[r.level]}. </span><span lang={r.lang}>{r.note}</span></dd>
             </div>
           ))}
         </dl>

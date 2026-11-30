@@ -44,6 +44,15 @@ def test_en_main_scenario_preserves_name_case(visit):
     assert missing_or_uncertain(visit) == [f"entries/{sick.id}/age_years"]
 
 
+@pytest.mark.parametrize("report, name", [
+    ("Rina Sen’s daughter has a cough.", "Rina Sen"),
+    ("Today Rina’s daughter has a cough.", "Rina"),
+])
+def test_en_rules_keep_the_contact_name(en, report, name):
+    contact = validate_visit(extract_rules(report, en), en).entries[0].person_name
+    assert (contact.value, contact.status) == (name, "confirmed")
+
+
 def test_en_dialogue(visit, en):
     q = plan_next(visit, en, None, None)
     assert q.text == "How old is Ramesh ji's son?"

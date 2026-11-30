@@ -161,6 +161,12 @@ def _language_name(code: str) -> str:
     return next((lang.name_en for lang in load_registry() if lang.code == code), code)
 
 
+def extraction_instructions(code: str) -> str:
+    english = code == "en"
+    instructions = EXTRACT_RULES.format(language=_language_name(code), relations=", ".join(_report_relations(english)))
+    return instructions + ENGLISH_HOME_VISITS + ENGLISH_PATIENT_CONTEXT if english else instructions
+
+
 # small models often write a placeholder instead of null; none of these is something the worker said
 PLACEHOLDERS = {"", "n/a", "na", "none", "null", "unknown", "not mentioned", "not specified", "-", "?"}
 
@@ -312,6 +318,24 @@ def _canonicalise(visit: Visit, pack) -> Visit:
     return visit
 
 
+def visit_from_draft(draft: ExtractionDraft, pack, worker_id: str) -> Visit:
+    visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
+                  households_visited=_to_field(draft.households_visited))
+    for entry in draft.entries:
+        visit.entries.append(Entry(type=entry.type, **{name: _to_field(getattr(entry, name)) for name in ENTRY_FIELDS}))
+    return _canonicalise(visit, pack)
+
+
+def turn_from_draft(draft: TurnDraft, expecting: dict) -> TurnResult:
+    ops = [PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value, evidence=o.evidence or None)
+           for o in draft.ops]
+    intent = draft.intent
+    # Models tend to label an answer to the open question as a correction.
+    if expecting.get("kind") == "answer" and ops and all(op.path == expecting.get("path") for op in ops):
+        intent = "answer"
+    return TurnResult(intent=intent, ops=ops)
+
+
 PROBE_TIMEOUT_S = 2.0
 PROBE_CACHE_OK_S = 30.0
 PROBE_CACHE_FAIL_S = 5.0
@@ -412,17 +436,9 @@ class OllamaExtractor:
             raise ProviderError(f"ollama: {type(exc).__name__}") from exc
 
     async def extract(self, transcript: str, pack, worker_id: str) -> Visit:
-        english = pack.code == "en"
-        instructions = EXTRACT_RULES.format(language=_language_name(pack.code), relations=", ".join(_report_relations(english)))
-        if english:
-            instructions += ENGLISH_HOME_VISITS + ENGLISH_PATIENT_CONTEXT
-        draft = await self._chat(instructions, _with_digits(transcript, pack),
-                                 ExtractionDraft, json_schema=_extraction_schema(allow_self=english))
-        visit = Visit(worker_id=worker_id, language=pack.code, village=_to_field(draft.village),
-                      households_visited=_to_field(draft.households_visited))
-        for d in draft.entries:
-            visit.entries.append(Entry(type=d.type, **{f: _to_field(getattr(d, f)) for f in ENTRY_FIELDS}))
-        return _canonicalise(visit, pack)
+        draft = await self._chat(extraction_instructions(pack.code), _with_digits(transcript, pack),
+                                 ExtractionDraft, json_schema=_extraction_schema(allow_self=pack.code == "en"))
+        return visit_from_draft(draft, pack, worker_id)
 
     async def interpret(self, visit: Visit, utterance: str, expecting: dict, pack) -> TurnResult:
         if classify_short(utterance, pack) in {"yes", "no", "dont_know"}:
@@ -433,10 +449,4 @@ class OllamaExtractor:
         system = TURN_RULES.format(language=_language_name(pack.code), record=_record_summary(visit),
                                    expecting=json.dumps(expecting), question=question, history=history)
         draft = await self._chat(system, _with_digits(utterance, pack), TurnDraft, json_schema=_turn_schema(visit))
-        ops = [PatchOp(op="set", path=o.path.strip().strip("[]").strip(), value=o.value, evidence=o.evidence or None)
-               for o in draft.ops]
-        intent = draft.intent
-        # the model tends to call any change a "correction"; a value for the open question is an answer
-        if expecting.get("kind") == "answer" and ops and all(op.path == expecting.get("path") for op in ops):
-            intent = "answer"
-        return TurnResult(intent=intent, ops=ops)
+        return turn_from_draft(draft, expecting)

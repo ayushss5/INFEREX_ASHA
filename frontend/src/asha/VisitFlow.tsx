@@ -106,6 +106,9 @@ export function VisitFlow({
   const [notice, setNotice] = useState<string | null>(null);
   const [heard, setHeard] = useState<{ text: string; original: string; review: string[]; browser?: boolean } | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [cloudConsent, setCloudConsent] = useState(false);
+  const [lastCloudExtraction, setLastCloudExtraction] = useState<"gemma" | "rules" | null>(null);
+  const cloud = demo ? undefined : caps.extraction.cloud;
   const recording = useRef<Recording | null>(null);
   const mounted = useRef(false);
   const openingPlayback = useRef(false);
@@ -122,6 +125,8 @@ export function VisitFlow({
     if (startSignal > lastStartSignal.current) {
       lastStartSignal.current = startSignal;
       if (stateRef.current.phase === "idle" || stateRef.current.phase === "saved") {
+        setCloudConsent(false);
+        setLastCloudExtraction(null);
         openingPlayback.current = true;
         speech.unlock();
         dispatch({ type: "START" });
@@ -182,16 +187,21 @@ export function VisitFlow({
     const s = stateRef.current;
     dispatch({ type: "UTTERANCE_SENT", request: req });
     try {
-      const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting, demo);
+      const reply = await sendTurn(pack.code, workerId, req, s.visit, s.expecting, demo, Boolean(cloud && cloudConsent));
       if (!mounted.current || seq !== turnSeq.current) return;
       dispatch({ type: "SERVER_REPLY", reply });
+      if (cloud && reply.provider.extraction.startsWith("cloud-gemma:")) setLastCloudExtraction("gemma");
+      else if (cloud && reply.provider.extraction === "rules") setLastCloudExtraction("rules");
       const inference = reply.inference;
       if (!demo && inference?.engine === "gemma" && inference.inference_completed && inference.schema_validation === "ok") {
         onServiceCheck?.("gemma", "passed");
       } else if (!demo && reply.provider.fell_back) {
         onServiceCheck?.("gemma", "failed");
       }
-      if (reply.next.kind === "ready_to_save") speech.clear();
+      if (reply.next.kind === "ready_to_save") {
+        setCloudConsent(false);
+        speech.clear();
+      }
       else if (reply.next.audio_url) void speech.play(reply.next.audio_url);
       else if (!demo && ttsForLang && reply.next.text) onServiceCheck?.("tts", "failed");
     } catch (e) {
@@ -331,6 +341,8 @@ export function VisitFlow({
   const toggleMic = () => (recording.current ? finishRecording() : startMic());
 
   const resetAndInvalidate = () => {
+    setCloudConsent(false);
+    setLastCloudExtraction(null);
     turnSeq.current++;
     transcribeSeq.current++;
     inFlightTurn.current = false;
@@ -516,7 +528,7 @@ export function VisitFlow({
               variant="primary"
               size="lg"
               className="another"
-              onClick={() => { speech.clear(); dispatch({ type: "RESET" }); }}
+              onClick={() => { setLastCloudExtraction(null); speech.clear(); dispatch({ type: "RESET" }); }}
             >
               {t("another_visit")}
             </Button>
@@ -559,6 +571,18 @@ export function VisitFlow({
       )}
 
       {/* Voice / Transcribing Skeleton / Transcript Review / Demo Clips / Typed Reply Area */}
+      {cloud && state.phase !== "saved" && (
+        <div className="input-note cloud-extraction" data-testid="cloud-extraction">
+          <p role="status">{uiCopy(pack.code, lastCloudExtraction ? `cloud_last_${lastCloudExtraction}` : `cloud_${cloud}`)}</p>
+          {state.phase !== "saving" && (
+            <label>
+              <input type="checkbox" checked={cloudConsent} disabled={busy}
+                onChange={(event) => setCloudConsent(event.currentTarget.checked)} />
+              {" "}{uiCopy(pack.code, "cloud_consent")}
+            </label>
+          )}
+        </div>
+      )}
       {!["saved", "saving", "picker"].includes(state.phase) && (
         <div className="reply-area">
           {mic === "processing" ? (

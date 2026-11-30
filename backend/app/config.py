@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = Field("development", validation_alias=AliasChoices("APP_ENV", "app_env"))
     # HTTP Basic password for the supervisor view, the all-records list, the worker list and the CSV export
     supervisor_password: str | None = Field(None, validation_alias=AliasChoices("SUPERVISOR_PASSWORD", "supervisor_password"))
-    extraction_provider: Literal["auto", "rules", "ollama"] = "auto"
+    extraction_provider: Literal["auto", "rules", "ollama", "cloud", "judge"] = "auto"
+    cloud_gemma_gateway_url: str | None = None
     # --- Gemma 4 through Ollama (runs natively on the host; never inside the image) ---
     # On by default: if Ollama or the model is not there, a 2 s probe fails and the app stays in labelled demo mode.
     gemma_enabled: bool = Field(True, validation_alias=AliasChoices("GEMMA_ENABLED", "gemma_enabled"))
