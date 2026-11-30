@@ -14,8 +14,8 @@ services:
       # The older OLLAMA_URL / OLLAMA_MODEL names are still honoured.
       GEMMA_ENABLED: ${GEMMA_ENABLED:-false}
       EXTRACTION_PROVIDER: ${EXTRACTION_PROVIDER:-judge}
-      # Set the default only after the public HTTPS gateway is deployed and verified.
-      CLOUD_GEMMA_GATEWAY_URL: ${CLOUD_GEMMA_GATEWAY_URL:-}
+      # Use the public gateway for opted-in fictional visits. An explicit empty value disables it.
+      CLOUD_GEMMA_GATEWAY_URL: ${CLOUD_GEMMA_GATEWAY_URL-https://bolo-asha-gemma-gateway.onrender.com}
       # The gateway alone holds the Google key, even if a development env file defines one.
       GOOGLE_API_KEY: ""
       GEMINI_API_KEY: ""

@@ -8,14 +8,58 @@ Google lists hosted `gemma-4-26b-a4b-it` and `gemma-4-31b-it`. The selected mixt
 
 Google currently lists Gemma 4 input and output as free. Check active project limits and region eligibility in AI Studio before enabling the public link. Google's unpaid terms permit use of inputs and outputs for product improvement and possible human review. Public tests must use fictional data and be limited to the permitted audience and regions. Google restricts clinical practice and medical advice, and requires paid services for API clients made available to users in the EEA, Switzerland or the United Kingdom. [Pricing](https://aistudio.google.com/docs/pricing#gemma-4) · [Rate limits](https://aistudio.google.com/docs/rate-limits) · [Gemini API terms](https://aistudio.google.com/docs/terms)
 
-## Render setup after approval
+## Manual Render configuration
 
-1. Publish the approved revision to a branch Render can read. Create a separate Render Blueprint with path `render-gateway.yaml`, or a Free Docker Web Service from that branch. For manual setup use the repository root for the build context, `gateway/Dockerfile` as the Dockerfile, `/health` as the health path, and turn auto-deploy off. Keep the existing application Blueprint in `render.yaml`.
-2. In the gateway's private **Environment** panel, set `GOOGLE_API_KEY` to the key for the approved Gemini API project. Keep the key in approved private server environments. The gateway reads it at process startup. The app, frontend bundle, Compose and Git require no Google credential.
-3. Approve deployment of the Free gateway and record the assigned `https://…onrender.com` origin. The image runs one non-root Python 3.12 Uvicorn worker on `0.0.0.0:$PORT`. It uses FastAPI and HTTPX, with zero local model weights, database connections or disks. Render's Free service has 0.1 CPU and 512 MB RAM. It can sleep after 15 minutes of inactivity and may take about a minute to wake. [Render Free](https://render.com/docs/free) · [Render compute plans](https://render.com/docs/compute-plans)
-4. From an approved private QA runner, verify a direct `generateContent` request with the fixed model and the key in the `x-goog-api-key` header. Use fictional input and collect only model ID, HTTP status and latency. Check the deployed `/health`, then the fixed `POST /v1/extract` endpoint. A health response verifies the gateway process only. `configured` indicates the key is present. A successful extraction with valid JSON is a separate check.
-5. Temporarily point the judge app at the verified HTTPS origin with `CLOUD_GEMMA_GATEWAY_URL`. Test a new fictional worker and visit in Hindi, Bengali and English. Include edited speech transcripts, count and age corrections, duration in months, identity ambiguity, negated referral, explicit confirmation, CSV and restart persistence. Confirm the actual `provider.extraction` is `cloud-gemma:gemma-4-26b-a4b-it` for successful model steps, and compare the confirmed fields with each report. Record times, schema failures, fallback and recovery without publishing patient text or credentials.
-6. After the deployed gateway passes those checks, set the verified origin as the public default in `docker-compose.yml`. Obtain approval for that change and repeat the test from an anonymous fresh clone, with its clean environment and standard Compose command.
+Create a separate **Web Service** from `main` in `ayushss5/INFEREX_ASHA`. For a Blueprint setup, use [render-gateway.yaml](../render-gateway.yaml) as the Blueprint path. The existing `render.yaml` defines the application stack.
+
+| Render field | Setting |
+| --- | --- |
+| Name | `bolo-asha-gemma-gateway` |
+| Language / runtime | Docker, with Python 3.12 in the image |
+| Instance type | Free, one instance, 0.1 CPU and 512 MB RAM |
+| Region | Oregon if matching the Blueprint, which uses Render's default |
+| Root Directory | Leave blank to use the repository root (`.`) |
+| Docker Build Context | `.` |
+| Dockerfile Path | `./gateway/Dockerfile` |
+| Build Command | Render builds from the Dockerfile. Leave any custom command unset. |
+| Docker Command | Leave blank to use the Dockerfile's `CMD`. |
+| Health Check Path | `/health` |
+| Auto-Deploy | Off |
+| Persistent disk and databases | None. Visits and signing keys live in the app's local storage. |
+| Required secret | `GOOGLE_API_KEY` in the gateway's Render **Environment** panel. The Blueprint declares `sync: false`. |
+| Port | Render supplies `PORT` with default `10000`. The container listens on `0.0.0.0` and uses `10000` if `PORT` is unset. |
+
+Render terminates HTTPS at its edge. The Dockerfile runs one Uvicorn worker as UID/GID `65532`. The build installs `gateway/requirements.txt`. Use the following local equivalent from the repository root to rebuild the same Linux AMD64 image. [Render Docker](https://render.com/docs/docker) · [Blueprint reference](https://render.com/docs/blueprint-spec) · [Render port binding](https://render.com/docs/web-services#port-binding)
+
+```bash
+docker build --platform linux/amd64 -f gateway/Dockerfile -t bolo-asha-gemma-gateway .
+```
+
+The image invokes the following through `sh -c`.
+
+```bash
+exec uvicorn app.gemma_gateway:create_app --factory --host 0.0.0.0 --port "${PORT:-10000}" \
+  --workers 1 --limit-concurrency 32 --no-proxy-headers --no-access-log
+```
+
+Keep the Google key in the gateway's Render environment or its private local equivalent. The build and judge app require no Google credential. Compose defaults to `https://bolo-asha-gemma-gateway.onrender.com`. `CLOUD_GEMMA_GATEWAY_URL` accepts an HTTPS origin override, and an explicit empty value disables the default.
+
+## Checks after manual deployment
+
+1. Open `GET /health` at the assigned `onrender.com` origin. Expect HTTP 200, service `bolo-gemma-gateway`, model `gemma-4-26b-a4b-it` and `configured: true`. This verifies process health and key presence. A schema-valid `POST /v1/extract` response verifies upstream access. Allow a cold Free instance to wake before measuring inference.
+2. Send one fictional request through the deployed origin. The response should identify the model and return a draft with village `Rampur` and household count `6`. The gateway supplies its own Google credential.
+
+   ```bash
+   BOLO_GATEWAY_ORIGIN=https://YOUR-SERVICE.onrender.com
+   curl --fail-with-body --max-time 30 "${BOLO_GATEWAY_ORIGIN}/v1/extract" \
+     -H 'Content-Type: application/json' \
+     --data '{"fictional":true,"language":"en","transcript":"I visited 6 houses in Rampur."}'
+   ```
+
+3. Run the judge app using the default Compose configuration. Compare each English, Bengali and Hindi extraction with its fictional report, and check clarification, correction, signed confirmation and one persistent save. Check `provider.extraction` for `cloud-gemma:gemma-4-26b-a4b-it` to confirm each successful hosted step. Record any HTTP 503, fallback, and recovery after cooldown.
+4. Retest from a clean clone of the published judge revision. The [submission verification report](HACKATHON_SUBMISSION_VERIFICATION.md) records the tested source and outstanding release checks.
+
+The deployed audit verified Render's outbound Google connection and complete hosted English, Bengali, and Hindi visits. It also observed intermittent upstream HTTP 503, a rejected Hindi draft, and automatic recovery on a later eligible request. The deployed health measurement was warm. Free services sleep after 15 minutes idle, can take about a minute to wake, and share 750 free instance hours per workspace per month. [Render Free](https://render.com/docs/free) · [Render compute plans](https://render.com/docs/compute-plans)
 
 ## Request limits and recovery
 
@@ -29,7 +73,7 @@ The public gateway is anonymous. A caller can assert fictional consent and consu
 
 ## Judge and independent Windows verification
 
-After the approved revision and verified default URL are public, start Docker Desktop with Linux containers. In PowerShell run:
+After the judge revision is published, start Docker Desktop with Linux containers. In PowerShell run:
 
 ```powershell
 git clone https://github.com/ayushss5/INFEREX_ASHA.git
@@ -43,4 +87,4 @@ Physical microphone testing on an independent Windows laptop and deployed cloud 
 
 ## Rollback
 
-The baseline is `424415e`. Compose starts with rules when the gateway origin is empty. To disable cloud immediately, set `EXTRACTION_PROVIDER=rules` for the Compose process and recreate the app with `docker compose up -d`. To restore the baseline integration, reverse the reviewed cloud patch and rebuild. Keep the existing `bolo-data` volume. The change has no database migration and uses the same signing key and record schema. Native `scripts/run-app.sh` continues to use Ollama by default.
+The baseline is `424415e`. Compose uses rules when the gateway origin is explicitly empty. To disable cloud immediately, set `EXTRACTION_PROVIDER=rules` for the Compose process and recreate the app with `docker compose up -d`. To restore the baseline integration, reverse the reviewed cloud patch and rebuild. Keep the existing `bolo-data` volume. The change has no database migration and uses the same signing key and record schema. Native `scripts/run-app.sh` continues to use Ollama by default.

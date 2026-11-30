@@ -20,16 +20,16 @@ Open **http://localhost:8080/** once the terminal shows that Uvicorn is running.
 
 - **Try a scripted visit.** Select **Try the demo** or open **http://127.0.0.1:8080/?demo=1**. Pick a language and start a visit. Use the labelled sample lines to report a visit, answer the missing age question, correct a value at read-back, and explicitly confirm the revised record. Open **My Visits** to review it.
 - **Try browser speech with fictional data.** Open **http://localhost:8080/** in Chrome, select Bengali, Hindi or English, and register a fictional worker. Select **New visit**, read the audio disclosure and choose **I agree** to start browser speech. Allow microphone access, say a fictional report, and review the text before sending it. The browser may send audio to its provider's online service. If recognition is unavailable or inaccurate, type or edit your report. Keep real patient information out of browser speech.
-- **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. Rules work best with the sample scenarios and close paraphrases.
+- **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. For hosted extraction, select the fictional-data consent checkbox before sending the report. Rules work best with the sample scenarios and close paraphrases.
 - **Review and export.** Open **http://127.0.0.1:8080/supervisor?demo=1** to include the scripted visits. Use **Export CSV**. The local evaluation dashboard is open for fictional data.
 
-The default command needs no `.env`, API keys, model downloads, Python, or Node.js on the host. If the page cannot connect, run `docker compose ps` and `docker compose logs app`. **http://127.0.0.1:8080/api/health** checks the API and database. If Docker reports that port 8080 is in use, free that port and rerun the startup command. To stop the evaluation and keep its records, run `docker compose down`.
+The default command needs no `.env`, API keys, model downloads, Python, or Node.js on the host. Docker needs internet access for an uncached build. Hosted extraction needs internet access at runtime. If the page cannot connect, run `docker compose ps` and `docker compose logs app`. **http://127.0.0.1:8080/api/health** checks the API and database. If Docker reports that port 8080 is in use, free that port and rerun the startup command. To stop the evaluation and keep its records, run `docker compose down`.
 
 ### Cloud Gemma 4 for judges
 
-This candidate starts with local rules. Once a verified Render gateway URL is included in Compose, the same startup command can use hosted `gemma-4-26b-a4b-it` for fictional visits. The visit screen asks permission before sending reviewed transcript text to Render and Google. The judge's container needs internet for cloud extraction and keeps the visit database locally. During a cold start, outage, or quota limit, the app can finish the visit using local rules. Scripted samples always use rules. Use fictional information throughout the public demo.
+Compose uses the deployed Render gateway for opted-in fictional visits with hosted `gemma-4-26b-a4b-it`. The visit screen asks permission before sending reviewed transcript text to Render and Google. The judge container keeps the visit database locally. The app uses local rules before opt-in, in scripted demos, and during gateway cold starts, outages, or throttling. Use fictional information throughout the public demo.
 
-The gateway setup, current release blockers, and independent Windows test are in the [cloud deployment guide](docs/CLOUD_GEMMA_DEPLOYMENT.md). For a separate native or host-Ollama setup, see [Enabling the live components](#enabling-the-live-components-optional).
+English, Bengali, and Hindi each completed a fictional visit with genuine hosted extraction through Render. The audit also observed intermittent upstream HTTP 503 and a Hindi response that failed schema validation. Local rules handled these failures, and the running app resumed hosted extraction after cooldown. The [cloud deployment guide](docs/CLOUD_GEMMA_DEPLOYMENT.md) and [submission verification report](docs/HACKATHON_SUBMISSION_VERIFICATION.md#l-deployed-gateway-and-clean-judge-startup) describe the tests. See [native setup](#enabling-the-live-components-optional) for local voice services.
 
 ## Run locally in live mode
 
@@ -218,7 +218,8 @@ Browser (Vite + React + TS PWA) ──► FastAPI (one container) ──► SQLi
 | `GEMMA_MODEL` | `gemma4:latest` | Must match `ollama list`; chosen by [benchmark](benchmark/RESULTS.md) (old name `OLLAMA_MODEL` also works) |
 | `GEMMA_TIMEOUT_S` | `30` | After this a Gemma step falls back to rules, with a notice (the browser waits 45 s) |
 | `GEMMA_KEEP_ALIVE` | `30m` | How long Ollama keeps the model in memory after the last request |
-| `EXTRACTION_PROVIDER` | `auto` | `auto` uses Gemma if reachable, else rules · `rules` · `ollama` |
+| `EXTRACTION_PROVIDER` | `auto` natively, `judge` in Compose | `auto` and `ollama` use native Ollama when enabled. `judge` can use an explicitly enabled Ollama or a configured HTTPS gateway. `cloud` selects the HTTPS gateway. `rules` uses deterministic extraction. |
+| `CLOUD_GEMMA_GATEWAY_URL` | deployed Render origin in Compose, unset natively | HTTPS origin for `judge` or `cloud`. An explicit empty value disables the default Compose gateway. Set `GOOGLE_API_KEY` only in the gateway environment. |
 | `ASR_URL` | unset | AI4Bharat sidecar, e.g. `http://host.docker.internal:8765` |
 | `ASR_TIMEOUT_S` | `45` | Speech recognition timeout (below the browser's 60 s limit) |
 | `HF_TOKEN` | unset | Read only by the `asr/` sidecar, to download the gated model |
