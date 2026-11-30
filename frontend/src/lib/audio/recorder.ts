@@ -29,14 +29,80 @@ export async function startRecording(onLevel: (level: number) => void, onAutoSto
   let stream: MediaStream | undefined;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-    if (!await resumed) throw new MicUnavailable("failed");
-    await ctx.audioWorklet.addModule("/pcm-worklet.js");
-    return capture(ctx, stream, onLevel, onAutoStop);
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const ready = await Promise.race([resumed, new Promise<false>((resolve) => {
+          deadline = setTimeout(() => resolve(false), 2500);
+        })]);
+        if (!ready) throw new MicUnavailable("failed");
+        await ctx.audioWorklet.addModule("/pcm-worklet.js");
+        return capture(ctx, stream, onLevel, onAutoStop);
+      } catch (error) {
+        if (typeof MediaRecorder === "undefined") throw error;
+      } finally {
+        clearTimeout(deadline);
+      }
+    }
+    // MediaRecorder reads the input stream directly, including on systems with no audio output device.
+    return captureMedia(ctx, stream, onLevel, onAutoStop);
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
     void ctx.close().catch(() => {});
     throw e instanceof MicUnavailable ? e : new MicUnavailable(classifyMicError(e));
   }
+}
+
+/** Decode the browser's own recording format locally and keep the ASR wire format unchanged. */
+function captureMedia(context: AudioContext, stream: MediaStream, onLevel: (level: number) => void,
+  onAutoStop?: () => void): Recording {
+  const recorder = new MediaRecorder(stream);
+  const chunks: Blob[] = [];
+  let failed = false;
+  recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
+  const recorded = new Promise<void>((resolve) => {
+    recorder.onstop = () => resolve();
+    recorder.onerror = () => { failed = true; resolve(); onAutoStop?.(); };
+  });
+  recorder.start();
+  const source = context.createMediaStreamSource(stream);
+  const stopLevel = trackLevel(context, source, onLevel);
+  const timer = setTimeout(() => onAutoStop?.(), MAX_SECONDS * 1000);
+  const track = stream.getAudioTracks()[0];
+  const ended = () => onAutoStop?.();
+  track?.addEventListener("ended", ended, { once: true });
+  let stopped: Promise<Float32Array> | null = null;
+  return {
+    stop() {
+      stopped ??= (async () => {
+        clearTimeout(timer);
+        stopLevel();
+        source.disconnect();
+        track?.removeEventListener("ended", ended);
+        try {
+          if (recorder.state !== "inactive") recorder.stop();
+          let deadline: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([recorded, new Promise<never>((_, reject) => {
+              deadline = setTimeout(() => reject(new MicUnavailable("failed")), 3000);
+            })]);
+          } finally {
+            clearTimeout(deadline);
+            stream.getTracks().forEach((item) => item.stop());
+          }
+          if (failed) throw new MicUnavailable("failed");
+          if (!chunks.length) return new Float32Array();
+          const buffer = await context.decodeAudioData(await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer())
+            .catch(() => { throw new MicUnavailable("failed"); });
+          return downsample(buffer.getChannelData(0), buffer.sampleRate, TARGET_RATE);
+        } finally {
+          stream.getTracks().forEach((item) => item.stop());
+          await context.close().catch(() => {});
+        }
+      })();
+      return stopped;
+    },
+  };
 }
 
 function capture(context: AudioContext, stream: MediaStream, onLevel: (level: number) => void, onAutoStop?: () => void): Recording {

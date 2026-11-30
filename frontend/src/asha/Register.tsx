@@ -19,7 +19,7 @@ const OPTIONAL: Partial<Record<Entry["type"], EntryFieldName[]>> = {
   newborn: ["symptoms", "referred_to"],
   child: ["relation", "symptoms", "referred_to"],
 };
-const YES_NO = new Set<string>(["breastfeeding", "immunization_up_to_date", "referred"]);
+const YES_NO = new Set<string>(["breastfeeding", "immunization_up_to_date", "referred", "illness_reported"]);
 // "my mother Sita": the patient is named by their own name and relation, and there is no other named person to show
 const unnamedReference = (entry: Entry, name: EntryFieldName) =>
   name === "person_name" && entry.person_name.value === null && (entry.patient_name?.value ?? null) !== null;
@@ -56,6 +56,8 @@ export function Register({ visit, activePath, title }: {
               active={activePath === name}
             />
           ))}
+          {visit.illness_reported && <FieldRow name="illness_reported" field={visit.illness_reported}
+            display={formatValue("illness_reported", visit.illness_reported.value)} />}
         </div>
         {(() => {
           let headingNumber = 0;

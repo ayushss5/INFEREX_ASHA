@@ -306,3 +306,91 @@ Local test logs are in `/private/tmp/bolo-cloud.jIBow6/`, including `release-bui
 | Security | The publication tree, frontend assets, and scoped logs contained no configured Google key. The only recognized secret pattern in reachable Git history was the documented test fixture. `.env` remains ignored, untracked, and mode `0600`. The judge image contains no `.env` and its runtime has no populated Google or model-service key. The deployed gateway rejected `fictional: false` with HTTP 422 and served no interactive API docs. Revocation of the separately exposed local Hugging Face token remains unverified. |
 
 Hosting remains best effort. Render Free cold wake-up and an independent Windows physical microphone remain unmeasured in this pass. The public Render endpoint serves the inference gateway. Judges run the application on their own machine. Use fictional reports for adult evaluation in supported regions. Signed-in organizer requirements were unavailable for independent verification. [Render Free](https://render.com/docs/free) · [Google API terms](https://aistudio.google.com/docs/terms) · [Organizer dashboard](https://hackos.scaler.com/wispr/dashboard.html)
+
+## M. Cross-browser and household acceptance
+
+30 November 2026, IST. Before changes, the Docker API accepted a signed save for a fictional report containing only a village and household count. The planner considered the two visit-level fields and the required fields of existing entries. No illness entry meant no illness questions. Native extraction could supply an illness entry from a richer report, which explains the different observed flow. The same validation now runs after hosted Gemma, native Ollama, and deterministic extraction. A general household draft with no illness case asks about illness. A yes opens the illness checklist and a referral destination is conditional on a referral. An explicit unknown stays unknown and flags the record for review. A client cannot obtain a new confirmation or save an older unsigned or still-questionable draft through the API. Previously stored records retain their original digest and signing compatibility.
+
+The reported Safari message was a catch-all for a service error, a failure to capture, or capture ending without a final transcript. A browser-service network error reproduced that exact message in the old Docker UI. The original Safari device error code was unavailable. The revised UI distinguishes errors, uses the same opt-in and transcript review, and allows a short grace period for a final result after capture ends. Stock Docker keeps the native sidecars optional. Browser recognition still requires a browser service supporting the selected locale. Device dictation uses the editable text field when present on the operating system. A universal integrated transcript service would require a model download or a configured recognizer. This change uses the existing native backend and adds a MediaRecorder-to-PCM capture path for browsers without AudioWorklet. On-device playback requires a matching voice the browser marks local; the app never selects a remote synthesis voice. [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) · [Safari speech implementation](https://webkit.org/blog/11648/new-webkit-features-in-safari-14-1/) · [Microphone security and permissions](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) · [Local voice indicator](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)
+
+### Hosted Gemma and diagnostics
+
+- Render `/health` returned HTTP 200 in 0.97 s. Public inference returned schema-valid Hindi and Bengali drafts. An English probe returned HTTP 502 because the deployed gateway rejected the model's draft. A separate direct Google request returned a schema-valid English draft in 3.80 s. The Docker frontend observed real temporary upstream failure, displayed rules fallback, and showed hosted English recovery on a later opted-in report. The backend was not restarted between those attempts.
+- Genuine hosted starts in the rebuilt Docker app took 5.93 s in English, 4.20 s in Bengali, and 2.59 s in Hindi. Bengali and Hindi began with a count-only report and traversed the full illness questions. English began with a reported illness missing duration and referral. These visits checked corrections, signed confirmation, duplicate saves and CSV. The three-language forced-503 and hosted-contract regressions start from the same incomplete household fixtures.
+- Diagnostics show absent optional native sidecars separately from browser capabilities and observed results. A configured sidecar failure remains visible. The app reports sanitized gateway failures and distinguishes cooldown from an eligible retry. Prior controlled tests measured the 20 s gateway and 24 s app limits. No production quota was inferred from a 502 or 503. The gateway caps two concurrent requests, eight per minute and 160 per day. Render Free can sleep after 15 idle minutes and Render describes about one minute to wake. The deployment probe was warm. [Google rate limits](https://aistudio.google.com/docs/rate-limits) · [Render Free](https://render.com/docs/free)
+
+### Final local checks
+
+| Environment | Result |
+| --- | --- |
+| Playwright Chromium and WebKit on macOS | 16 checks passed in each engine against the rebuilt Docker app at phone-width viewports. |
+| Playwright Firefox in the official Linux image | 16 checks passed against the same Docker app. The macOS Gecko runner exited before opening the page because it could not load its profile. |
+| Browser automation scope | Included simulated speech recognition and synthesis-service events, actual MediaRecorder encoding of synthetic audio to mono 16 kHz PCM, all three typed household flows, HTTP failure and single offline-save sync, and reopening the cached shell. Synthetic Firefox media and permission preferences are confined to the test runner. |
+| Application regressions | 1,101 API, engine and provider checks passed, followed by 37 focused reruns after the last backend diagnostic adjustment. A separate 45 storage, incentives and production checks and 134 frontend unit checks passed. Four tests passed with real native Ollama. |
+| Persistence and credential isolation | All three hosted visits remained complete after rebuilding the Docker app on the original test volume. The container had no `.env` or populated Google, Hugging Face, ASR or TTS credentials. The gateway configuration, Docker startup and native sidecars were unchanged. |
+
+Physical microphone and audible playback tests were unavailable for branded Chrome, Safari, Edge, Firefox and Samsung Internet, and for Windows, Android and iOS devices. Playwright engines do not establish vendor speech-service support. The actual headless Chromium and WebKit environments detected recognition and capture APIs but reported zero matching local voices for English, Hindi and Bengali. This proves neither physical transcription nor audible playback. Phone testing needs HTTPS for direct browser recording. Render Free reliability remains best effort.
+
+## N. Microphone repair and final judge build
+
+30 November 2026, IST. Safari on macOS showed "No clear speech was recognised. Try speaking again or enter a reply." in the Docker app (`http://127.0.0.1:18094/`).
+
+### How voice works in the judge's Docker app
+
+The default Compose setup configures no server speech recognition, so `stt.live` is false and the native-ASR microphone button is hidden. The only voice input is the **browser's Web Speech API** (`frontend/src/asha/BrowserSpeech.tsx`), behind a consent button.
+
+The MediaRecorder path in `lib/audio/recorder.ts` records audio for the native ASR service only. Without that service, recorded audio has no transcriber.
+
+### Cause
+
+Both points are confirmed in WebKit's source (`Source/WebCore/Modules/speech/cocoa/WebSpeechRecognizerTask.mm`, main branch) and in our code:
+
+- **The final result could be dropped.** Recognition ran with `continuous = false` and `interimResults = false`. In that mode WebKit sends a final result only after the page calls `stop()`. It drops that final result when Apple's task has already completed (`!_doMultipleRecognitions && task.state == Completed`). With interim results off, the page then received nothing.
+- **Our own timers discarded results.** The app ended an attempt 750 ms after `end`, or 2.5 s after Stop, by calling `abort()`. WebKit never delivers a final result after an abort.
+
+Either way the message was "No clear speech". Which of these occurred on the tested Mac was not recorded. The old tests could not catch it, because their mock returned a final result as soon as listening started.
+
+The consent button and its messages were squeezed into one row because `.input-note` is a horizontal flex container.
+
+### Change
+
+- **Continuous recognition with interim results.** The words heard appear live, a pause or Stop ends the attempt with a graceful `stop()`, and the app waits up to 3–6 s for the final result. Words already heard are never discarded: on an error, a timeout or a missing final result, they go to transcript review.
+- **Real errors are still shown and handled.** `not-allowed`, `language-not-supported`, `network`, `audio-capture` and `no-speech` each have their own message.
+- **A technical-details line after a failure.** It lists event names, timings and character counts, never words.
+- **A stacked layout** for the consent button and its messages.
+
+No new dependency, no backend change. Bengali keeps its button wherever the browser offers the API.
+
+### Evidence
+
+| Kind | Result |
+|---|---|
+| Simulated recognition events: engine models from WebKit's code (final only after Stop, dropped final, final 2.6 s after Stop) and from Chrome, silence, errors, Bengali, and a complete Hindi and English visit by voice through illness, referral, read-back and signed save | Speech specs, Chromium 23/23 and WebKit 23/23. Firefox (official Linux image, injected engine) 19/19 before the last 4 tests were added. The old build fails the WebKit-model cases: no transcript. |
+| Unit and type checks | vitest 134/134, `tsc` clean. Backend suite 1209 passed, 74 skipped (live and PostgreSQL-only). |
+| Standard judge build | A clean copy (437 files, no `.env`) ran `docker compose up --build` with the unmodified Compose file, healthy on 0.0.0.0:8080. The served bundle contains the fix. A minimal browser acceptance against that container passed: WebKit 5/5, Chromium 2/2. The volume was then reset, leaving only the 12 seeded synthetic demo visits. |
+| Credential audit | No secret-shaped string in the 437 candidate files or the served bundle. In the container, `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `CONFIRMATION_SECRET` are empty, there is no `.env`, and `GPG_KEY` is the Python base image's public key ID. The local `.env` is untracked, ignored and mode 600. Nothing staged. |
+| **Physical microphone** | **Not performed by the engineer.** On this Mac only Safari is installed, and input and output are both EarPods. Requires the manual test below. |
+
+Apple's recognizer on this Mac (macOS 27.0.1, `SFSpeechRecognizer.supportedLocales()`) lists `en-IN` and `hi-IN` as on-device and has no Bengali locale. This is a capability listing, not a Safari test: Bengali in Safari is left to a manual test, and the app reports the browser's own error if it fails.
+
+### Browser and language support in the Docker app
+
+| Browser | Voice input | Status |
+|---|---|---|
+| Chrome, Edge (desktop and Android) | Web Speech API, the vendor's online service; en-IN, hi-IN, bn-IN | Code path tested with simulated events only |
+| Safari (macOS) and iOS browsers | Apple's speech service; English and Hindi listed on-device on the tested Mac | Physical test pending |
+| Firefox | No Web Speech recognition: the consent button is hidden; typing and device dictation remain | — |
+| Samsung Internet | Depends on the browser's API support | Not verified |
+
+Every browser needs a secure origin: `localhost` or `127.0.0.1` for the Docker app, and HTTPS for a phone.
+
+Universal voice input in every browser would need a transcription service (server or in-browser model). That is outside this change.
+
+### Manual test (required before recording)
+
+1. Open `http://localhost:8080/` in Safari, register a fictional worker, choose English and tap **Start visit**.
+2. Tap **I agree — speak with the browser**, and allow the microphone (and Speech Recognition, if macOS asks).
+3. Say "Today I visited three houses in Newtown." The words should appear while you speak. After a short pause the transcript should open for review; tap **Send**.
+4. Answer the illness, duration and referral questions the same way, then say "Yes, everything is correct." and confirm the visit saves.
+5. Repeat in Hindi, then try Bengali.
+6. If a step fails, open **Technical details** under the message and note the line: it shows where recognition stopped, without any words.

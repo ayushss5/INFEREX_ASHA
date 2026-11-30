@@ -1683,6 +1683,27 @@
   color: var(--ink-body);
 }
 
+/* Browser speech: disclosure, button, live words and any message stacked, never squeezed into one row */
+.input-note.browser-speech {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+.input-note.browser-speech > * { margin: 0; min-width: 0; }
+.input-note.browser-speech .btn {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.browser-speech-live {
+  font-size: var(--step-0);
+  color: var(--ink-body);
+  overflow-wrap: anywhere;
+}
+.browser-speech-details { color: var(--ink-soft); font-size: var(--step--2); }
+.browser-speech-details code { display: block; margin-top: 0.3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .cloud-extraction {
   flex-direction: column;
 }

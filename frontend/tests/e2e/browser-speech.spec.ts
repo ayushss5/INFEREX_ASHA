@@ -1,24 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 const locales = { en: "en-IN", hi: "hi-IN", bn: "bn-IN" };
 
-async function register(page: Page, lang: keyof typeof locales) {
+async function register(page: Page, lang: keyof typeof locales, start = true) {
   await page.goto("/");
   await page.locator(`.lang-button[lang="${lang}"]`).click();
   await page.getByTestId("setup-name").fill(`Fictional Voice Test ${lang}`);
   await page.getByTestId("setup-village").fill("Rampur");
   await page.getByTestId("setup-continue").click();
-  await page.getByTestId("start-visit").click();
+  if (start) await page.getByTestId("start-visit").click();
 }
 
-async function mockSpeech(page: Page, transcript: string, failure: string | null = null) {
-  await page.addInitScript(({ transcript, failure }) => {
+async function mockSpeech(page: Page, transcript: string, failure: string | null = null, lateFinal = false) {
+  await page.addInitScript(({ transcript, failure, lateFinal }) => {
     window.addEventListener("DOMContentLoaded", () => {
       document.documentElement.dataset.browserSpeechCalls = "0";
     });
     class MockRecognition {
       lang = "";
       onstart?: () => void;
+      onend?: () => void;
       onresult?: (e: { results: { isFinal: boolean; 0: { transcript: string } }[] }) => void;
       onerror?: (e: { error: string }) => void;
       start() {
@@ -28,19 +31,22 @@ async function mockSpeech(page: Page, transcript: string, failure: string | null
           if (failure) this.onerror?.({ error: failure });
           else {
             this.onstart?.();
-            this.onresult?.({ results: [{ isFinal: true, 0: { transcript } }] });
+            const finish = () => this.onresult?.({ results: [{ isFinal: true, 0: { transcript } }] });
+            if (lateFinal) { this.onend?.(); setTimeout(finish, 100); }
+            else finish();
           }
         }, 0);
       }
-      stop() {}
-      abort() {}
+      // Shipping engines end the session after stop() and after abort().
+      stop() { setTimeout(() => this.onend?.(), 0); }
+      abort() { setTimeout(() => this.onend?.(), 0); }
     }
     // Exercise both names used by shipping browser engines.
     const key = failure ? "SpeechRecognition" : "webkitSpeechRecognition";
     Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: undefined });
     Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: undefined });
     Object.defineProperty(window, key, { configurable: true, value: MockRecognition });
-  }, { transcript, failure });
+  }, { transcript, failure, lateFinal });
 }
 
 for (const [lang, locale] of Object.entries(locales) as [keyof typeof locales, string][]) {
@@ -110,7 +116,112 @@ test("a browser without speech recognition keeps typed input", async ({ page }) 
   });
   await register(page, "en");
   await expect(page.getByRole("button", { name: /I agree/ })).toHaveCount(0);
+  await expect(page.getByText(/if your device offers dictation/i)).toBeVisible();
   await expect(page.getByTestId("type-input")).toBeEnabled();
+});
+
+test("a final browser transcript survives capture ending first", async ({ page }) => {
+  const transcript = "I visited six houses in Rampur.";
+  await mockSpeech(page, transcript, null, true);
+  await register(page, "en");
+  await page.getByRole("button", { name: /I agree/ }).click();
+  await expect(page.getByTestId("heard-text")).toHaveValue(transcript);
+  await expect(page.getByTestId("heard-send")).toBeEnabled();
+});
+
+test("Docker shows optional native services and uses only a matching local voice", async ({ page }) => {
+  await page.addInitScript(() => {
+    class Utterance {
+      voice?: { name: string };
+      onend?: () => void;
+      constructor(readonly text: string) {}
+    }
+    const synthesis = new EventTarget();
+    Object.assign(synthesis, {
+      getVoices: () => [{ name: "Network voice", lang: "en-IN", localService: false },
+        { name: "Device voice", lang: "en-GB", localService: true }],
+      speak: (utterance: Utterance) => {
+        document.documentElement.dataset.selectedVoice = utterance.voice?.name;
+        setTimeout(() => utterance.onend?.(), 0);
+      },
+      cancel: () => {},
+    });
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: synthesis });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: Utterance });
+  });
+  await register(page, "en", false);
+  const details = page.getByTestId("services");
+  if (!(await details.evaluate((el: HTMLDetailsElement) => el.open))) await details.locator("summary").click();
+  await expect(details.locator('[data-service="asr"]')).toHaveAttribute("data-level", "optional");
+  await expect(details.locator('[data-service="tts"]')).toHaveAttribute("data-level", "optional");
+  await expect(details.locator('[data-service="browser-tts"]')).toHaveAttribute("data-level", "ready");
+  await page.getByTestId("start-visit").click();
+  await page.getByRole("button", { name: "Listen on this device" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-selected-voice", "Device voice");
+  await expect(page.getByTestId("device-speech")).toHaveAttribute("data-state", "idle");
+});
+
+test("MediaRecorder fallback uploads the existing 16 kHz PCM WAV format", async ({ page, browserName }) => {
+  await page.addInitScript(({ useBrowserFakeDevice }) => {
+    Object.defineProperty(window, "AudioWorkletNode", { configurable: true, value: undefined });
+    const Context = window.AudioContext;
+    let captureContext: AudioContext | undefined;
+    window.AudioContext = class extends Context {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        captureContext = this;
+      }
+    };
+    const fetchRequest = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const audio = init?.body instanceof FormData ? init.body.get("audio") : null;
+      if (audio instanceof Blob) {
+        const buffer = await audio.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        const header = new DataView(buffer);
+        const label = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+        const valid = bytes.length > 44 && label(0, 4) === "RIFF" && label(8, 12) === "WAVE"
+          && header.getUint16(22, true) === 1 && header.getUint32(24, true) === 16_000
+          && header.getUint16(34, true) === 16 && header.getUint32(40, true) > 4000;
+        document.documentElement.dataset.wavChecked = String(valid);
+      }
+      return fetchRequest(input, init);
+    };
+    if (useBrowserFakeDevice) return;
+    Object.defineProperty(MediaDevices.prototype, "getUserMedia", { configurable: true, value: async () => {
+      const context = captureContext;
+      if (!context) throw new Error("Recording has not created its AudioContext");
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const destination = context.createMediaStreamDestination();
+      gain.gain.value = 0.35;
+      oscillator.connect(gain).connect(destination);
+      oscillator.start();
+      const track = destination.stream.getAudioTracks()[0];
+      const stop = track.stop.bind(track);
+      track.stop = () => { stop(); oscillator.disconnect(); };
+      return destination.stream;
+    } });
+  }, { useBrowserFakeDevice: browserName === "firefox" });
+  await page.route("**/api/capabilities*", async (route) => {
+    const response = await route.fetch();
+    const caps = await response.json();
+    caps.stt = { provider: "test-asr", live: true, languages: ["en"] };
+    caps.services.asr = { ok: true, configured: true, languages: ["en"] };
+    await route.fulfill({ response, json: caps });
+  });
+  await page.route("**/api/transcribe", async (route) => {
+    expect(route.request().headers()["content-type"]).toMatch(/^multipart\/form-data/);
+    await route.fulfill({ json: { transcript: "Fictional recorder transport test", review: [] } });
+  });
+  await register(page, "en");
+  const mic = page.getByTestId("mic");
+  await mic.click();
+  await expect(mic).toHaveAccessibleName(/stop/i);
+  await page.waitForTimeout(1400);
+  await mic.click();
+  await expect(page.getByTestId("heard-text")).toHaveValue("Fictional recorder transport test");
+  await expect(page.locator("html")).toHaveAttribute("data-wav-checked", "true");
 });
 
 test("configured server speech recognition takes priority", async ({ page }) => {

@@ -51,6 +51,7 @@ export function AshaApp() {
   const [refresh, setRefresh] = useState(0);
   const [apiReachable, setApiReachable] = useState<boolean | null>(null);
   const [checks, setChecks] = useState<ServiceChecks>({});
+  const [extractionCheck, setExtractionCheck] = useState(0);
   const [fellBack, setFellBack] = useState(false);
   const [sttDown, setSttDown] = useState(false);
   const [tab, setTab] = useState<AshaTab>("home");
@@ -76,6 +77,7 @@ export function AshaApp() {
 
   const recordServiceCheck = useCallback((service: keyof ServiceChecks, result: "passed" | "failed") => {
     setChecks((previous) => previous[service] === result ? previous : { ...previous, [service]: result });
+    if (service === "gemma") setExtractionCheck((count) => count + 1);
   }, []);
 
   useEffect(() => {
@@ -120,7 +122,7 @@ export function AshaApp() {
       window.removeEventListener("online", check);
       window.removeEventListener("offline", offline);
     };
-  }, [lang, sttDown, bootAttempt]);
+  }, [lang, sttDown, bootAttempt, extractionCheck]);
 
   // a registered worker the server no longer knows (e.g. a fresh database) registers again
   useEffect(() => {

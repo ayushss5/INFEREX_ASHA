@@ -94,6 +94,7 @@ class Visit(BaseModel):
     language: str
     village: Field = PField(default_factory=Field)
     households_visited: Field = PField(default_factory=Field)
+    illness_reported: Field | None = None
     entries: list[Entry] = []
     transcript: list[str] = []
     transcript_sources: list[UtteranceSource | None] = []  # one per transcript line; None for lines from older clients
@@ -101,6 +102,13 @@ class Visit(BaseModel):
     is_synthetic: bool = True
     confirmed_at: datetime | None = None
     confirmation_token: str | None = None  # issued by the server with ready_to_save; a save needs it (engine/confirmation)
+
+    def record_data(self) -> dict:
+        data = self.model_dump(mode="json")
+        if self.illness_reported is None:
+            # Preserve the signed payload and idempotency digest of records written before illness screening.
+            data.pop("illness_reported")
+        return data
 
 
 class PatchOp(BaseModel):

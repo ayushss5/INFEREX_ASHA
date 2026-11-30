@@ -73,10 +73,12 @@ test.each([["connecting", "ready"], ["unverified", "ready"], ["available", "ok"]
   expect(new Set(notes).size).toBe(3);
 });
 
-test("speech output down shows its reason", () => {
+test("unconfigured speech output is optional and a configured failure stays visible", () => {
   const rows = serviceRows(caps({ ...up, tts: { ok: false, configured: false, languages: [], detail: "not configured: start the text-to-speech service and set TTS_URL" } }), micOk, "hi");
-  expect(level(rows, "tts")).toMatchObject({ level: "down" });
-  expect(level(rows, "tts").note).toContain("TTS_URL");
+  expect(level(rows, "tts")).toMatchObject({ level: "optional" });
+  expect(level(rows, "browser-tts").note).toContain("Read-back is available as text");
+  const failed = serviceRows(caps({ ...up, tts: { ok: false, configured: true, detail: "Configured service unreachable" } }), micOk, "hi");
+  expect(level(failed, "tts")).toMatchObject({ level: "down", note: "Configured service unreachable" });
 });
 
 test("a database on the fallback is flagged", () => {

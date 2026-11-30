@@ -4,6 +4,12 @@
 
 > **Read this first.** Bolo ASHA is a **hackathon MVP**. Tests use typed fictional reports, mocked services, real local models, a hosted inference gateway, and synthetic audio. The full application runs locally. Physical phones, real ASHA workers' voices, and clinical review are outside the verified scope.
 
+## 30 Nov 2026 — Household clarification and Docker voice diagnostics
+
+- Reproduced a signed save after the original planner saw only a village and household count. The shared planner now asks about illness on general household reports that lack an illness case or an explicit answer. An affirmative answer opens the existing illness and referral questions. Confirmation and new saves both check for outstanding questions. Explicit unknown answers remain flagged. Existing signed records and idempotency digests are preserved.
+- Separated browser speech readiness from optional ASR and TTS sidecars. Browser recognition surfaces permission, capture, network, language and empty-result errors and accepts a final result arriving shortly after capture ends. The native recorder can use MediaRecorder when AudioWorklet is unavailable and still sends mono 16 kHz PCM WAV. Browser playback is opt-in and selects only a matching local voice.
+- Separated Cloud Gemma failures from elapsed cooldown and refreshed diagnostics immediately after an inference attempt. A real Docker frontend retest observed a rules fallback followed by a successful hosted English request on the same running backend. [Cross-browser acceptance](HACKATHON_SUBMISSION_VERIFICATION.md#m-cross-browser-and-household-acceptance)
+
 ## 30 Nov 2026 — Deployed gateway and judge startup
 
 - Verified the Render Free gateway deployed from `2ea7efe`. Public HTTPS health returned 200, and extraction returned a schema-valid Gemma 4 draft, confirming outbound access from Render to Google.
@@ -1427,3 +1433,11 @@ A clean-copy Docker check passed: no `.env`, healthy, restart count 0, natural c
 - **Hindi voice:** its intonation is flatter than Bengali's (a property of the model).
 - **Bengali voice:** the joined-acronym effect ("এএনএম" heard as "এন এম") remains, deliberately left unchanged.
 - **Language review:** the new Hindi and Bengali strings need native review (extends the existing review item).
+
+## 18. Addendum, 30 Nov 2026: microphone repair [T3]
+
+In the credential-free Docker app, browser speech recognition is the only voice path. It now runs continuously with interim results and ends with a graceful stop. It keeps the words heard, waits for the final result instead of aborting, and shows an event log without words on failure.
+
+The old settings could lose every word in Safari: `continuous = false`, `interimResults = false`, and `abort()` 0.75–2.5 s after the end or Stop. This is confirmed against WebKit's `WebSpeechRecognizerTask.mm`. The consent layout is stacked.
+
+Evidence, browser and language support, and the manual microphone test are in `docs/HACKATHON_SUBMISSION_VERIFICATION.md` §N. Physical microphone transcription remains unverified by the engineer.

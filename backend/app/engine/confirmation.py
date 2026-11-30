@@ -38,12 +38,12 @@ class Confirmations:
 
     @staticmethod
     def _record(visit: Visit) -> dict:
-        data = visit.model_dump(mode="json")
-        return {k: data[k] for k in RECORD}
+        data = visit.record_data()
+        return {k: data[k] for k in (*RECORD, "illness_reported") if k in data}
 
     @staticmethod
     def _whole(visit: Visit) -> dict:
-        data = visit.model_dump(mode="json")
+        data = visit.record_data()
         data.pop("confirmation_token", None)
         return data
 

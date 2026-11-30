@@ -17,6 +17,7 @@ from app.engine.answers import destination_answer, duration_answer, referral_ans
 from app.engine.confirm import nothing_to_change, readback_reply
 from app.engine.identity import (entry_for_path, looks_like_name, name_answer, name_correction, relative_answer,
                                  self_answer, spelling_candidate)
+from app.engine.illness import ILLNESS_FIELD, illness_answer, needs_illness_answer
 from app.engine.patch import PatchError, apply_patch
 from app.engine.planner import identity_recovery, plan_next, spelling_check
 from app.engine.turn import (explicit_age_answer, explicit_age_correction, explicit_duration_answer,
@@ -28,7 +29,7 @@ from app.lang.yesno import classify_short
 from app.providers.base import NoClip, ProviderError
 from app.providers.stt_indicconformer import InvalidAudio, TranscriptionFailed, UnsupportedLanguage
 from app.providers.tts_prerecorded import speech_key
-from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, REQUIRED, SELF, Next, PatchOp, UtteranceSource, Visit
+from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, REQUIRED, SELF, Field as VisitField, Next, PatchOp, UtteranceSource, Visit
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("bolo.voice")
@@ -160,6 +161,8 @@ def _field_counts(visit: Visit) -> dict:
     """Outcome of the application's own validation: required fields plus any field that holds a value."""
     counts = {"confirmed": 0, "needs_check": 0, "missing": 0}
     fields = [visit.village, visit.households_visited]
+    if needs_illness_answer(visit):
+        fields.append(visit.illness_reported or VisitField())
     for e in visit.entries:
         required = required_fields(e)
         fields += [getattr(e, f) for f in required]
@@ -197,7 +200,7 @@ def _check_expecting(expecting: dict, visit: Visit) -> None:
     if kind not in {"answer", "identity"}:
         return
     parts = path.split("/") if isinstance(path, str) else []
-    if kind == "answer" and path in REQUIRED["visit"]:
+    if kind == "answer" and (path == ILLNESS_FIELD or path in REQUIRED["visit"]):
         return
     if (len(parts) == 3 and parts[0] == "entries" and parts[2] in ENTRY_FIELDS
             and any(entry.id == parts[1] for entry in visit.entries)):
@@ -280,7 +283,20 @@ async def visit_turn(body: TurnBody, request: Request) -> dict:
     focus = path == relation_path and entry is not None
     next_override = None
     provider, fell_back, text, source, rec = "picker", False, None, "picker", None
-    if body.patient_name is not None:
+    if path == ILLNESS_FIELD and expected == "answer" and body.patient_name is None:
+        if body.dont_know or body.picker_value is not None:
+            text = pack.lexicon.dont_know[0] if body.dont_know else str(body.picker_value)
+        else:
+            text, source = _utterance(request, body, pack)
+        _add_utterance(visit, text, source)
+        answer = illness_answer(text, pack)
+        provider = "deterministic-illness"
+        intent = "dont_know" if answer == "dont_know" else "answer" if answer else "unclear"
+        source_for_patch = SOURCE_FOR_INTENT.get(intent, "clarified")
+        ops = [PatchOp(op="set", path=path, value=None if answer == "dont_know" else answer, evidence=text)] if answer else []
+        if answer == "yes" and needs_illness_answer(visit):
+            ops.append(PatchOp(op="add_entry", path="entries", value={"type": "sick_referral"}))
+    elif body.patient_name is not None:
         if expected != "answer" or not focus or body.picker_value is not None or body.dont_know:
             raise HTTPException(status_code=422, detail="patient name entry requires an open identity question")
         text = body.patient_name.strip()
@@ -542,7 +558,8 @@ async def _services(request: Request, cloud: dict | None) -> dict:
     live = p.extraction_live
     if cloud is not None:
         ollama = {"ok": False, "configured": False}
-        gemma = {"ok": cloud["live"], "configured": True, "model": cloud["model"], "provider": cloud["provider"]}
+        gemma = {"ok": cloud["live"], "configured": True, "model": cloud["model"], "provider": cloud["provider"],
+                 "detail": cloud["detail"]}
     elif live is None:
         off = "Gemma is off (GEMMA_ENABLED=false or EXTRACTION_PROVIDER=rules)"
         ollama = {"ok": False, "configured": False, "url": None, "detail": off}

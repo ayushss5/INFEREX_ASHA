@@ -123,7 +123,7 @@ def test_a_danger_sign_in_pregnancy_leads_to_the_referral_question(en):
 def test_a_general_household_visit_is_not_forced_into_a_programme(en):
     v = validate_visit(visit("en", "I visited Anjali at home.", Entry(type="home_visit", person_name=f("Anjali"))), en)
     step = plan_next(v, en, None, None)
-    assert step.kind == "readback"
+    assert step.path == "illness_reported"
     for word in ("pregnan", "vaccine", "breastfeed", "days old"):
         assert word not in step.text.lower()
 

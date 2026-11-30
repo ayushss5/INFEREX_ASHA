@@ -4,6 +4,7 @@ The LLM never decides what to ask. Wording comes only from the language pack's p
 """
 
 from app.engine.answers import UNDER_A_DAY, duration_text
+from app.engine.illness import ILLNESS_FIELD
 from app.engine.validate import _declared_unknown, hedged, missing_or_uncertain
 from app.lang.normalize import normalize
 from app.schemas import ENTRY_FIELDS, NO_REFERRAL, NUMERIC_FIELDS, SELF, Entry, Field, Intent, Next, Visit
@@ -161,6 +162,11 @@ def readback(visit: Visit, pack) -> str:
         parts.append(render(pack, key, n=count))
     elif village is not None:
         parts.append(render(pack, "readback.village_only", village=village))
+    if visit.illness_reported:
+        if _confirmed(visit.illness_reported) == "no":
+            parts.append(pack.prompts["readback.illness_no"])
+        elif _declared_unknown(visit.illness_reported):
+            parts.append(pack.prompts["readback.illness_unknown"])
     for entry in visit.entries:
         parts.extend(_entry_sentences(entry, pack))
     if any(getattr(entry, field).status == "needs_check" for entry in visit.entries for field in ENTRY_FIELDS):
@@ -182,6 +188,8 @@ def _picker(visit: Visit, pack, expecting: dict) -> Next:
     if field == "duration_days":   # typed in her own words ("2 months"): a keypad of days would force days
         hint = pack.prompts["hint.duration_days"]
         return _next(pack, kind="picker", path=path, text=f"{_question(visit, path, pack)} {hint}", picker="text")
+    if field == ILLNESS_FIELD:
+        return _next(pack, kind="picker", path=path, text=text, picker="choice", choices=pack.lexicon.choices["yes_no"])
     if field in NUMERIC_FIELDS:
         return _next(pack, kind="picker", path=path, text=text, picker="number")
     if field == "relation":
@@ -222,11 +230,14 @@ def _retry(visit: Visit, pack, expecting: dict) -> Next:
 
 def plan_next(visit: Visit, pack, expecting: dict | None, last_intent: Intent | None) -> Next:
     expecting = expecting or {}
+    pending = missing_or_uncertain(visit)
+    if pending and expecting.get("kind") == "confirm":
+        path = pending[0]
+        return _next(pack, kind="ask", path=path, text=_question(visit, path, pack))
     if last_intent == "unclear":
         return _retry(visit, pack, expecting)
     if last_intent == "deny":
         return _next(pack, kind="ask_correction", text=pack.prompts["ask_correction"])
-    pending = missing_or_uncertain(visit)
     if pending:
         path = pending[0]
         if last_intent == "answer" and expecting.get("kind") == "answer" and expecting.get("path") == path:

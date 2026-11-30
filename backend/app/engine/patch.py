@@ -4,7 +4,7 @@ from datetime import datetime
 
 from app.schemas import ENTRY_FIELDS, NUMERIC_FIELDS, Entry, Field, FieldSource, HistoryItem, PatchOp, Visit
 
-VISIT_FIELDS = {"village", "households_visited"}
+VISIT_FIELDS = {"village", "households_visited", "illness_reported"}
 
 
 class PatchError(ValueError):
@@ -41,7 +41,8 @@ def apply_patch(visit: Visit, ops: list[PatchOp], source: FieldSource, now: date
     for op in ops:
         if op.op == "set":
             target, name = _resolve(v, op.path)
-            old = getattr(target, name).value
+            previous = getattr(target, name)
+            old = previous.value if previous is not None else None
             new = _new_field(name, op, source)
             setattr(target, name, new)
             v.history.append(HistoryItem(at=now, path=op.path, old=old, new=new.value, source=source))

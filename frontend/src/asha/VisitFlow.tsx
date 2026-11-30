@@ -22,6 +22,7 @@ import { FallbackPicker } from "./FallbackPicker";
 import { Register } from "./Register";
 import type { ServiceChecks } from "./ServiceStatus";
 import { SpeechControl } from "./SpeechControl";
+import { useLocalVoice } from "../lib/audio/browserVoice";
 import { TypeInstead } from "./TypeInstead";
 import { PromptProcessingPlaceholder, TranscribingPanel, UnderstandingSkeleton } from "./VoiceProcessing";
 
@@ -54,6 +55,7 @@ function summarizeReadbackCounts(visit: Visit) {
   };
   check(visit.village.status);
   check(visit.households_visited.status);
+  if (visit.illness_reported) check(visit.illness_reported.status);
   for (const e of visit.entries) {
     for (const f of ENTRY_FIELDS) {
       const fld = e[f];
@@ -108,6 +110,8 @@ export function VisitFlow({
   const [confirmExit, setConfirmExit] = useState(false);
   const [cloudConsent, setCloudConsent] = useState(false);
   const [lastCloudExtraction, setLastCloudExtraction] = useState<"gemma" | "rules" | null>(null);
+  const [browserListening, setBrowserListening] = useState(false);
+  const deviceVoice = useLocalVoice(pack.code);
   const cloud = demo ? undefined : caps.extraction.cloud;
   const recording = useRef<Recording | null>(null);
   const mounted = useRef(false);
@@ -182,6 +186,7 @@ export function VisitFlow({
     transcribeSeq.current++; // any pending ASR result is now superseded
     openingPlayback.current = false;
     speech.stop();
+    setBrowserListening(false);
     setNotice(null);
     setHeard(null);
     const s = stateRef.current;
@@ -191,7 +196,7 @@ export function VisitFlow({
       if (!mounted.current || seq !== turnSeq.current) return;
       dispatch({ type: "SERVER_REPLY", reply });
       if (cloud && reply.provider.extraction.startsWith("cloud-gemma:")) setLastCloudExtraction("gemma");
-      else if (cloud && reply.provider.extraction === "rules") setLastCloudExtraction("rules");
+      else if (cloud && cloudConsent && reply.provider.fell_back) setLastCloudExtraction("rules");
       const inference = reply.inference;
       if (!demo && inference?.engine === "gemma" && inference.inference_completed && inference.schema_validation === "ok") {
         onServiceCheck?.("gemma", "passed");
@@ -286,7 +291,9 @@ export function VisitFlow({
     } catch (e) {
       if (!mounted.current || seq !== transcribeSeq.current) return;
       setMic("idle");
-      if (e instanceof NetworkError) {
+      if (e instanceof MicUnavailable) {
+        setNotice(t("recording_unusable"));
+      } else if (e instanceof NetworkError) {
         setNotice(e.isTimeout ? uiCopy(pack.code, "error_timeout") : t("network_retry"));
       } else if (e instanceof ServerError && e.status === 413) {
         setNotice(t("recording_too_long"));
@@ -409,7 +416,8 @@ export function VisitFlow({
     );
   }
 
-  const browserFallback = !demo && (!asrForLang || sttDown) && Boolean(browserRecognitionFor(pack.code));
+  const browserFallback = !demo && (!asrForLang || sttDown || micProblem === "unsupported" || micProblem === "failed")
+    && Boolean(browserRecognitionFor(pack.code));
   const inputNote = demo || browserFallback ? null
     : !asrForLang && asr.ok && !(pack.code === "en" && caps.services?.asr.english) ? t("stt_no_language")
     : !asrForLang || sttDown ? t("stt_unavailable")
@@ -422,6 +430,10 @@ export function VisitFlow({
     speechText ? preparedSpeech?.text === speechText && preparedSpeech.url === null
       : questionPhase && Boolean(state.next?.text) && !state.next?.audio_url
   );
+  const localPlayback = deviceVoice && !demo && !browserListening && !confirmExit && mic === "idle" && !notice && !busy
+      && (opening || questionPhase) && (!ttsForLang || speechFailed) && !speaking
+    ? { voice: deviceVoice, text: prompt, report: (result: "passed" | "failed") => onServiceCheck?.("browserTts", result) }
+    : undefined;
 
   const stageIdx = currentStageIndex(state.phase, Boolean(state.visit), mic);
   const readbackCounts = state.phase === "readback" && state.visit ? summarizeReadbackCounts(state.visit) : null;
@@ -484,12 +496,12 @@ export function VisitFlow({
           </div>
           <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
           <p className="readback-note">{uiCopy(pack.code, "readback_note")}</p>
-          <SpeechControl url={speaking} failed={speechFailed} />
+          <SpeechControl url={speaking} failed={speechFailed} local={localPlayback} />
         </div>
       ) : (
         <div className={`prompt-card editorial-surface${notice || state.phase === "error" ? " is-alert" : ""}${busy ? " is-busy" : ""}`}>
           <p className="prompt" aria-live="polite" data-testid="prompt">{prompt}</p>
-          <SpeechControl url={speaking} failed={speechFailed} />
+          <SpeechControl url={speaking} failed={speechFailed} local={localPlayback} />
         </div>
       )}
 
@@ -562,6 +574,7 @@ export function VisitFlow({
       {/* Fallback Picker */}
       {state.phase === "picker" && state.next && (
         <FallbackPicker
+          key={state.next.path ?? state.next.text}
           next={state.next}
           onValue={(v) => send({ kind: "turn", picker_value: v, source: "picker" })}
           onPatientName={(name) => send({ kind: "turn", patient_name: name, source: "picker" })}
@@ -573,7 +586,7 @@ export function VisitFlow({
       {/* Voice / Transcribing Skeleton / Transcript Review / Demo Clips / Typed Reply Area */}
       {cloud && state.phase !== "saved" && (
         <div className="input-note cloud-extraction" data-testid="cloud-extraction">
-          <p role="status">{uiCopy(pack.code, lastCloudExtraction ? `cloud_last_${lastCloudExtraction}` : `cloud_${cloud}`)}</p>
+          <p role="status">{uiCopy(pack.code, `cloud_${cloud}`)} {lastCloudExtraction && uiCopy(pack.code, `cloud_last_${lastCloudExtraction}`)}</p>
           {state.phase !== "saving" && (
             <label>
               <input type="checkbox" checked={cloudConsent} disabled={busy}
@@ -657,9 +670,18 @@ export function VisitFlow({
                     openingPlayback.current = false;
                     speech.stop();
                     setNotice(null);
+                    setBrowserListening(true);
                   }}
-                  onTranscript={(text) => setHeard({ text, original: text, review: [], browser: true })}
+                  onFailure={() => { setBrowserListening(false); onServiceCheck?.("browserAsr", "failed"); }}
+                  onTranscript={(text) => {
+                    setBrowserListening(false);
+                    onServiceCheck?.("browserAsr", "passed");
+                    setHeard({ text, original: text, review: [], browser: true });
+                  }}
                 />
+              )}
+              {!demo && !showMic && !browserFallback && !busy && (
+                <p className="input-note">{uiCopy(pack.code, "browser_speech_dictation")}</p>
               )}
               {demo && <ClipPicker clips={clips} disabled={busy} onPick={pickClip} />}
             </>

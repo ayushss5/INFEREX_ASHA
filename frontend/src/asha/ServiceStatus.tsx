@@ -2,10 +2,12 @@ import { CheckCircleIcon } from "../components/Icons";
 import type { MicStatus } from "../lib/audio/mic";
 import type { Capabilities, ServiceState } from "../lib/types";
 import { uiCopy } from "../shared/copy";
+import { browserRecognitionFor } from "./BrowserSpeech";
+import { useLocalVoice } from "../lib/audio/browserVoice";
 
-type Level = "ok" | "ready" | "partial" | "down";
+type Level = "ok" | "ready" | "partial" | "down" | "optional";
 interface Row { key: string; short: string; label: string; level: Level; note: string; lang?: string }
-export type ServiceChecks = Partial<Record<"asr" | "gemma" | "tts", "passed" | "failed">>;
+export type ServiceChecks = Partial<Record<"asr" | "gemma" | "tts" | "browserAsr" | "browserTts", "passed" | "failed">>;
 
 const MIC_NOTE: Record<string, string> = {
   insecure: "needs https (or localhost)",
@@ -17,11 +19,12 @@ const MIC_NOTE: Record<string, string> = {
   failed: "could not start",
 };
 const NAMES: Record<string, string> = { hi: "Hindi", bn: "Bengali", en: "English" };
-const ICON: Record<Level, string> = { ok: "✓", ready: "○", partial: "!", down: "✕" };
-const LEVEL_LABEL: Record<Level, string> = { ok: "Verified", ready: "Ready to test", partial: "Needs attention", down: "Unavailable" };
+const ICON: Record<Level, string> = { ok: "✓", ready: "○", partial: "!", down: "✕", optional: "–" };
+const LEVEL_LABEL: Record<Level, string> = { ok: "Verified", ready: "Ready to test", partial: "Needs attention", down: "Unavailable", optional: "Optional" };
 
 function speechRow(key: "asr" | "tts", short: string, label: string, s: ServiceState | undefined, lang: string,
   result: ServiceChecks["asr"]): Row {
+  if (s?.configured === false) return { key, short, label, level: "optional", note: "Optional server service is not configured" };
   if (!s?.ok) return { key, short, label, level: "down", note: s?.detail ?? "not available" };
   const langs = s.languages ?? [];
   if (!langs.includes(lang)) return { key, short, label, level: "partial", note: `${NAMES[lang] ?? lang} is unsupported` };
@@ -33,12 +36,15 @@ function speechRow(key: "asr" | "tts", short: string, label: string, s: ServiceS
     note: `${note}${what ? ` (${what})` : ""}` };
 }
 
-export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: string, checks: ServiceChecks = {}, reachable = true): Row[] {
+export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: string, checks: ServiceChecks = {}, reachable = true,
+  localVoice = false): Row[] {
   const s = caps.services;
   if (!s) return [];
   const db = s.database;
   const apiUp = reachable && s.api.ok;
   const cloud = caps.extraction.cloud;
+  const browserInput = Boolean(browserRecognitionFor(lang));
+  const browserBlocked = mic?.problem === "denied" || mic?.problem === "no_device" || mic?.problem === "busy";
   const microphone: Row = { key: "mic", short: "Mic", label: "Microphone (this browser)",
     level: !mic ? "ready" : !mic.ok ? "down" : mic.permission === "granted" ? "ok" : "ready",
     note: !mic ? "Checking browser support" : !mic.ok ? MIC_NOTE[mic.problem ?? "failed"]
@@ -53,11 +59,19 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
         detail: s.asr.english.detail ?? s.asr.detail,
       }, lang, checks.asr)
       : speechRow("asr", "Speech in", "Speech recognition (AI4Bharat IndicConformer)", s.asr, lang, checks.asr),
+    ...(!s.asr.ok || !s.asr.languages?.includes(lang) || checks.asr === "failed" ? [{ key: "browser-asr", short: "Browser voice",
+      label: "Browser speech recognition", level: browserBlocked || !browserInput || checks.browserAsr === "failed" ? "partial"
+        : checks.browserAsr === "passed" ? "ok" : "ready",
+      note: browserBlocked ? "The browser reported a microphone problem"
+        : !browserInput ? "Unavailable in this browser or context. Try device dictation if installed."
+        : checks.browserAsr === "failed" ? "Last browser attempt failed. See the message beside the voice control."
+        : checks.browserAsr === "passed" ? "Last recording produced a transcript"
+        : "Browser API detected. Microphone, language and speech service will be checked when used." } satisfies Row] : []),
     ...(!cloud ? [{ key: "ollama", short: "Ollama", label: "Ollama", level: s.ollama.ok ? "ok" : "down",
       note: s.ollama.ok ? `reachable at ${s.ollama.url}` : s.ollama.detail ?? "not reachable" } satisfies Row] : []),
     cloud ? { key: "gemma", short: "Gemma", label: "Cloud Gemma 4", lang,
       level: cloud === "available" ? "ok" : cloud === "unavailable" || cloud === "configuration" ? "down" : "ready",
-      note: uiCopy(lang, `cloud_${cloud}`) }
+      note: [uiCopy(lang, `cloud_${cloud}`), s.gemma.detail].filter(Boolean).join(" ") }
     : { key: "gemma", short: "Gemma", label: "Gemma 4 model",
       level: !s.gemma.ok ? "down" : checks.gemma === "failed" ? "partial" : checks.gemma === "passed" ? "ok" : "ready",
       note: !s.gemma.ok ? s.gemma.detail ?? "not available"
@@ -65,10 +79,17 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
         : checks.gemma === "failed" ? "Last extraction did not return valid Gemma output"
         : `${s.gemma.model} installed${s.gemma.loaded ? " and loaded" : " (loads on first use)"}` },
     speechRow("tts", "Speech out", "Speech output (AI4Bharat TTS)", s.tts, lang, checks.tts),
+    ...(!s.tts.ok || !s.tts.languages?.includes(lang) || checks.tts === "failed" ? [{ key: "browser-tts", short: "Device voice",
+      label: "On-device speech output", level: !localVoice ? "optional" : checks.browserTts === "failed" ? "partial"
+        : checks.browserTts === "passed" ? "ok" : "ready",
+      note: !localVoice ? "No matching local voice reported. Read-back is available as text."
+        : checks.browserTts === "failed" ? "Last on-device playback failed"
+        : checks.browserTts === "passed" ? "The device reported that playback completed"
+        : "A matching local voice is selectable. Test it with Listen." } satisfies Row] : []),
     { key: "db", short: "Database", label: "Database", level: !db.ok ? "down" : db.fallback ? "partial" : "ok",
       note: !db.ok ? db.detail ?? "not answering" : `${db.provider}${db.fallback ? ` — fallback: ${db.detail ?? ""}` : ""}` },
   ];
-  return apiUp ? rows : rows.map((r) => r.key === "api" || r.key === "mic" ? r
+  return apiUp ? rows : rows.map((r) => r.key === "api" || r.key === "mic" || r.key.startsWith("browser-") || r.level === "optional" ? r
     : { ...r, lang: undefined, level: "partial", note: "Could not check while the server is unreachable" });
 }
 
@@ -76,7 +97,8 @@ export function serviceRows(caps: Capabilities, mic: MicStatus | null, lang: str
 export function ServiceStatus({ caps, mic, lang, checks, reachable, defaultOpen = false }: {
   caps: Capabilities; mic: MicStatus | null; lang: string; checks?: ServiceChecks; reachable?: boolean; defaultOpen?: boolean;
 }) {
-  const rows = serviceRows(caps, mic, lang, checks, reachable);
+  const localVoice = useLocalVoice(lang);
+  const rows = serviceRows(caps, mic, lang, checks, reachable, Boolean(localVoice));
   if (!rows.length) return null;
   const apiDown = rows.some((r) => r.key === "api" && r.level === "down");
   const problems = rows.filter((r) => r.level === "down" || r.level === "partial").length;
@@ -87,7 +109,7 @@ export function ServiceStatus({ caps, mic, lang, checks, reachable, defaultOpen 
       ? `${problems} service ${problems === 1 ? "check needs" : "checks need"} attention`
       : rows.some((r) => r.level === "ready")
         ? "Services ready"
-        : "All service checks passed";
+        : rows.some((r) => r.level === "optional") ? "Configured checks passed" : "All service checks passed";
 
   return (
     <details className={`services services-${tone}`} lang="en" data-testid="services" open={defaultOpen || undefined}>

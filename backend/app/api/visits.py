@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import require_supervisor
-from app.engine.validate import is_complete, validate_visit
+from app.engine.validate import is_complete, missing_or_uncertain, validate_visit
 from app.incentives import IncentiveSummary, compute_incentives
 from app.lang.packs import list_demo_languages, load_pack
 from app.engine.answers import duration_label
@@ -42,7 +42,7 @@ def _session(request: Request):
 
 
 def _hash(visit: Visit) -> str:
-    return hashlib.sha256(json.dumps(visit.model_dump(mode="json"), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(visit.record_data(), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def _already_stored(existing: VisitRow, digest: str) -> bool:
@@ -55,7 +55,7 @@ def _unknown_worker(worker_id: str) -> HTTPException:
     return HTTPException(status_code=422, detail=f"unknown worker_id {worker_id!r}: no such worker is registered")
 
 
-def store_visit(session, visit: Visit, now: datetime, revalidate: bool = True) -> bool:
+def store_visit(session, visit: Visit, now: datetime, revalidate: bool = True, *, require_questions: bool = False) -> bool:
     """Insert a confirmed visit and its entries in one transaction.
 
     Returns True if created, False if this exact visit was already stored; raises HTTPException 409 on a different
@@ -69,6 +69,8 @@ def store_visit(session, visit: Visit, now: datetime, revalidate: bool = True) -
         raise _unknown_worker(visit.worker_id)
     if revalidate and visit.language in list_demo_languages():
         visit = validate_visit(visit, load_pack(visit.language))
+    if require_questions and missing_or_uncertain(visit):
+        raise HTTPException(status_code=422, detail="answer the remaining visit questions before saving")
     session.add(VisitRow(
         id=visit.id, worker_id=visit.worker_id, language=visit.language, confirmed_at=visit.confirmed_at,
         is_synthetic=visit.is_synthetic, is_complete=is_complete(visit), payload=visit.model_dump(mode="json"),
@@ -102,7 +104,7 @@ def put_visit(visit_id: str, visit: Visit, request: Request) -> dict:
     if len({e.id for e in visit.entries}) != len(visit.entries):
         raise HTTPException(status_code=422, detail="entry ids must be unique within a visit")
     with _session(request) as session:
-        created = store_visit(session, visit, datetime.now(timezone.utc))
+        created = store_visit(session, visit, datetime.now(timezone.utc), require_questions=True)
         row = session.get(VisitRow, visit.id)
         return {"visit": row.payload, "created": created, "is_complete": row.is_complete}
 

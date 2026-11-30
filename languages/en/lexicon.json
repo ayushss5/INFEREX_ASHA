@@ -273,6 +273,10 @@
     ]
   },
   "choice_words": {
+    "illness_reported": {
+      "no": ["no one was sick", "nobody was sick", "no one was ill", "nobody was ill"],
+      "yes": ["someone was sick", "someone was ill"]
+    },
     "delivery_place": {
       "home": [
         "home",

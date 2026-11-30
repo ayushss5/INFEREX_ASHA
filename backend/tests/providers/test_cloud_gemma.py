@@ -1,6 +1,7 @@
 import asyncio
 import json
 import time
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -13,6 +14,7 @@ from app.providers.cloud_contract import MAX_BODY, MODEL, retry_after
 from app.providers.extract_cloud import CloudGemmaExtractor
 from app.providers.extract_ollama import OllamaExtractor
 from app.providers.registry import resolve
+from app.schemas import Visit
 
 FAKE_KEY = "sentinel-test-key"
 REPORTS = {
@@ -169,9 +171,13 @@ def test_fictional_cloud_workflow_has_explicit_consent_and_signed_idempotent_sav
         assert result["inference"]["reached_gateway"] and not result["inference"]["reached_ollama"]
         assert result["inference"]["schema_validation"] == "ok"
         assert client.get("/api/health/extraction").json()["state"] == "available"
-        assert result["next"]["kind"] == "readback"
+        assert result["next"]["path"] == "illness_reported"
         assert result["visit"]["households_visited"]["status"] == "confirmed"
         assert client.put(f"/api/visits/{result['visit']['id']}", json=result["visit"]).status_code == 422
+        no_text = {"en": "No", "hi": "नहीं", "bn": "না"}[lang]
+        result = client.post("/api/visit/turn", json={**payload, "transcript": no_text, "visit": result["visit"],
+                             "expecting": {"kind": "answer", "path": "illness_reported"}}).json()
+        assert result["next"]["kind"] == "readback"
         confirm = {**payload, "cloud_consent": True, "transcript": yes_text, "visit": result["visit"],
                    "expecting": {"kind": "confirm", "readback": result["next"]["readback_token"]}}
         stale = {**confirm, "expecting": {"kind": "confirm", "readback": "stale"}}
@@ -186,6 +192,66 @@ def test_fictional_cloud_workflow_has_explicit_consent_and_signed_idempotent_sav
     assert len(google_calls) == 1
     assert worker["id"] not in google_calls[0].content.decode()
     assert FAKE_KEY not in caplog.text and report not in caplog.text
+
+
+@pytest.mark.parametrize("lang,name,symptom,duration,facility", [
+    ("en", "Lila", "cough", "Two months", "PHC"),
+    ("hi", "गीता", "खांसी", "दो महीने", "पी एच सी"),
+    ("bn", "রিনা", "কাশি", "দুই মাস", "পি এইচ সি"),
+])
+@pytest.mark.parametrize("hosted", [True, False])
+def test_household_report_cannot_bypass_illness_clarification(settings, lang, name, symptom, duration, facility, hosted):
+    report, village, count_quote, yes = REPORTS[lang]
+
+    def google(request):
+        if not hosted:
+            return httpx.Response(503, headers={"Retry-After": "10"})
+        input_text = json.loads(request.content)["contents"][0]["parts"][0]["text"]
+        if report in input_text:
+            return generated(draft(village, count_quote=count_quote))
+        return generated({"intent": "answer", "ops": [{"op": "set", "path": "entries/0/symptoms",
+                                                        "value": symptom, "evidence": symptom}]})
+
+    gateway = create_gateway(api_key=FAKE_KEY, transport=httpx.MockTransport(google))
+    app, _ = app_with_cloud(settings, httpx.ASGITransport(app=gateway))
+    with TestClient(app) as client:
+        worker = client.post("/api/workers", json={"display_name": "Fictional tester", "language": lang}).json()
+        payload = {"lang": lang, "worker_id": worker["id"], "cloud_consent": True}
+        result = client.post("/api/visit/start", json={**payload, "transcript": report}).json()
+        assert result["provider"]["fell_back"] is (not hosted)
+        assert result["next"]["path"] == "illness_reported" and result["next"]["readback_token"] is None
+
+        def turn(text, expecting):
+            response = client.post("/api/visit/turn", json={**payload, "transcript": text,
+                                   "visit": result["visit"], "expecting": expecting})
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        unsigned = Visit.model_validate(result["visit"])
+        legacy_token = app.state.confirmations.readback_token(unsigned)
+        forged = turn(yes, {"kind": "confirm", "readback": legacy_token})
+        assert forged["next"]["path"] == "illness_reported" and not forged["visit"]["confirmation_token"]
+        legacy_confirmed = app.state.confirmations.confirm(unsigned, datetime.now(timezone.utc))
+        assert client.put(f"/api/visits/{unsigned.id}", json=legacy_confirmed.record_data()).status_code == 422
+        correction = {"en": "Actually I visited 13 houses", "hi": "नहीं, 13 घर गई", "bn": "না, বাড়ি 13টা ছিল"}[lang]
+        age = {"en": "Seven years", "hi": "सात साल", "bn": "সাত বছর"}[lang]
+        for field, text in [("illness_reported", yes), ("person_name", name), ("symptoms", symptom),
+                            ("duration_days", duration), ("referred", yes), ("referred_to", facility), ("age_years", age)]:
+            path = result["next"]["path"]
+            assert path and path.split("/")[-1] == field
+            assert result["next"]["readback_token"] is None
+            result = turn(text, {"kind": "answer", "path": path})
+        original_token = result["next"]["readback_token"]
+        assert original_token and result["visit"]["entries"][0]["duration_days"]["value"] == "2 months"
+        assert result["visit"]["entries"][0]["referred_to"]["value"] == "PHC"
+        result = turn(correction, {"kind": "confirm", "readback": original_token})
+        assert result["visit"]["households_visited"]["value"] == 13
+        assert turn(yes, {"kind": "confirm", "readback": original_token})["next"]["kind"] == "readback"
+        result = turn(yes, {"kind": "confirm", "readback": result["next"]["readback_token"]})
+        assert result["next"]["kind"] == "ready_to_save"
+        url = f"/api/visits/{result['visit']['id']}"
+        assert client.put(url, json=result["visit"]).json()["created"]
+        assert not client.put(url, json=result["visit"]).json()["created"]
 
 
 def test_gateway_outage_quota_bad_output_and_recovery(settings):
@@ -235,6 +301,7 @@ def test_gateway_retries_after_cooldown_expires(settings):
 
         time.sleep(1.05)
 
+        assert client.get("/api/health/extraction").json()["state"] == "retry_ready"
         recovered = client.post("/api/visit/start", json=payload).json()
         assert recovered["provider"] == {"extraction": f"cloud-gemma:{MODEL}", "fell_back": False}
         assert recovered["inference"]["schema_validation"] == "ok"

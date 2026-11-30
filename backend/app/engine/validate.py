@@ -9,6 +9,7 @@ import re
 from app.engine.answers import duration_in, duration_parts, duration_value, referral_status
 from app.engine.identity import (NEGATIONS, explicit_patient_evidence, grounded_self_reply, named_as_relative,
                                  named_subject_evidence, relation_codes, relation_words)
+from app.engine.illness import ILLNESS_FIELD, needs_illness_answer, validate_illness
 from app.engine.rules import apply_self_corrections
 from app.lang.normalize import contains, normalize, occurrences, parse_int
 from app.lang.yesno import classify_short
@@ -160,6 +161,8 @@ def _value_supported(name: str, field: Field, pack) -> bool:
         return (field.source == "clarified" and classify_short(evidence, pack) == "no"
                 or normalize(evidence, pack) == normalize(pack.prompts["referral.none"], pack)
                 or referral_status(evidence, pack) == "no")   # "not referred", "रेफ़र नहीं किया", "রেফার করিনি"
+    if name == "referred_to" and referral_status(evidence, pack) == "no":
+        return False
     if name == "referred":   # her words say she did ("Yes", "I referred him", "PHC") or did not ("No, I did not refer")
         return referral_status(evidence, pack) == field.value
     if name == "duration_days":   # "since yesterday" is 1 day, "2 weeks" is 14 (not 2), "two months" is "2 months"
@@ -399,6 +402,7 @@ def validate_visit(visit: Visit, pack) -> Visit:
             entry.relation = Field()
     if v.households_visited.value == 0 and v.entries:
         v.households_visited.status = "needs_check"
+    validate_illness(v, pack)
     return v
 
 
@@ -421,6 +425,8 @@ def required_fields(entry: Entry) -> list[str]:
 def _required(visit: Visit):
     for name in REQUIRED["visit"]:
         yield name, getattr(visit, name)
+    if needs_illness_answer(visit):
+        yield ILLNESS_FIELD, visit.illness_reported or Field()
     for entry in visit.entries:
         for name in required_fields(entry):
             yield f"entries/{entry.id}/{name}", getattr(entry, name)

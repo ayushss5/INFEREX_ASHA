@@ -14,12 +14,13 @@ from app.config import Settings
 
 PROMPT_KEYS = [
     "welcome", "press_to_speak",
-    "ask.village", "ask.households_visited", "ask.vaccine", "ask.count", "ask.person_name",
+    "ask.village", "ask.households_visited", "ask.illness_reported", "ask.vaccine", "ask.count", "ask.person_name",
     "ask.symptoms", "ask.referred_to", "ask.age_years", "ask.duration_days", "ask.relation", "who.household",
     "identity.spelling", "identity.recovery", "referral.none",
     "readback.header", "readback.households", "readback.vaccine_due", "readback.vaccine_given",
     "readback.sick_referral", "readback.home_visit", "readback.question",
     "readback.households_only", "readback.village_only", "readback.sick_symptoms", "readback.sick_referred",
+    "readback.illness_no", "readback.illness_unknown",
     "readback.partial_entry", "readback.unconfirmed", "readback.no_details", "readback.no_referral",
     "ask.person_name.pregnancy", "ask.person_name.newborn", "ask.person_name.child", "ask.pregnancy_month",
     "ask.anc_checkups", "ask.baby_age_days", "ask.delivery_place", "ask.breastfeeding", "ask.child_age_months",

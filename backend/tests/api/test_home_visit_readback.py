@@ -9,7 +9,7 @@ from app.schemas import Entry, Visit
 from tests.api.test_speech_output import FakeTTS, make_client
 
 REPORT = "I visited five households in Siliguri. I made five home visits."
-READBACK = "You visited 5 houses in Siliguri. Is everything correct?"
+READBACK = "You visited 5 houses in Siliguri. You reported that nobody was sick. Is everything correct?"
 WORKER = "demo-asha-1"
 
 
@@ -24,6 +24,11 @@ def answer(client, visit, token, text="Yes"):
         "lang": "en", "visit": visit, "transcript": text,
         "expecting": {"kind": "confirm", "readback": token},
     }).json()
+
+
+def no_illness(client, visit):
+    return client.post("/api/visit/turn", json={"lang": "en", "visit": visit, "transcript": "No",
+                       "expecting": {"kind": "answer", "path": "illness_reported"}}).json()
 
 
 def test_count_only_gemma_rows_are_removed_before_speech_and_confirmation(make_client):
@@ -47,10 +52,13 @@ def test_count_only_gemma_rows_are_removed_before_speech_and_confirmation(make_c
     )
     result = start(client)
     assert result["visit"]["entries"] == []
+    assert result["next"]["path"] == "illness_reported"
+    question = result["next"]["text"]
+    result = no_illness(client, result["visit"])
     assert result["next"]["kind"] == "readback"
     assert result["next"]["text"] == READBACK
     assert client.get(result["next"]["audio_url"]).status_code == 200
-    assert tts.calls == [(READBACK, "en")]
+    assert tts.calls == [(question, "en"), (READBACK, "en")]
     assert client.put(f"/api/visits/{result['visit']['id']}", json=result["visit"]).status_code == 422
 
 
@@ -61,12 +69,14 @@ def test_a_legacy_draft_needs_fresh_confirmation_and_saved_record_reopens(settin
         draft.entries = [Entry(type="home_visit") for _ in range(5)]
         legacy_token = client.app.state.confirmations.readback_token(draft)
         fresh = answer(client, draft.model_dump(mode="json"), legacy_token)
+        assert fresh["next"]["path"] == "illness_reported"
+        fresh = no_illness(client, fresh["visit"])
         assert fresh["next"]["kind"] == "readback"
         assert fresh["next"]["text"] == READBACK and fresh["visit"]["entries"] == []
         assert fresh["visit"]["confirmed_at"] is None
         corrected = answer(client, fresh["visit"], fresh["next"]["readback_token"], "No, I visited six houses.")
         assert corrected["next"]["kind"] == "readback"
-        assert corrected["next"]["text"] == "You visited 6 houses in Siliguri. Is everything correct?"
+        assert corrected["next"]["text"] == READBACK.replace("5 houses", "6 houses")
         stale = answer(client, corrected["visit"], fresh["next"]["readback_token"])
         assert stale["next"]["kind"] == "readback"
         confirmed = answer(client, stale["visit"], stale["next"]["readback_token"])

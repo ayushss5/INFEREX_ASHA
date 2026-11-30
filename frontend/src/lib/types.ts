@@ -37,6 +37,7 @@ export interface Visit {
   language: string;
   village: Field;
   households_visited: Field;
+  illness_reported?: Field | null;
   entries: Entry[];
   transcript: string[];
   transcript_sources?: (UtteranceSource | null)[]; // one per transcript line, set by the server
@@ -78,7 +79,7 @@ export interface StepReply {
   inference?: { engine: string; request_sent: boolean; inference_completed: boolean; schema_validation: string; fallback: boolean } | null;
 }
 
-export type CloudState = "connecting" | "unverified" | "available" | "unavailable" | "configuration";
+export type CloudState = "connecting" | "unverified" | "available" | "unavailable" | "retry_ready" | "configuration";
 export interface Capability { provider: string; live: boolean; languages?: string[]; cloud?: CloudState }
 /** One service, from a real check on the server (a health call, a model list, a database query). */
 export interface ServiceState {

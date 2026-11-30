@@ -19,7 +19,7 @@ docker compose up --build
 Open **http://localhost:8080/** once the terminal shows that Uvicorn is running. Bolo ASHA opens on the Hindi, Bengali, and English language picker. The container creates its SQLite database and signing key in a named volume on first start.
 
 - **Try a scripted visit.** Select **Try the demo** or open **http://127.0.0.1:8080/?demo=1**. Pick a language and start a visit. Use the labelled sample lines to report a visit, answer the missing age question, correct a value at read-back, and explicitly confirm the revised record. Open **My Visits** to review it.
-- **Try browser speech with fictional data.** Open **http://localhost:8080/** in Chrome, select Bengali, Hindi or English, and register a fictional worker. Select **New visit**, read the audio disclosure and choose **I agree** to start browser speech. Allow microphone access, say a fictional report, and review the text before sending it. The browser may send audio to its provider's online service. If recognition is unavailable or inaccurate, type or edit your report. Keep real patient information out of browser speech.
+- **Try browser speech with fictional data.** Open **http://localhost:8080/** in a standalone browser, select Bengali, Hindi or English, and register a fictional worker. Select **New visit**, read the audio disclosure and choose **I agree** if browser recognition is offered. Allow microphone access and review the transcript before sending it. Browser recognition may use an online service. If the browser cannot transcribe, use your device's dictation in the text box where available, or type. Use fictional information with browser recognition and device dictation.
 - **Try typing.** Open the root URL, pick a language, and enter a fictional worker name and village. You can type a visit, answer questions, correct the read-back, and save. For hosted extraction, select the fictional-data consent checkbox before sending the report. Rules work best with the sample scenarios and close paraphrases.
 - **Review and export.** Open **http://127.0.0.1:8080/supervisor?demo=1** to include the scripted visits. Use **Export CSV**. The local evaluation dashboard is open for fictional data.
 
@@ -30,6 +30,12 @@ The default command needs no `.env`, API keys, model downloads, Python, or Node.
 Compose uses the deployed Render gateway for opted-in fictional visits with hosted `gemma-4-26b-a4b-it`. The visit screen asks permission before sending reviewed transcript text to Render and Google. The judge container keeps the visit database locally. The app uses local rules before opt-in, in scripted demos, and during gateway cold starts, outages, or throttling. Use fictional information throughout the public demo.
 
 English, Bengali, and Hindi each completed a fictional visit with genuine hosted extraction through Render. The audit also observed intermittent upstream HTTP 503 and a Hindi response that failed schema validation. Local rules handled these failures, and the running app resumed hosted extraction after cooldown. The [cloud deployment guide](docs/CLOUD_GEMMA_DEPLOYMENT.md) and [submission verification report](docs/HACKATHON_SUBMISSION_VERIFICATION.md#l-deployed-gateway-and-clean-judge-startup) describe the tests. See [native setup](#enabling-the-live-components-optional) for local voice services.
+
+### Browser voice and household clarification
+
+Voice availability depends on the browser, microphone permissions and language. Use HTTPS or localhost for recording. The Docker app can recognise fictional speech through the browser when the browser exposes a working service. Device dictation can fill the text box on systems that offer it. **Listen on this device** appears when the browser reports an installed local voice for the selected language. Configured native recognition and synthesis take priority. See the [cross-browser acceptance results](docs/HACKATHON_SUBMISSION_VERIFICATION.md#m-cross-browser-and-household-acceptance).
+
+A household count alone leaves illness status open. After a **Yes**, the app asks for the person, symptoms, duration, referral and the facility when a referral was made. A stated **No** differs from **I don't know**, which is recorded as unknown and flagged for review. Hosted and rules-based extraction use the same confirmation requirements.
 
 ## Run locally in live mode
 
@@ -52,7 +58,7 @@ For an explicit sample session choose **Try the demo** on the language screen, o
 | Capability | Explicit demo | Live |
 |---|---|---|
 | Speech in | **Scripted**: tap a sample line (labelled "scripted"), or type | Configured ASR uses **AI4Bharat IndicConformer** for Hindi and Bengali and **faster-whisper large-v3-turbo** for English. When ASR is unavailable, compatible browsers can recognise fictional speech with explicit consent. Every recognised transcript is reviewed before use. |
-| Speech out | Text only | `tts/` sidecar: **AI4Bharat Indic-TTS** (FastPitch + HiFi-GAN) speaks every question and the read-back in Hindi, Bengali and English, with stop and listen-again |
+| Speech out | Text and optional on-device browser playback | `tts/` sidecar: **AI4Bharat Indic-TTS** (FastPitch + HiFi-GAN) speaks every question and the read-back in Hindi, Bengali and English, with stop and listen-again |
 | Understanding | **Rule-based extraction** (deterministic, per-language rules) | **Gemma 4** running locally through Ollama, used automatically when present |
 | Storage | Local SQLite in a Docker volume | **Supabase / PostgreSQL** via `DATABASE_URL` |
 | Clarifying questions, read-back, yes/no, corrections, confirmation | Real, in all modes | same |

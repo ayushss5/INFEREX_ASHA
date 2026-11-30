@@ -1,4 +1,7 @@
 {
+  "ask.illness_reported": "Was anyone sick in the households you visited?",
+  "readback.illness_no": "You reported that nobody was sick.",
+  "readback.illness_unknown": "It is unknown whether anyone was sick.",
   "welcome": "Welcome to Bolo ASHA.",
   "press_to_speak": "Press the button to tell me about today's visit.",
   "ask.village": "Which village did you visit today?",

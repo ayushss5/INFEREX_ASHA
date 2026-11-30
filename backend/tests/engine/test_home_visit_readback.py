@@ -1,4 +1,4 @@
-from app.engine.planner import plan_next
+from app.engine.planner import plan_next, readback
 from app.engine.validate import validate_visit
 from app.schemas import Entry, Field, Visit
 
@@ -19,7 +19,8 @@ def test_repeated_names_in_a_household_do_not_duplicate_visits(en):
     result = validate_visit(visit(entries, "One household in Siliguri. I visited Anjali, Ravi, Meena, Sunita, Rani. "
                                           "I saw Anjali again, the patient."), en)
     assert [entry.person_name.value for entry in result.entries] == list(names)
-    summary = plan_next(result, en, None, None).text
+    assert plan_next(result, en, None, None).path == "illness_reported"
+    summary = readback(result, en)
     assert summary.startswith("You visited 1 house in Siliguri.")
     assert summary.count("Home visit:") == 5
     for name in names:
@@ -30,8 +31,8 @@ def test_five_separate_visit_records_keep_their_own_patient(en):
     for name in ("Anjali", "Ravi", "Meena", "Sunita", "Rani"):
         draft = visit([Entry(type="home_visit", person_name=field(name))],
                       f"I visited one household in Siliguri and spoke to {name}.")
-        assert plan_next(validate_visit(draft, en), en, None, None).text == (
-            f"You visited 1 house in Siliguri. Home visit: {name}. Is everything correct?"
+        assert readback(validate_visit(draft, en), en) == (
+            f"You visited 1 house in Siliguri. Home visit: {name}."
         )
 
 

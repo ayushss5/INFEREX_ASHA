@@ -46,7 +46,7 @@ def test_record_for_a_completed_model_call(settings, caplog):
     assert (rec["reached_ollama"], rec["inference_completed"], rec["schema_validation"]) == (True, True, "ok")
     assert (rec["fallback"], rec["fallback_reason"]) == (False, None)
     assert rec["model_duration_ms"] == 1500 and rec["duration_ms"] >= 0
-    assert rec["fields"] == {"confirmed": 2, "needs_check": 0, "missing": 0}
+    assert rec["fields"] == {"confirmed": 2, "needs_check": 0, "missing": 1}
     line = next(r.getMessage() for r in caplog.records if r.name == "bolo.inference")
     assert rec["request_id"] in line and "रामपुर" not in line and TEXT not in line   # no patient text in logs
 

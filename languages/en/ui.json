@@ -1,4 +1,5 @@
 {
+  "field.illness_reported": "Illness reported",
   "app_name": "Bolo ASHA",
   "demo_banner": "Demo mode — sample lines and sample data. Nothing recorded here counts as a real visit.",
   "live_chip": "live",

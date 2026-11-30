@@ -26,7 +26,8 @@ export function micAllowedByPolicy(): boolean {
 export function micPrecheck(): MicProblem | null {
   if (typeof window !== "undefined" && window.isSecureContext === false) return "insecure";
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return "unsupported";
-  if (typeof AudioContext === "undefined" || typeof AudioWorkletNode === "undefined") return "unsupported";
+  if (typeof AudioContext === "undefined"
+      || (typeof AudioWorkletNode === "undefined" && typeof MediaRecorder === "undefined")) return "unsupported";
   if (!micAllowedByPolicy()) return "policy";
   return null;
 }
